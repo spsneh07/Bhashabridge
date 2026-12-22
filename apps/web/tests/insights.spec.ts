@@ -80,7 +80,7 @@ test("localized insights use the API's comparison and recommendation", () => {
   const messages = (["en", "hi", "hinglish"] as const).map(language =>
     insightMessages({ ...result, language }));
   expect(new Set(messages.map(m => m.summary)).size).toBe(3);
-  expect(messages[1].suggestion).toMatch(/[à¤€-à¥¿]/);
+  expect(messages[1].suggestion).toMatch(/[\u0900-\u097F]/);
   expect(messages.every(m => m.completed[0] === "TermBridge")).toBeTruthy();
 });
 

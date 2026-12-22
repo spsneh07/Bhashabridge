@@ -24,15 +24,15 @@ async function begin(
 async function answer(page: Page, text: string) {
   await page.getByRole("textbox").fill(text);
   await page
-    .getByText(/Review answer|à¤‰à¤¤à¥à¤¤à¤° à¤œà¤¾à¤à¤šà¥‡à¤‚|Answer check karein/)
+    .getByText(/Review answer|उत्तर जाँचें|Answer check karein/)
     .press("Enter");
   await expect(page.getByRole("textbox")).toHaveAttribute("readonly", "");
   await page
-    .getByText(/Confirm and lock|à¤ªà¥à¤·à¥à¤Ÿà¤¿ à¤•à¤°à¤•à¥‡ à¤œà¤®à¤¾ à¤•à¤°à¥‡à¤‚|Confirm karke lock karein/)
+    .getByText(/Confirm and lock|पुष्टि करके जमा करें|Confirm karke lock karein/)
     .press("Enter");
 }
 for (const [width, subject, lang] of [
-  [1440, "Biology", "à¤¹à¤¿à¤¨à¥à¤¦à¥€"],
+  [1440, "Biology", "हिन्दी"],
   [390, "Mathematics", "Hinglish"],
 ] as const) {
   test(
@@ -68,13 +68,13 @@ for (const [width, subject, lang] of [
       await answer(page, "I need more information.");
       await expect(
         page.getByText(
-          /Show English question|à¤…à¤‚à¤—à¥à¤°à¥‡à¤œà¤¼à¥€ à¤ªà¥à¤°à¤¶à¥à¤¨ à¤¦à¥‡à¤–à¥‡à¤‚|English sawaal dekhein/,
+          /Show English question|अंग्रेज़ी प्रश्न देखें|English sawaal dekhein/,
         ),
       ).toBeVisible();
       expect((await post("application")).status()).toBe(409);
       await page.reload();
       await page
-        .getByText(/Show English question|à¤…à¤‚à¤—à¥à¤°à¥‡à¤œà¤¼à¥€ à¤ªà¥à¤°à¤¶à¥à¤¨ à¤¦à¥‡à¤–à¥‡à¤‚|English sawaal dekhein/)
+        .getByText(/Show English question|अंग्रेज़ी प्रश्न देखें|English sawaal dekhein/)
         .click();
       await expect(page.locator(".prompt")).toContainText(
         subject === "Biology" ? "osmosis" : "derivative",
@@ -88,7 +88,7 @@ for (const [width, subject, lang] of [
       await answer(page, "unsure");
       await expect(
         page.getByText(
-          /Evaluate responses|à¤‰à¤¤à¥à¤¤à¤° à¤œà¤¾à¤à¤šà¥‡à¤‚ à¤”à¤° à¤ªà¤°à¤¿à¤£à¤¾à¤® à¤¦à¥‡à¤–à¥‡à¤‚|Answers evaluate karein/,
+          /Evaluate responses|उत्तर जाँचें और परिणाम देखें|Answers evaluate karein/,
         ),
       ).toBeVisible();
       for (const status of [429, 502, 503]) {
@@ -100,8 +100,8 @@ for (const [width, subject, lang] of [
         await page
           .getByRole("button", {
             name: status === 429
-              ? /Evaluate responses|à¤‰à¤¤à¥à¤¤à¤° à¤œà¤¾à¤à¤šà¥‡à¤‚ à¤”à¤° à¤ªà¤°à¤¿à¤£à¤¾à¤® à¤¦à¥‡à¤–à¥‡à¤‚|Answers evaluate karein/
-              : /Retry evaluation|à¤«à¤¿à¤° à¤¸à¥‡ à¤®à¥‚à¤²à¥à¤¯à¤¾à¤‚à¤•à¤¨ à¤•à¤°à¥‡à¤‚|Evaluation retry karein/,
+              ? /Evaluate responses|उत्तर जाँचें और परिणाम देखें|Answers evaluate karein/
+              : /Retry evaluation|फिर से मूल्यांकन करें|Evaluation retry karein/,
           })
           .click();
         await expect(page.locator("main").getByRole("alert")).toBeVisible();
@@ -110,7 +110,7 @@ for (const [width, subject, lang] of [
       await page.reload();
       await expect(
         page.getByText(
-          /Evaluate responses|à¤‰à¤¤à¥à¤¤à¤° à¤œà¤¾à¤à¤šà¥‡à¤‚ à¤”à¤° à¤ªà¤°à¤¿à¤£à¤¾à¤® à¤¦à¥‡à¤–à¥‡à¤‚|Answers evaluate karein/,
+          /Evaluate responses|उत्तर जाँचें और परिणाम देखें|Answers evaluate karein/,
         ),
       ).toBeVisible();
     },
@@ -119,8 +119,8 @@ for (const [width, subject, lang] of [
 const liveCases = [
   [
     "Biology",
-    "à¤¹à¤¿à¤¨à¥à¤¦à¥€",
-    "à¤ªà¤¾à¤¨à¥€ A à¤¸à¥‡ B à¤œà¤¾à¤à¤—à¤¾ à¤•à¥à¤¯à¥‹à¤‚à¤•à¤¿ B à¤®à¥‡à¤‚ à¤šà¥€à¤¨à¥€ à¤…à¤§à¤¿à¤• à¤¹à¥ˆà¥¤",
+    "हिन्दी",
+    "पानी A से B जाएगा क्योंकि B में चीनी अधिक है।",
     "evaporation",
   ],
   [
@@ -146,19 +146,19 @@ for (const [subject, language, reason, term] of liveCases) {
     await begin(page, 1100, subject, language);
     await answer(page, reason);
     await page
-      .getByText(/Show English question|à¤…à¤‚à¤—à¥à¤°à¥‡à¤œà¤¼à¥€ à¤ªà¥à¤°à¤¶à¥à¤¨ à¤¦à¥‡à¤–à¥‡à¤‚|English sawaal dekhein/)
+      .getByText(/Show English question|अंग्रेज़ी प्रश्न देखें|English sawaal dekhein/)
       .click();
     await answer(page, term);
     async function evaluate() {
       await expect(
         page.getByText(
-          /Evaluate responses|à¤‰à¤¤à¥à¤¤à¤° à¤œà¤¾à¤à¤šà¥‡à¤‚ à¤”à¤° à¤ªà¤°à¤¿à¤£à¤¾à¤® à¤¦à¥‡à¤–à¥‡à¤‚|Answers evaluate karein/,
+          /Evaluate responses|उत्तर जाँचें और परिणाम देखें|Answers evaluate karein/,
         ),
       ).toBeVisible();
       const pending = page.waitForResponse("**/api/check", { timeout: 125000 });
       await page
         .getByText(
-          /Evaluate responses|à¤‰à¤¤à¥à¤¤à¤° à¤œà¤¾à¤à¤šà¥‡à¤‚ à¤”à¤° à¤ªà¤°à¤¿à¤£à¤¾à¤® à¤¦à¥‡à¤–à¥‡à¤‚|Answers evaluate karein/,
+          /Evaluate responses|उत्तर जाँचें और परिणाम देखें|Answers evaluate karein/,
         )
         .click();
       const response = await pending;
@@ -173,7 +173,7 @@ for (const [subject, language, reason, term] of liveCases) {
       await page.reload();
       await expect(
         page.getByText(
-          /Skip clarification|à¤¸à¥à¤ªà¤·à¥à¤Ÿà¥€à¤•à¤°à¤£ à¤›à¥‹à¤¡à¤¼à¥‡à¤‚|Clarification skip karein/,
+          /Skip clarification|स्पष्टीकरण छोड़ें|Clarification skip karein/,
         ),
       ).toBeVisible();
       if (language === "English") {
@@ -185,19 +185,19 @@ for (const [subject, language, reason, term] of liveCases) {
       } else {
         await page
           .getByText(
-            /Skip clarification|à¤¸à¥à¤ªà¤·à¥à¤Ÿà¥€à¤•à¤°à¤£ à¤›à¥‹à¤¡à¤¼à¥‡à¤‚|Clarification skip karein/,
+            /Skip clarification|स्पष्टीकरण छोड़ें|Clarification skip karein/,
           )
           .click();
         await expect(
           page.getByText(
-            /Provisional finding|à¤ªà¥à¤°à¤¾à¤°à¤‚à¤­à¤¿à¤• à¤¨à¤¿à¤·à¥à¤•à¤°à¥à¤·|Shuruaati nateeja/,
+            /Provisional finding|प्रारंभिक निष्कर्ष|Shuruaati nateeja/,
           ),
         ).toBeVisible();
         state = await (await page.request.get("/api/check")).json();
       }
     }
     await expect(
-      page.getByText(/Provisional finding|à¤ªà¥à¤°à¤¾à¤°à¤‚à¤­à¤¿à¤• à¤¨à¤¿à¤·à¥à¤•à¤°à¥à¤·|Shuruaati nateeja/),
+      page.getByText(/Provisional finding|प्रारंभिक निष्कर्ष|Shuruaati nateeja/),
     ).toBeVisible();
     const d = state.diagnosis;
     console.log(
@@ -224,7 +224,7 @@ for (const [subject, language, reason, term] of liveCases) {
     if (await full.isVisible()) await full.click();
     await expect(page.locator(".trace blockquote")).toHaveText(d.source.quote);
     await page.locator("summary").press("Enter");
-    if (language === "à¤¹à¤¿à¤¨à¥à¤¦à¥€") {
+    if (language === "हिन्दी") {
       for (const width of [1440, 390]) {
         await page.setViewportSize({ width, height: 900 });
         await page.evaluate(() => document.fonts.ready);
@@ -241,7 +241,7 @@ for (const [subject, language, reason, term] of liveCases) {
         .check();
       await page
         .getByRole("radio", {
-          name: /Labelled Visual|à¤¨à¤¾à¤®à¤¾à¤‚à¤•à¤¿à¤¤ à¤šà¤¿à¤¤à¥à¤°|Labelled diagram/,
+          name: /Labelled Visual|नामांकित चित्र|Labelled diagram/,
         })
         .check();
       const saved = page.waitForResponse("**/api/check");
@@ -250,7 +250,7 @@ for (const [subject, language, reason, term] of liveCases) {
       await page.reload();
       await expect(
         page.getByRole("radio", {
-          name: /Labelled Visual|à¤¨à¤¾à¤®à¤¾à¤‚à¤•à¤¿à¤¤ à¤šà¤¿à¤¤à¥à¤°|Labelled diagram/,
+          name: /Labelled Visual|नामांकित चित्र|Labelled diagram/,
         }),
       ).toBeChecked();
       await expect(page.locator(".support [role=status]")).toContainText(
@@ -290,7 +290,7 @@ test("English setup survives reload and only one concurrent answer wins", async 
   await page.reload();
   await expect(
     page.getByText(
-      /Show English question|à¤…à¤‚à¤—à¥à¤°à¥‡à¤œà¤¼à¥€ à¤ªà¥à¤°à¤¶à¥à¤¨ à¤¦à¥‡à¤–à¥‡à¤‚|English sawaal dekhein/,
+      /Show English question|अंग्रेज़ी प्रश्न देखें|English sawaal dekhein/,
     ),
   ).toBeVisible();
   await page.route("**/api/check", (route) => route.abort(), { times: 1 });
@@ -301,7 +301,7 @@ test("English setup survives reload and only one concurrent answer wins", async 
   await page.getByText("Retry", { exact: true }).click();
   await expect(
     page.getByText(
-      /Show English question|à¤…à¤‚à¤—à¥à¤°à¥‡à¤œà¤¼à¥€ à¤ªà¥à¤°à¤¶à¥à¤¨ à¤¦à¥‡à¤–à¥‡à¤‚|English sawaal dekhein/,
+      /Show English question|अंग्रेज़ी प्रश्न देखें|English sawaal dekhein/,
     ),
   ).toBeVisible();
 });

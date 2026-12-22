@@ -154,3 +154,9 @@ dependency changes; no Gemini calls, hosted writes, deployment, or push.
 ## Dec 22 - Phase 4H.1 local security preparation
 
 [Owner runbook](PHASE4H1.md) covers restricted login, verified TLS, backup rehearsal, scheduled expiry and rollback. Local configuration and per-connection authorization checks added. 453 backend tests passed and launcher syntax passed. No hosted actions, migration, purge or provider calls. Hosted role and TLS verification, backup evidence and cleanup approval remain open.
+
+## Dec 22 - Deterministic browser verification
+
+The first run overlapped test edits and reported four BUG-001 failures. Chrome displayed correct Hindi while Playwright expected corrupted text. Restored UTF-8 Hindi and punctuation in seven test files. No application or scoring changes.
+
+Using the existing production build on local web/API ports 3105/8105, `playwright test --grep-invert 'Live Gemini|BUG-001 live'` passed 72/72 after the repair. Both `npm run typecheck` and `npm run lint` passed. Live cases remain unverified. BUG-004 and hosted security prerequisites remain open. Next step is local production-readiness review.

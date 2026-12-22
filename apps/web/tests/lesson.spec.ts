@@ -211,7 +211,7 @@ test("TermBridge localizes its single-line recall label and gives term-specific 
   let writes = 0;
   await page.route("**/api/lesson", (route) => {
     if (route.request().method() !== "GET") writes++;
-    const integral = language === "hi" ? "Integral à¤¬à¤¦à¤²à¤¾à¤µà¥‹à¤‚ à¤•à¥‹ à¤œà¥‹à¤¡à¤¼à¤¤à¤¾ à¤¹à¥ˆà¥¤" :
+    const integral = language === "hi" ? "Integral बदलावों को जोड़ता है।" :
       language === "en" ? "An integral accumulates changes." : state.lesson.contrasts.integral;
     return route.fulfill({ json: { ...state, language,
       lesson: { ...state.lesson, contrasts: { integral } },
@@ -222,19 +222,19 @@ test("TermBridge localizes its single-line recall label and gives term-specific 
       language: "en",
       label: "Enter the English technical term",
       answer: "derivative",
-      feedback: "Correct â€” derivative is the English technical term.",
+      feedback: "Correct — derivative is the English technical term.",
     },
     {
       language: "hi",
-      label: "à¤…à¤‚à¤—à¥à¤°à¥‡à¤œà¤¼à¥€ à¤¤à¤•à¤¨à¥€à¤•à¥€ à¤¶à¤¬à¥à¤¦ à¤²à¤¿à¤–à¥‡à¤‚",
+      label: "अंग्रेज़ी तकनीकी शब्द लिखें",
       answer: "integral",
-      feedback: "à¤¯à¤¹ à¤…à¤²à¤— à¤¶à¤¬à¥à¤¦ à¤¹à¥ˆ: Integral à¤¬à¤¦à¤²à¤¾à¤µà¥‹à¤‚ à¤•à¥‹ à¤œà¥‹à¤¡à¤¼à¤¤à¤¾ à¤¹à¥ˆà¥¤ à¤¯à¤¹à¤¾à¤ à¤•à¤¾ à¤¶à¤¬à¥à¤¦ derivative à¤¹à¥ˆà¥¤",
+      feedback: "यह अलग शब्द है: Integral बदलावों को जोड़ता है। यहाँ का शब्द derivative है।",
     },
     {
       language: "hinglish",
       label: "English technical term likhein",
       answer: "first derivative",
-      feedback: "Sahi â€” derivative English technical term hai.",
+      feedback: "Sahi — derivative English technical term hai.",
     },
   ] as const;
   for (const [index, item] of cases.entries()) {
@@ -245,7 +245,7 @@ test("TermBridge localizes its single-line recall label and gives term-specific 
       await expect(page.getByText(state.lesson.blocks[0].text)).toBeVisible();
       await page.screenshot({ path: "../../.runtime/qa/termbridge-instruction.png", fullPage: true });
     }
-    await page.getByRole("button", { name: /Start recall|à¤¶à¤¬à¥à¤¦ à¤…à¤­à¥à¤¯à¤¾à¤¸ à¤¶à¥à¤°à¥‚ à¤•à¤°à¥‡à¤‚|Recall shuru karein/ }).click();
+    await page.getByRole("button", { name: /Start recall|शब्द अभ्यास शुरू करें|Recall shuru karein/ }).click();
     await expect(page.locator("body")).not.toContainText(/derivative|integral/i);
     const input = page.getByRole("textbox", { name: item.label });
     await expect(input).toHaveAttribute("type", "text");
@@ -256,7 +256,7 @@ test("TermBridge localizes its single-line recall label and gives term-specific 
         fullPage: true,
       });
     await input.fill(item.answer);
-    await page.getByRole("button", { name: /Submit and compare|à¤‰à¤¤à¥à¤¤à¤° à¤¦à¥‡à¤•à¤° à¤¤à¥à¤²à¤¨à¤¾ à¤•à¤°à¥‡à¤‚|Submit aur compare karein/ }).click();
+    await page.getByRole("button", { name: /Submit and compare|उत्तर देकर तुलना करें|Submit aur compare karein/ }).click();
     const status = page.locator(".practice [role=status]");
     await expect(status).toContainText(item.feedback);
     await expect(status).not.toContainText(/slope|position graph|membrane|water crossing/i);
@@ -281,7 +281,7 @@ test("provider timeout keeps the selected path and retries only on explicit acti
     format: "story",
     language: "hi",
     stage: "support",
-    original: "à¤¢à¤¾à¤² 2t à¤¹à¥ˆà¥¤",
+    original: "ढाल 2t है।",
     terminology: "derivative",
     cached: [],
     completed: [],
@@ -328,8 +328,8 @@ test("provider timeout keeps the selected path and retries only on explicit acti
     });
   });
   for (const [code, message] of [
-    ["provider_timeout", "à¤¸à¤®à¤¯ à¤¸à¥€à¤®à¤¾ à¤•à¥‡ à¤­à¥€à¤¤à¤° à¤ªà¤¾à¤  à¤¤à¥ˆà¤¯à¤¾à¤° à¤¨à¤¹à¥€à¤‚ à¤¹à¥‹ à¤¸à¤•à¤¾"],
-    ["service_unavailable", "à¤ªà¤¾à¤  à¤¬à¤¨à¤¾à¤¨à¥‡ à¤•à¥€ à¤¸à¥‡à¤µà¤¾ à¤…à¤­à¥€ à¤‰à¤ªà¤²à¤¬à¥à¤§ à¤¨à¤¹à¥€à¤‚ à¤¹à¥ˆ"],
+    ["provider_timeout", "समय सीमा के भीतर पाठ तैयार नहीं हो सका"],
+    ["service_unavailable", "पाठ बनाने की सेवा अभी उपलब्ध नहीं है"],
   ] as const) {
     failureCode = code;
     posts = 0;
@@ -338,13 +338,13 @@ test("provider timeout keeps the selected path and retries only on explicit acti
     await page.locator(".studio article .btn").click();
     await expect(page.locator("main [role=alert]")).toContainText(message);
     await expect(page.locator("main [role=alert]")).toContainText(
-      "à¤†à¤ªà¤•à¥‡ à¤‰à¤¤à¥à¤¤à¤° à¤”à¤° à¤šà¥à¤¨à¤¾ à¤¹à¥à¤† à¤¸à¤¹à¤¾à¤¯à¤¤à¤¾-à¤ªà¤¥ à¤¸à¥à¤°à¤•à¥à¤·à¤¿à¤¤ à¤¹à¥ˆà¤‚",
+      "आपके उत्तर और चुना हुआ सहायता-पथ सुरक्षित हैं",
     );
     await expect(page.locator("aside")).toContainText("PersonaClass");
     expect(posts).toBe(1);
     expect(gets).toBe(2);
     const retry = page.getByRole("button", {
-      name: "à¤ªà¤¾à¤  à¤«à¤¿à¤° à¤¸à¥‡ à¤¬à¤¨à¤¾à¤¨à¥‡ à¤•à¥€ à¤•à¥‹à¤¶à¤¿à¤¶ à¤•à¤°à¥‡à¤‚",
+      name: "पाठ फिर से बनाने की कोशिश करें",
     });
     await expect(retry).toBeVisible();
     if (code === "provider_timeout")

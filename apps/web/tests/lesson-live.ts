@@ -13,7 +13,7 @@ export async function liveLesson(
     await page
       .getByRole("radio", { name: /PersonaClass \+ TermBridge/ })
       .check();
-    await page.getByRole("radio", { name: /Story Mode|à¤•à¤¹à¤¾à¤¨à¥€|Kahani/ }).check();
+    await page.getByRole("radio", { name: /Story Mode|कहानी|Kahani/ }).check();
   } else await page.getByRole("radio", { name: /Choose as you go/ }).check();
   await page.locator(".support button").click();
   await page.locator('a[href="/learn/lesson"]').click();
@@ -81,13 +81,13 @@ export async function liveLesson(
     return;
   }
   const story = await run(
-    nav(language === "à¤¹à¤¿à¤¨à¥à¤¦à¥€" ? "à¤•à¤¹à¤¾à¤¨à¥€" : "Kahani"),
+    nav(language === "हिन्दी" ? "कहानी" : "Kahani"),
     "story",
   );
   await expect(page.locator(".illustration")).toBeVisible();
   await capture("story");
   await run(
-    nav(language === "à¤¹à¤¿à¤¨à¥à¤¦à¥€" ? "à¤¨à¤¾à¤®à¤¾à¤‚à¤•à¤¿à¤¤ à¤šà¤¿à¤¤à¥à¤°" : "Labelled diagram"),
+    nav(language === "हिन्दी" ? "नामांकित चित्र" : "Labelled diagram"),
     "visual",
   );
   await expect(page.locator("figure img")).toBeVisible();
@@ -110,13 +110,13 @@ export async function liveLesson(
   await page.reload();
   await expect(page.locator("figure img")).toBeVisible();
   await run(
-    nav(language === "à¤¹à¤¿à¤¨à¥à¤¦à¥€" ? "à¤šà¤°à¤£à¥‹à¤‚ à¤®à¥‡à¤‚ à¤¹à¤²" : "Step-by-step solution"),
+    nav(language === "हिन्दी" ? "चरणों में हल" : "Step-by-step solution"),
     "steps",
   );
   if (!bio) await expect(page.locator(".katex")).toHaveCount(2);
   await capture("steps");
   const cached = await run(
-    nav(language === "à¤¹à¤¿à¤¨à¥à¤¦à¥€" ? "à¤•à¤¹à¤¾à¤¨à¥€" : "Kahani"),
+    nav(language === "हिन्दी" ? "कहानी" : "Kahani"),
     "cached",
   );
   expect(cached.lesson).toEqual(story.lesson);

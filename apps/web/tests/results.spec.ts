@@ -17,11 +17,11 @@ const cases: [
   string,
 ][] = [
   ["UNDERSTANDING_DEMONSTRATED", 2, 2, "extension", "en", "both fit"],
-  ["LIKELY_LANGUAGE_GAP", 2, 0, "term_only", "hi", "à¤…à¤‚à¤—à¥à¤°à¥‡à¤œà¤¼à¥€ à¤¶à¤¬à¥à¤¦"],
+  ["LIKELY_LANGUAGE_GAP", 2, 0, "term_only", "hi", "अंग्रेज़ी शब्द"],
   ["POSSIBLE_CONCEPT_GAP", 0, 2, "concept", "hinglish", "term pehchana"],
   ["POSSIBLE_MIXED_GAP", 0, 0, "both", "en", "together"],
   ["INCONCLUSIVE", null, 1, "learner_choice", "en", "enough clear evidence"],
-  ["INCONCLUSIVE", 1, null, "learner_choice", "hi", "à¤ªà¤°à¥à¤¯à¤¾à¤ªà¥à¤¤ à¤œà¤¾à¤¨à¤•à¤¾à¤°à¥€"],
+  ["INCONCLUSIVE", 1, null, "learner_choice", "hi", "पर्याप्त जानकारी"],
 ];
 for (const [
   outcome,
@@ -116,7 +116,7 @@ for (const [
     await expect(page.locator("summary")).toContainText("Water movement");
     if (language === "en") {
       await expect(page.locator(".trace")).toContainText(
-        "BhashaBridge-authored demonstration material Â· educator review pending",
+        "BhashaBridge-authored demonstration material · educator review pending",
       );
       await expect(page.locator(".trace")).not.toContainText(
         /educator[- ]reviewed/i,
@@ -128,7 +128,7 @@ for (const [
         });
     } else {
       await expect(page.locator(".trace")).toContainText(
-        language === "hi" ? "à¤¸à¥à¤°à¥‹à¤¤ à¤¸à¤¾à¤®à¤—à¥à¤°à¥€ à¤¶à¤¿à¤•à¥à¤·à¤¾à¤°à¥à¤¥à¥€ à¤¨à¥‡ à¤¦à¥€ à¤¹à¥ˆ" : "Source material learner ne diya hai",
+        language === "hi" ? "स्रोत सामग्री शिक्षार्थी ने दी है" : "Source material learner ne diya hai",
       );
       if (outcome === "LIKELY_LANGUAGE_GAP")
         await page.screenshot({ path: "../../.runtime/qa/source-trace-learner.png", fullPage: true });

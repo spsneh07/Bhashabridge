@@ -18,9 +18,9 @@ for (const width of [1440, 390]) {
     await page.getByText("Concept gap", { exact: true }).click();
     await expect(page.locator(".suggest")).toContainText("PersonaClass");
     await page.getByText("Explore a Demo").click();
-    await page.getByText("à¤¹à¤¿à¤¨à¥à¤¦à¥€", { exact: true }).click();
+    await page.getByText("हिन्दी", { exact: true }).click();
     await capture("workspace");
-    await expect(page.getByRole("radio", { name: "à¤¹à¤¿à¤¨à¥à¤¦à¥€" })).toBeChecked();
+    await expect(page.getByRole("radio", { name: "हिन्दी" })).toBeChecked();
     const submit = page.locator("form .solid");
     for (const name of ["Biology", "Mathematics"]) {
       if (name === "Mathematics") await page.getByText("Mathematics").click();

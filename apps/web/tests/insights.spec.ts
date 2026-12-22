@@ -46,9 +46,9 @@ test("insights uses only the current workspace and hides unfinished answers", as
   expect(missing.headers()["cache-control"]).toContain("no-store");
   await page.goto("/pilot");
   await page.getByText("Biology", { exact: true }).click();
-  await page.getByText("à¤¹à¤¿à¤¨à¥à¤¦à¥€", { exact: true }).click();
+  await page.getByText("हिन्दी", { exact: true }).click();
   await page.getByText("Check material").click();
-  await expect(page.locator(".success")).toContainText("à¤¹à¤¿à¤¨à¥à¤¦à¥€");
+  await expect(page.locator(".success")).toContainText("हिन्दी");
   await page.getByText("Generate BridgeCheck").click();
   await expect(page.locator("textarea")).toBeVisible();
   const current = await page.request.get(url, { headers: { "X-Session-Key": "untrusted" } });
@@ -98,9 +98,9 @@ test("complete dashboard compares both independent checks and captures synthetic
   await expect(page.getByRole("heading", { name: "Learning Insights" })).toBeFocused();
   await expect(page.getByText("Both scores were higher on the new example.")).toBeVisible();
   await expect(page.getByText("cannot tell us what caused a change")).toBeVisible();
-  await expect(page.getByText("BridgeBack Â· new example").first()).toBeVisible();
-  await expect(page.getByText("0 Â· Reinforcement recommended")).toHaveCount(2);
-  await expect(page.getByText("2 Â· Understanding demonstrated")).toHaveCount(2);
+  await expect(page.getByText("BridgeBack · new example").first()).toBeVisible();
+  await expect(page.getByText("0 · Reinforcement recommended")).toHaveCount(2);
+  await expect(page.getByText("2 · Understanding demonstrated")).toHaveCount(2);
   await expect(page.getByRole("link", { name: /Start a new independent check/ })).toHaveAttribute(
     "href",
     "/learn",
@@ -122,7 +122,7 @@ test("complete dashboard compares both independent checks and captures synthetic
   await expect(page.locator(".trace")).toHaveCount(1);
   await page.locator(".trace summary").click();
   await expect(page.locator(".trace")).toContainText(
-    "BhashaBridge-authored demonstration material Â· educator review pending",
+    "BhashaBridge-authored demonstration material · educator review pending",
   );
   await expect(page.locator(".trace mark")).toBeVisible();
   await expect(page.locator(".trace blockquote")).toContainText("osmosis");
@@ -138,9 +138,9 @@ test("partial fixture keeps dimensions separate and does not imply a completed i
   await openInsights(page, data);
   await expect(page.getByText("Your explanation scored higher. The English term score stayed the same.")).toBeVisible();
   await expect(page.locator(".insight-outcomes article").nth(1)).toContainText(
-    "There isnâ€™t enough clear evidence yet. Choose what youâ€™d like to explore.",
+    "There isn’t enough clear evidence yet. Choose what you’d like to explore.",
   );
-  await expect(page.getByText("1 Â· Partial evidence")).toBeVisible();
+  await expect(page.getByText("1 · Partial evidence")).toBeVisible();
 });
 
 test("persistent misconception is described as evidence from these examples", async ({ page }) => {
@@ -162,7 +162,7 @@ test("inconclusive assessment preserves null instead of rendering it as zero", a
   await expect(page.getByText("A clarification was skipped for this check.")).toBeVisible();
   await expect(page.getByText("Insufficient evidence", { exact: true })).toBeVisible();
   await expect(page.getByText("Comparison: Cannot compare", { exact: true })).toBeVisible();
-  await expect(page.getByText("0 Â· Reinforcement recommended")).toHaveCount(0);
+  await expect(page.getByText("0 · Reinforcement recommended")).toHaveCount(0);
 });
 
 test("unknown baseline stays insufficient on the original attempt", async ({ page }) => {
@@ -171,7 +171,7 @@ test("unknown baseline stays insufficient on the original attempt", async ({ pag
   await openInsights(page, data);
   const axis = page.locator(".insight-axis").first();
   await expect(axis.locator("dd").first()).toHaveText("Insufficient evidence");
-  await expect(axis.locator("dd").last()).toContainText("2 Â· Understanding demonstrated");
+  await expect(axis.locator("dd").last()).toContainText("2 · Understanding demonstrated");
   await expect(axis.locator(".insight-change")).toHaveText("Comparison: Cannot compare");
   await expect(page.locator(".insight-outcomes article").first()).toContainText("A clarification was skipped");
 });
@@ -261,7 +261,7 @@ test("missing evidence keeps recorded scores and shows no invented learner quota
     attempt.terminologyEvidence = null;
   }
   await openInsights(page, data);
-  await expect(page.getByText("2 Â· Understanding demonstrated").first()).toBeVisible();
+  await expect(page.getByText("2 · Understanding demonstrated").first()).toBeVisible();
   await page.getByText("Review answer evidence and source passages").click();
   await expect(page.getByText("No verified evidence record is available for this dimension.")).toHaveCount(4);
   await expect(page.getByText("No verified original source passage is available in this record.")).toBeVisible();
@@ -280,7 +280,7 @@ test("source without title or page keeps its quotation without fabricated proven
   await openInsights(page, data);
   await page.getByText("Review answer evidence and source passages").click();
   await page.locator(".trace summary").click();
-  await expect(page.locator(".trace")).toContainText("BhashaBridge-authored demonstration material Â· educator review pending");
+  await expect(page.locator(".trace")).toContainText("BhashaBridge-authored demonstration material · educator review pending");
   await expect(page.locator(".trace blockquote")).toContainText("verified original source quotation");
   await expect(page.locator(".trace summary")).not.toContainText("Page");
   await expect(page.locator(".trace")).not.toContainText(data.sourceId);
@@ -307,9 +307,9 @@ test("Hindi complete journey localizes headings and keeps original evidence unto
   await page.setViewportSize({ width: 390, height: 844 });
   await openInsights(page, data);
   await expect(page.locator("section.insights-page")).toHaveAttribute("lang", "hi");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("à¤¸à¥€à¤–à¤¨à¥‡ à¤•à¥€ à¤œà¤¾à¤¨à¤•à¤¾à¤°à¥€");
-  await expect(page.getByText("à¤¸à¥à¤µà¤¤à¤‚à¤¤à¥à¤° à¤…à¤‚à¤•")).toBeVisible();
-  await page.getByText("à¤‰à¤¤à¥à¤¤à¤° à¤•à¥‡ à¤ªà¥à¤°à¤®à¤¾à¤£ à¤”à¤° à¤¸à¥à¤°à¥‹à¤¤ à¤…à¤‚à¤¶ à¤¦à¥‡à¤–à¥‡à¤‚").click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("सीखने की जानकारी");
+  await expect(page.getByText("स्वतंत्र अंक")).toBeVisible();
+  await page.getByText("उत्तर के प्रमाण और स्रोत अंश देखें").click();
   await expect(page.locator(".insight-quote blockquote").first()).toContainText("B to A because water goes to less sugar.");
   await page.screenshot({
     path: "../../.runtime/qa/insights-complete-hi-390.png",
@@ -364,11 +364,11 @@ test("503 recovery is a user-triggered read-only retry", async ({ page }) => {
     if (request.url().includes("/api/")) methods.push(`${request.method()} ${new URL(request.url()).pathname}`);
   });
   await page.goto("/learn/insights");
-  await expect(page.locator(".insights-page").getByRole("alert")).toContainText("à¤…à¤­à¥€ Learning Insights à¤²à¥‹à¤¡ à¤¨à¤¹à¥€à¤‚ à¤¹à¥‹ à¤¸à¤•à¥€à¤‚");
+  await expect(page.locator(".insights-page").getByRole("alert")).toContainText("अभी Learning Insights लोड नहीं हो सकीं");
   await expect.poll(() => calls).toBe(1);
-  await expect(page.getByRole("button", { name: "à¤«à¤¿à¤° à¤¸à¥‡ à¤²à¥‹à¤¡ à¤•à¤°à¥‡à¤‚" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "फिर से लोड करें" })).toBeVisible();
   await expect(page.getByText("B to A because water goes to less sugar.")).toHaveCount(0);
-  await page.getByRole("button", { name: "à¤«à¤¿à¤° à¤¸à¥‡ à¤²à¥‹à¤¡ à¤•à¤°à¥‡à¤‚" }).click();
+  await page.getByRole("button", { name: "फिर से लोड करें" }).click();
   await expect(page.getByText("Both scores were higher on the new example.")).toBeVisible();
   expect(calls).toBe(2);
   expect(methods.every((entry) => entry === "GET /api/insights")).toBeTruthy();
@@ -506,8 +506,8 @@ test("completed BridgeBack offers a voluntary Insights read without any mutation
     await route.fulfill({ json: { ...insights, language: "hi" } });
   });
   await page.goto("/learn/lesson");
-  await expect(page.getByRole("link", { name: "à¤¸à¥€à¤–à¤¨à¥‡ à¤•à¥€ à¤œà¤¾à¤¨à¤•à¤¾à¤°à¥€ à¤¦à¥‡à¤–à¥‡à¤‚" })).toBeVisible();
-  await page.getByRole("link", { name: "à¤¸à¥€à¤–à¤¨à¥‡ à¤•à¥€ à¤œà¤¾à¤¨à¤•à¤¾à¤°à¥€ à¤¦à¥‡à¤–à¥‡à¤‚" }).click();
-  await expect(page.getByRole("heading", { name: "à¤¸à¥€à¤–à¤¨à¥‡ à¤•à¥€ à¤œà¤¾à¤¨à¤•à¤¾à¤°à¥€" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "सीखने की जानकारी देखें" })).toBeVisible();
+  await page.getByRole("link", { name: "सीखने की जानकारी देखें" }).click();
+  await expect(page.getByRole("heading", { name: "सीखने की जानकारी" })).toBeVisible();
   expect(calls).toEqual(["GET /api/lesson", "GET /api/insights"]);
 });

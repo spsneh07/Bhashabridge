@@ -56,11 +56,11 @@ for (const width of [1440, 390]) {
     await page.locator(".practice button").first().click();
     const primary = page.locator(".handoff .btn").first();
     await primary.dblclick();
-    await expect(primary).toContainText("à¤¤à¥ˆà¤¯à¤¾à¤°");
+    await expect(primary).toContainText("तैयार");
     expect(actions).toEqual(["finish"]);
     await page.reload();
     await primary.dblclick();
-    await expect(primary).toContainText("à¤¶à¥à¤°à¥‚");
+    await expect(primary).toContainText("शुरू");
     expect(actions).toEqual(["finish"]);
     await page.locator(".handoff .btn").last().click();
     await primary.click();
@@ -98,7 +98,7 @@ test("conflicts and localized failures keep an actionable screen", async ({
   page,
 }) => {
   for (const [status, code, language, message] of [
-    [409, "concurrent_request", "hi", "à¤¥à¥‹à¤¡à¤¼à¥€ à¤¦à¥‡à¤°"],
+    [409, "concurrent_request", "hi", "थोड़ी देर"],
     [409, "invalid_transition", "hinglish", "Saved step"],
     [503, "provider_failure", "hi", "Gemini"],
     [404, "missing_session", "hinglish", "Session nahi mila"],
@@ -166,12 +166,12 @@ test("completing the transfer does not reload or retry evaluation", async ({
   await page.goto("/learn/lesson");
   await page
     .getByText(
-      /Evaluate responses|à¤‰à¤¤à¥à¤¤à¤° à¤œà¤¾à¤à¤šà¥‡à¤‚ à¤”à¤° à¤ªà¤°à¤¿à¤£à¤¾à¤® à¤¦à¥‡à¤–à¥‡à¤‚|Answers evaluate karein/,
+      /Evaluate responses|उत्तर जाँचें और परिणाम देखें|Answers evaluate karein/,
     )
     .click();
   await expect(
     page.getByText(
-      /BridgeBack complete|BridgeBack à¤ªà¥‚à¤°à¤¾ à¤¹à¥à¤†|BridgeBack poora hua/,
+      /BridgeBack complete|BridgeBack पूरा हुआ|BridgeBack poora hua/,
     ),
   ).toBeVisible();
   expect(evaluations).toBe(1);
@@ -180,9 +180,9 @@ test("completing the transfer does not reload or retry evaluation", async ({
 
 async function answer(page: Page, text: string) {
   await page.getByRole("textbox").fill(text);
-  await page.getByText(/Review answer|à¤‰à¤¤à¥à¤¤à¤° à¤œà¤¾à¤à¤šà¥‡à¤‚|Answer check karein/).click();
+  await page.getByText(/Review answer|उत्तर जाँचें|Answer check karein/).click();
   await page
-    .getByText(/Confirm and lock|à¤ªà¥à¤·à¥à¤Ÿà¤¿ à¤•à¤°à¤•à¥‡ à¤œà¤®à¤¾ à¤•à¤°à¥‡à¤‚|Confirm karke lock karein/)
+    .getByText(/Confirm and lock|पुष्टि करके जमा करें|Confirm karke lock karein/)
     .click();
 }
 async function resume(page: Page, destination: string) {
@@ -197,7 +197,7 @@ async function resume(page: Page, destination: string) {
 async function evaluate(page: Page, api: string) {
   await expect(
     page.getByText(
-      /Evaluate responses|à¤‰à¤¤à¥à¤¤à¤° à¤œà¤¾à¤à¤šà¥‡à¤‚ à¤”à¤° à¤ªà¤°à¤¿à¤£à¤¾à¤® à¤¦à¥‡à¤–à¥‡à¤‚|Answers evaluate karein/,
+      /Evaluate responses|उत्तर जाँचें और परिणाम देखें|Answers evaluate karein/,
     ),
   ).toBeEnabled({
     timeout: 15000,
@@ -208,7 +208,7 @@ async function evaluate(page: Page, api: string) {
   );
   await page
     .getByText(
-      /Evaluate responses|à¤‰à¤¤à¥à¤¤à¤° à¤œà¤¾à¤à¤šà¥‡à¤‚ à¤”à¤° à¤ªà¤°à¤¿à¤£à¤¾à¤® à¤¦à¥‡à¤–à¥‡à¤‚|Answers evaluate karein/,
+      /Evaluate responses|उत्तर जाँचें और परिणाम देखें|Answers evaluate karein/,
     )
     .click();
   const response = await result;
@@ -228,14 +228,14 @@ test("BUG-001 live Hindi osmosis through completed BridgeBack", async ({
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/pilot");
   await page.getByText("Biology", { exact: true }).click();
-  await page.getByText("à¤¹à¤¿à¤¨à¥à¤¦à¥€", { exact: true }).click();
+  await page.getByText("हिन्दी", { exact: true }).click();
   await page.getByText("Check material").click();
   await page.getByText("Generate BridgeCheck").click();
   await expect(page.locator(".prompt")).toBeVisible({ timeout: 25000 });
   await resume(page, "check");
-  await answer(page, "à¤ªà¤¾à¤¨à¥€ A à¤¸à¥‡ B à¤œà¤¾à¤à¤—à¤¾ à¤•à¥à¤¯à¥‹à¤‚à¤•à¤¿ B à¤®à¥‡à¤‚ à¤šà¥€à¤¨à¥€ à¤…à¤§à¤¿à¤• à¤¹à¥ˆà¥¤");
+  await answer(page, "पानी A से B जाएगा क्योंकि B में चीनी अधिक है।");
   await page
-    .getByText(/Show English question|à¤…à¤‚à¤—à¥à¤°à¥‡à¤œà¤¼à¥€ à¤ªà¥à¤°à¤¶à¥à¤¨ à¤¦à¥‡à¤–à¥‡à¤‚|English sawaal dekhein/)
+    .getByText(/Show English question|अंग्रेज़ी प्रश्न देखें|English sawaal dekhein/)
     .click();
   await answer(page, "evaporation");
   const baseline = await evaluate(page, "/api/check");
@@ -261,7 +261,7 @@ test("BUG-001 live Hindi osmosis through completed BridgeBack", async ({
   await page.locator(".practice button").first().click();
   const button = page.locator(".handoff .btn").first();
   await button.dblclick();
-  await expect(button).toContainText("à¤¤à¥ˆà¤¯à¤¾à¤°", { timeout: 15000 });
+  await expect(button).toContainText("तैयार", { timeout: 15000 });
   const state = async () => (await page.request.get("/api/lesson")).json();
   expect((await state()).completed).toEqual(["term_only"]);
   await resume(page, "lesson");
@@ -318,24 +318,24 @@ test("BUG-001 live Hindi osmosis through completed BridgeBack", async ({
   }
   await answer(
     page,
-    "à¤ªà¤¾à¤¨à¥€ Y à¤¸à¥‡ X à¤œà¤¾à¤à¤—à¤¾ à¤•à¥à¤¯à¥‹à¤‚à¤•à¤¿ X à¤®à¥‡à¤‚ à¤šà¥€à¤¨à¥€ à¤…à¤§à¤¿à¤• à¤¹à¥ˆ à¤”à¤° à¤•à¥‡à¤µà¤² à¤ªà¤¾à¤¨à¥€ à¤à¤¿à¤²à¥à¤²à¥€ à¤ªà¤¾à¤° à¤•à¤°à¤¤à¤¾ à¤¹à¥ˆà¥¤",
+    "पानी Y से X जाएगा क्योंकि X में चीनी अधिक है और केवल पानी झिल्ली पार करता है।",
   );
   await page
-    .getByText(/Show English question|à¤…à¤‚à¤—à¥à¤°à¥‡à¤œà¤¼à¥€ à¤ªà¥à¤°à¤¶à¥à¤¨ à¤¦à¥‡à¤–à¥‡à¤‚|English sawaal dekhein/)
+    .getByText(/Show English question|अंग्रेज़ी प्रश्न देखें|English sawaal dekhein/)
     .click();
   await answer(page, "osmosis");
   let result = await evaluate(page, "/api/lesson");
   if (result.assessment?.state === "CLARIFICATION_PENDING") {
     await answer(
       page,
-      "à¤ªà¤¾à¤¨à¥€ Y à¤¸à¥‡ X à¤•à¥€ à¤“à¤° à¤œà¤¾à¤¤à¤¾ à¤¹à¥ˆà¥¤ X à¤®à¥‡à¤‚ à¤šà¥€à¤¨à¥€ à¤•à¥€ à¤¸à¤¾à¤‚à¤¦à¥à¤°à¤¤à¤¾ à¤…à¤§à¤¿à¤• à¤¹à¥ˆ à¤”à¤° à¤šà¥€à¤¨à¥€ à¤à¤¿à¤²à¥à¤²à¥€ à¤•à¥‡ à¤ªà¤¾à¤° à¤¨à¤¹à¥€à¤‚ à¤œà¤¾ à¤¸à¤•à¤¤à¥€à¥¤",
+      "पानी Y से X की ओर जाता है। X में चीनी की सांद्रता अधिक है और चीनी झिल्ली के पार नहीं जा सकती।",
     );
     result = await evaluate(page, "/api/lesson");
   }
   expect(result.stage).toBe("complete");
   await expect(
     page.getByText(
-      /BridgeBack complete|BridgeBack à¤ªà¥‚à¤°à¤¾ à¤¹à¥à¤†|BridgeBack poora hua/,
+      /BridgeBack complete|BridgeBack पूरा हुआ|BridgeBack poora hua/,
     ),
   ).toBeVisible({
     timeout: 15000,
@@ -344,7 +344,7 @@ test("BUG-001 live Hindi osmosis through completed BridgeBack", async ({
   await resume(page, "lesson");
   await expect(
     page.getByText(
-      /BridgeBack complete|BridgeBack à¤ªà¥‚à¤°à¤¾ à¤¹à¥à¤†|BridgeBack poora hua/,
+      /BridgeBack complete|BridgeBack पूरा हुआ|BridgeBack poora hua/,
     ),
   ).toBeVisible();
 });

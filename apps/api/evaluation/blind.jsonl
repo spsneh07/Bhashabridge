@@ -1,0 +1,32 @@
+﻿{"group":0,"concept":"osmosis","language":"en","answer":"Q to P since P has more dissolved sugar","term":"filtration","c":2,"t":0,"label":"LIKELY_LANGUAGE_GAP"}
+{"group":0,"concept":"osmosis","language":"hi","answer":"P में चीनी ज़्यादा है इसलिए Q से P","term":"filtration","c":2,"t":0,"label":"LIKELY_LANGUAGE_GAP"}
+{"group":0,"concept":"osmosis","language":"roman","answer":"Q se P kyuki P me cheeni jyada hai","term":"filtration","c":2,"t":0,"label":"LIKELY_LANGUAGE_GAP"}
+{"group":0,"concept":"osmosis","language":"hinglish","answer":"Q to P, P ka sugar percent higher hai","term":"filtration","c":2,"t":0,"label":"LIKELY_LANGUAGE_GAP"}
+{"group":1,"concept":"osmosis","language":"en","answer":"P to Q because water heads to lower sugar","term":"osmosis","c":0,"t":2,"label":"POSSIBLE_CONCEPT_GAP"}
+{"group":1,"concept":"osmosis","language":"hi","answer":"पानी कम चीनी की ओर जाता है इसलिए P से Q","term":"osmosis","c":0,"t":2,"label":"POSSIBLE_CONCEPT_GAP"}
+{"group":1,"concept":"osmosis","language":"roman","answer":"P se Q pani kam chini ki taraf jata he","term":"osmosis","c":0,"t":2,"label":"POSSIBLE_CONCEPT_GAP"}
+{"group":1,"concept":"osmosis","language":"hinglish","answer":"P to Q, water lower sugar wali side jata hai","term":"osmosis","c":0,"t":2,"label":"POSSIBLE_CONCEPT_GAP"}
+{"group":2,"concept":"osmosis","language":"en","answer":"Into P.","term":"filtration","c":1,"t":0,"label":"INCONCLUSIVE"}
+{"group":2,"concept":"osmosis","language":"hi","answer":"P की ओर।","term":"filtration","c":1,"t":0,"label":"INCONCLUSIVE"}
+{"group":2,"concept":"osmosis","language":"roman","answer":"P ki or","term":"filtration","c":1,"t":0,"label":"INCONCLUSIVE"}
+{"group":2,"concept":"osmosis","language":"hinglish","answer":"P side jayega","term":"filtration","c":1,"t":0,"label":"INCONCLUSIVE"}
+{"group":3,"concept":"osmosis","language":"en","answer":"Both P to Q and Q to P are the net direction at once","term":"osmosis","c":null,"t":2,"label":"INCONCLUSIVE"}
+{"group":3,"concept":"osmosis","language":"hi","answer":"एक ही समय में शुद्ध बहाव P से Q और Q से P दोनों है","term":"osmosis","c":null,"t":2,"label":"INCONCLUSIVE"}
+{"group":3,"concept":"osmosis","language":"roman","answer":"ek sath shuddh bahav P se Q aur Q se P dono hai","term":"osmosis","c":null,"t":2,"label":"INCONCLUSIVE"}
+{"group":3,"concept":"osmosis","language":"hinglish","answer":"same time net flow P to Q bhi aur Q to P bhi","term":"osmosis","c":null,"t":2,"label":"INCONCLUSIVE"}
+{"group":4,"concept":"derivative","language":"en","answer":"The slope is -4t so at 4 it moves at -16 m/s","term":"derivative","c":2,"t":2,"label":"UNDERSTANDING_DEMONSTRATED"}
+{"group":4,"concept":"derivative","language":"hi","answer":"ढाल -4t है तो 4 पर वेग -16 m/s है","term":"derivative","c":2,"t":2,"label":"UNDERSTANDING_DEMONSTRATED"}
+{"group":4,"concept":"derivative","language":"roman","answer":"dhal -4t he to 4 par veg -16 m/s","term":"derivative","c":2,"t":2,"label":"UNDERSTANDING_DEMONSTRATED"}
+{"group":4,"concept":"derivative","language":"hinglish","answer":"slope -4t hai so 4 pe velocity -16 m/s","term":"derivative","c":2,"t":2,"label":"UNDERSTANDING_DEMONSTRATED"}
+{"group":5,"concept":"derivative","language":"en","answer":"Position is velocity so -32 m/s","term":"mean","c":0,"t":0,"label":"POSSIBLE_MIXED_GAP"}
+{"group":5,"concept":"derivative","language":"hi","answer":"स्थिति ही वेग है इसलिए -32 m/s","term":"mean","c":0,"t":0,"label":"POSSIBLE_MIXED_GAP"}
+{"group":5,"concept":"derivative","language":"roman","answer":"sthiti hi veg hai isliye -32 m/s","term":"mean","c":0,"t":0,"label":"POSSIBLE_MIXED_GAP"}
+{"group":5,"concept":"derivative","language":"hinglish","answer":"position hi velocity hai so -32 m/s","term":"mean","c":0,"t":0,"label":"POSSIBLE_MIXED_GAP"}
+{"group":6,"concept":"derivative","language":"en","answer":"+8 m/s","term":"derivative","c":null,"t":2,"label":"INCONCLUSIVE"}
+{"group":6,"concept":"derivative","language":"hi","answer":"+8 मीटर प्रति सेकंड","term":"derivative","c":null,"t":2,"label":"INCONCLUSIVE"}
+{"group":6,"concept":"derivative","language":"roman","answer":"+8 meetar prati second","term":"derivative","c":null,"t":2,"label":"INCONCLUSIVE"}
+{"group":6,"concept":"derivative","language":"hinglish","answer":"+8 m/s hoga","term":"derivative","c":null,"t":2,"label":"INCONCLUSIVE"}
+{"group":7,"concept":"derivative","language":"en","answer":"Just guessing, maybe -16 m/s","term":"mean","c":null,"t":0,"label":"INCONCLUSIVE"}
+{"group":7,"concept":"derivative","language":"hi","answer":"बस अंदाज़ा है शायद -16 m/s","term":"mean","c":null,"t":0,"label":"INCONCLUSIVE"}
+{"group":7,"concept":"derivative","language":"roman","answer":"sirf andaza he shayad -16 m/s","term":"mean","c":null,"t":0,"label":"INCONCLUSIVE"}
+{"group":7,"concept":"derivative","language":"hinglish","answer":"just guess hai maybe -16 m/s","term":"mean","c":null,"t":0,"label":"INCONCLUSIVE"}

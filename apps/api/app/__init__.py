@@ -1,0 +1,1 @@
+"""BhashaBridge offline diagnostic foundation."""

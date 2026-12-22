@@ -1,0 +1,32 @@
+{"group":0,"concept":"osmosis","language":"en","answer":"The net movement goes from R to L, since L contains more dissolved sugar.","term":"osmosis","c":2,"t":2,"label":"UNDERSTANDING_DEMONSTRATED"}
+{"group":0,"concept":"osmosis","language":"hi","answer":"L में अधिक चीनी घुली है इसलिए पानी R से L की ओर बहेगा।","term":"osmosis","c":2,"t":2,"label":"UNDERSTANDING_DEMONSTRATED"}
+{"group":0,"concept":"osmosis","language":"roman_hi","answer":"L me shakkar adhik hai isliye jal R se L ki or bahega.","term":"osmosis","c":2,"t":2,"label":"UNDERSTANDING_DEMONSTRATED"}
+{"group":0,"concept":"osmosis","language":"hinglish","answer":"Higher sugar L mein hai so net paani R se L.","term":"osmosis","c":2,"t":2,"label":"UNDERSTANDING_DEMONSTRATED"}
+{"group":1,"concept":"osmosis","language":"en","answer":"Water ends up moving from L to R as it seeks the more dilute side.","term":"osmosis","c":0,"t":2,"label":"POSSIBLE_CONCEPT_GAP"}
+{"group":1,"concept":"osmosis","language":"hi","answer":"पानी कम चीनी वाले भाग में जाता है इसलिए L से R जाएगा।","term":"osmosis","c":0,"t":2,"label":"POSSIBLE_CONCEPT_GAP"}
+{"group":1,"concept":"osmosis","language":"roman_hi","answer":"Pani kam shakkar ki or jata hai isliye L se R jaega.","term":"osmosis","c":0,"t":2,"label":"POSSIBLE_CONCEPT_GAP"}
+{"group":1,"concept":"osmosis","language":"hinglish","answer":"Water dilute side ko jata hai hence L to R.","term":"osmosis","c":0,"t":2,"label":"POSSIBLE_CONCEPT_GAP"}
+{"group":2,"concept":"osmosis","language":"en","answer":"The overall water transfer is rightward and leftward simultaneously, each greater than the other.","term":"osmosis","c":null,"t":2,"label":"INCONCLUSIVE"}
+{"group":2,"concept":"osmosis","language":"hi","answer":"एक ही समय पर बायाँ बहाव दाएँ से अधिक है और दायाँ बाएँ से अधिक है।","term":"osmosis","c":null,"t":2,"label":"INCONCLUSIVE"}
+{"group":2,"concept":"osmosis","language":"roman_hi","answer":"Ek hi pal me baaya pravaah daaye se adhik aur daaya baaye se adhik hai.","term":"osmosis","c":null,"t":2,"label":"INCONCLUSIVE"}
+{"group":2,"concept":"osmosis","language":"hinglish","answer":"Same moment mein left flow right se zyada aur right flow left se zyada hai.","term":"osmosis","c":null,"t":2,"label":"INCONCLUSIVE"}
+{"group":3,"concept":"osmosis","language":"en","answer":"My prediction is toward L.","term":"filtration","c":1,"t":0,"label":"INCONCLUSIVE"}
+{"group":3,"concept":"osmosis","language":"hi","answer":"मेरे अनुसार पानी L की तरफ जाएगा।","term":"filtration","c":1,"t":0,"label":"INCONCLUSIVE"}
+{"group":3,"concept":"osmosis","language":"roman_hi","answer":"Mera anumaan L ki taraf hai.","term":"filtration","c":1,"t":0,"label":"INCONCLUSIVE"}
+{"group":3,"concept":"osmosis","language":"hinglish","answer":"I predict L ki taraf.","term":"filtration","c":1,"t":0,"label":"INCONCLUSIVE"}
+{"group":4,"concept":"derivative","language":"en","answer":"The slope is 2 times the time, which gives positive ten metres per second.","term":"integral","c":2,"t":0,"label":"LIKELY_LANGUAGE_GAP"}
+{"group":4,"concept":"derivative","language":"hi","answer":"ढाल समय का दोगुना है, अतः चाल 10 मीटर प्रति सेकंड धन दिशा में है।","term":"integral","c":2,"t":0,"label":"LIKELY_LANGUAGE_GAP"}
+{"group":4,"concept":"derivative","language":"roman_hi","answer":"Dhal samay ka dugna hai isliye gati 10 meter prati second dhan disha mein hai.","term":"integral","c":2,"t":0,"label":"LIKELY_LANGUAGE_GAP"}
+{"group":4,"concept":"derivative","language":"hinglish","answer":"Slope 2t nikla, to +10 m/s hai.","term":"integral","c":2,"t":0,"label":"LIKELY_LANGUAGE_GAP"}
+{"group":5,"concept":"derivative","language":"en","answer":"Instantaneous motion is position over time, so 25/5 = 5 m/s.","term":"mean","c":0,"t":0,"label":"POSSIBLE_MIXED_GAP"}
+{"group":5,"concept":"derivative","language":"hi","answer":"उस पल का वेग स्थिति को समय से भाग देने पर 25/5 यानी 5 मीटर प्रति सेकंड है।","term":"mean","c":0,"t":0,"label":"POSSIBLE_MIXED_GAP"}
+{"group":5,"concept":"derivative","language":"roman_hi","answer":"Us pal ka veg sthiti bate samay hai isliye 25/5 yani 5 meter prati second.","term":"mean","c":0,"t":0,"label":"POSSIBLE_MIXED_GAP"}
+{"group":5,"concept":"derivative","language":"hinglish","answer":"Current velocity x/t hota hai so 25/5 gives 5 m/s.","term":"mean","c":0,"t":0,"label":"POSSIBLE_MIXED_GAP"}
+{"group":6,"concept":"derivative","language":"en","answer":"At that one instant the object moves forward and backward simultaneously at ten metres per second.","term":"derivative","c":null,"t":2,"label":"INCONCLUSIVE"}
+{"group":6,"concept":"derivative","language":"hi","answer":"उसी एक क्षण वस्तु 10 मीटर प्रति सेकंड से आगे और पीछे दोनों तरफ चल रही है।","term":"derivative","c":null,"t":2,"label":"INCONCLUSIVE"}
+{"group":6,"concept":"derivative","language":"roman_hi","answer":"Us ek pal vastu das meter prati second se aage aur peeche dono or chalti hai.","term":"derivative","c":null,"t":2,"label":"INCONCLUSIVE"}
+{"group":6,"concept":"derivative","language":"hinglish","answer":"Usi instant pe forward aur backward dono 10 m/s moving hai.","term":"derivative","c":null,"t":2,"label":"INCONCLUSIVE"}
+{"group":7,"concept":"derivative","language":"en","answer":"I cannot say from this.","term":"derivative","c":null,"t":2,"label":"INCONCLUSIVE"}
+{"group":7,"concept":"derivative","language":"hi","answer":"इससे मैं तय नहीं कर पा रही हूँ।","term":"derivative","c":null,"t":2,"label":"INCONCLUSIVE"}
+{"group":7,"concept":"derivative","language":"roman_hi","answer":"Main isse kuch tay nahi kar pa raha.","term":"derivative","c":null,"t":2,"label":"INCONCLUSIVE"}
+{"group":7,"concept":"derivative","language":"hinglish","answer":"Not sure kaise karna hai.","term":"derivative","c":null,"t":2,"label":"INCONCLUSIVE"}

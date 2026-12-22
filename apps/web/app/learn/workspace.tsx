@@ -1,0 +1,266 @@
+"use client";
+import { Generate } from "./generate";
+import { useEffect, useRef, useState } from "react";
+import {
+  BookOpen,
+  FileUp,
+  Text,
+  FlaskConical,
+  ChartSpline,
+  Check,
+  ArrowRight,
+  Languages,
+} from "lucide-react";
+import { Button, Feedback } from "../ui";
+import {
+  languages,
+  prepare,
+  type Language,
+  type Material,
+  type Receipt,
+} from "./api";
+
+const tabs = [
+  ["Demo lesson", BookOpen],
+  ["Upload PDF", FileUp],
+  ["Paste text", Text],
+] as const;
+export default function Workspace({
+  demo,
+  pilot = false,
+}: {
+  demo: boolean;
+  pilot?: boolean;
+}) {
+  const [tab, change] = useState(0),
+    [subject, choose] = useState<"biology" | "math" | null>(
+      demo ? "biology" : null,
+    );
+  const [lang, select] = useState<Language>("en");
+  const [busy, setBusy] = useState(false),
+    lock = useRef(false);
+  const [result, save] = useState<Receipt>(),
+    [error, warn] = useState("");
+  const [previous, remember] = useState<Receipt & { upload: boolean }>();
+  useEffect(() => {
+    if (pilot) return;
+    let mounted = true;
+    fetch("/api/material", {
+      cache: "no-store",
+      signal: AbortSignal.timeout(8000),
+    })
+      .then((r) => (r.ok ? r.json() : undefined))
+      .then((data) => {
+        if (mounted) remember(data);
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, [pilot]);
+  function reset() {
+    save(undefined);
+    warn("");
+  }
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (lock.current || result) return;
+    const data = new FormData(e.currentTarget);
+    let input: Material;
+    if (tab === 0) {
+      if (!subject) return warn("Select Biology or Mathematics first.");
+      input = { kind: subject };
+    } else if (tab === 1) {
+      const file = data.get("file") as File;
+      if (!file?.size || file.size > 5242880)
+        return warn("Choose a non-empty PDF up to 5 MiB.");
+      input = { kind: "pdf", file };
+    } else {
+      input = {
+        kind: "text",
+        text: String(data.get("text")).trim(),
+        title: String(data.get("title")).trim(),
+      };
+      if (!input.title || input.text.length < 60)
+        return warn("Add a title and at least 60 characters of readable text.");
+    }
+    lock.current = true;
+    setBusy(true);
+    reset();
+    try {
+      save(await prepare(input, lang));
+      remember(undefined);
+    } catch (err) {
+      warn(
+        err instanceof Error && err.constructor === Error
+          ? err.message
+          : "Couldn’t reach the learning service. Please retry.",
+      );
+    } finally {
+      lock.current = false;
+      setBusy(false);
+    }
+  }
+  return (
+    <section className={pilot ? "wrap workspace focusMode" : "wrap workspace"}>
+      <a href="/learn/resume" className="float-right text-sm underline">
+        Resume
+      </a>
+      <div className="eyebrow">
+        {pilot ? "Pilot entry" : "Learning workspace"}
+      </div>
+      <h1>Set up BridgeCheck</h1>
+      <p>Choose material, then pick the language you’d like to learn in.</p>
+      {previous && !result && (
+        <details className="mb-6">
+          <summary>
+            Continue setup · {previous.title} · {languages[previous.language]}
+          </summary>
+          <Generate receipt={previous} upload={previous.upload} />
+        </details>
+      )}
+      <form
+        onSubmit={submit}
+        onChange={reset}
+        className="grid lg:grid-cols-[1.6fr_1fr] gap-6 items-start"
+      >
+        <fieldset className="panel" disabled={busy}>
+          <legend className="sr-only">Learning material</legend>
+          <h3>1. Choose material</h3>
+          <div className="switch">
+            {tabs.slice(0, pilot ? 1 : 3).map(([name, Icon], i) => (
+              <button
+                key={name}
+                type="button"
+                aria-pressed={tab === i}
+                onClick={() => {
+                  change(i);
+                  reset();
+                }}
+              >
+                <Icon size={17} />
+                {name}
+              </button>
+            ))}
+          </div>
+          {tab === 0 ? (
+            <>
+              {(["biology", "math"] as const).map((id, i) => (
+                <label className="choice" key={id}>
+                  <input
+                    className="sr-only"
+                    type="radio"
+                    name="subject"
+                    checked={subject === id}
+                    onChange={() => choose(id)}
+                  />
+                  {i ? <ChartSpline /> : <FlaskConical />}
+                  <span>
+                    <b>{i ? "Mathematics" : "Biology"}</b>
+                    <small>{i ? "Motion and time" : "Two solutions"}</small>
+                  </span>
+                  {subject === id && <Check />}
+                </label>
+              ))}
+              <small>
+                You’ll explain your reasoning before seeing the English
+                question.
+              </small>
+            </>
+          ) : (
+            <>
+              {tab === 1 ? (
+                <label>
+                  Readable PDF · 1–30 pages · up to 5 MiB
+                  <input
+                    required
+                    type="file"
+                    name="file"
+                    accept=".pdf,application/pdf"
+                  />
+                </label>
+              ) : (
+                <>
+                  <label>
+                    Lesson title
+                    <input required name="title" maxLength={120} />
+                  </label>
+                  <label>
+                    Passage
+                    <textarea
+                      required
+                      rows={5}
+                      name="text"
+                      maxLength={80000}
+                      placeholder="Paste at least 60 characters of course material"
+                    />
+                  </label>
+                </>
+              )}
+              <small>
+                Use sample material without personal details. Uploaded sources
+                support assessment only. Guided lessons and BridgeBack require a
+                demo.
+              </small>
+            </>
+          )}
+        </fieldset>
+        <fieldset className="panel" disabled={busy}>
+          <legend className="sr-only">Language and validation</legend>
+          <h3>2. Learning language</h3>
+          <div className="flex flex-wrap gap-2 my-5">
+            {(Object.keys(languages) as Language[]).map((key) => (
+              <label className="chip" key={key}>
+                <input
+                  type="radio"
+                  name="language"
+                  className="sr-only"
+                  checked={key === lang}
+                  onChange={() => select(key)}
+                />
+                {languages[key]}
+              </label>
+            ))}
+          </div>
+          <div className="flex gap-3">
+            <Languages size={20} />
+            <small>
+              Explain in your own words, including Romanized Hindi. Technical
+              terms stay in English.
+            </small>
+          </div>
+          <progress
+            className="w-full my-5"
+            aria-label="Setup steps completed"
+            max={2}
+            value={result ? 2 : tab === 0 && !subject ? 0 : 1}
+          />
+          <Button className="w-full" disabled={!!result}>
+            {result ? "Material ready" : error ? "Try again" : "Check material"}{" "}
+            <ArrowRight size={18} />
+          </Button>
+          <div aria-live="polite">
+            {busy ? (
+              <Feedback state="loading">Checking material…</Feedback>
+            ) : error ? (
+              <Feedback state="error">{error}</Feedback>
+            ) : result ? (
+              <Feedback state="success">
+                <b>{result.title}</b>
+                <br />
+                {result.page_count} page(s) · {languages[result.language]}
+                <br />
+                Ready to generate your questions.
+              </Feedback>
+            ) : (
+              <Feedback state="empty">
+                Use sample material only. Avoid personal details.
+              </Feedback>
+            )}
+          </div>
+        </fieldset>
+      </form>
+      {result && <Generate receipt={result} upload={tab !== 0} />}
+    </section>
+  );
+}

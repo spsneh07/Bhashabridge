@@ -1,0 +1,218 @@
+{
+  "term_only": {
+    "mode": "term_only",
+    "objective": "osmosis",
+    "language": "hi",
+    "misconception": null,
+    "source_id": "21fe3778296e3c727462f5867a48f8698c2bc579a91b05ca3573fb64cc1fe01f:p1:21fe3778296e3c72",
+    "sources": {
+      "rule": "A selectively permeable membrane lets some substances cross while blocking others.\nConsider two sugar solutions at the same temperature and pressure. If only water\ncan pass, net water movement is from the more dilute solution to the more\nconcentrated sugar solution. This process is called osmosis. Water moves in both\ndirections, but more crosses toward the higher sugar concentration initially.",
+      "example": "For example, with 1% sugar on the left and 5% on the right, net water movement is\nleft to right. Sugar cannot cross this membrane. Predicting that water goes to\nthe less sugary side reverses the gradient.",
+      "terms": "Evaporation is liquid becoming gas.\nFiltration separates material through a barrier using a pressure difference."
+    },
+    "blocks": [
+      {
+        "text": "यहाँ अधिक चीनी वाले घोल की ओर पानी के शुद्ध बहाव को osmosis कहते हैं।",
+        "kind": "fact",
+        "refs": [
+          "rule"
+        ],
+        "math": null
+      },
+      {
+        "text": "Evaporation में तरल गैस बनता है।",
+        "kind": "fact",
+        "refs": [
+          "terms"
+        ],
+        "math": null
+      }
+    ],
+    "learner_quote": "पानी A से B जाएगा क्योंकि B में चीनी अधिक है।",
+    "clarification": null,
+    "generator": "offline-templates",
+    "response_context": "आपका मूल उत्तर",
+    "learner_reasoning": null,
+    "acknowledgement": "आपने यह संबंध सही समझाया है। इसका अंग्रेज़ी शब्द osmosis है।",
+    "exercise": "परिभाषा ढकें। पानी के बहाव और तरल से गैस बनने के अंग्रेज़ी नाम बताएं।",
+    "refs": [
+      "rule",
+      "terms"
+    ]
+  },
+  "outcomes": {
+    "initial": {
+      "concept": 2,
+      "terminology": 0,
+      "provisional": "LIKELY_LANGUAGE_GAP",
+      "clarification_used": false,
+      "clarification_skipped": false
+    },
+    "final": {
+      "concept": 2,
+      "terminology": 2,
+      "provisional": "UNDERSTANDING_DEMONSTRATED",
+      "clarification_used": false,
+      "clarification_skipped": false
+    },
+    "selected": "term_only",
+    "format": null,
+    "language": "hi",
+    "viewed": [
+      "term_only"
+    ],
+    "completed": true,
+    "elapsed_seconds": 0.0,
+    "interpretation": "Observed scores only. No causal inference."
+  },
+  "story": {
+    "mode": "story",
+    "objective": "osmosis",
+    "language": "en",
+    "misconception": "reversed_gradient",
+    "source_id": "21fe3778296e3c727462f5867a48f8698c2bc579a91b05ca3573fb64cc1fe01f:p1:21fe3778296e3c72",
+    "sources": {
+      "rule": "A selectively permeable membrane lets some substances cross while blocking others.\nConsider two sugar solutions at the same temperature and pressure. If only water\ncan pass, net water movement is from the more dilute solution to the more\nconcentrated sugar solution. This process is called osmosis. Water moves in both\ndirections, but more crosses toward the higher sugar concentration initially.",
+      "example": "For example, with 1% sugar on the left and 5% on the right, net water movement is\nleft to right. Sugar cannot cross this membrane. Predicting that water goes to\nthe less sugary side reverses the gradient.",
+      "terms": "Evaporation is liquid becoming gas.\nFiltration separates material through a barrier using a pressure difference."
+    },
+    "blocks": [
+      {
+        "text": "In a campus lab, Mira labels two chambers A and B. She can track each water molecule. Which side gains water?",
+        "kind": "illustration",
+        "refs": [
+          "rule",
+          "example"
+        ],
+        "math": null
+      },
+      {
+        "text": "Water crosses both ways, but more goes toward higher sugar.",
+        "kind": "fact",
+        "refs": [
+          "rule",
+          "example"
+        ],
+        "math": null
+      },
+      {
+        "text": "At equal pressure, this membrane lets only water through.",
+        "kind": "fact",
+        "refs": [
+          "rule"
+        ],
+        "math": null
+      },
+      {
+        "text": "Compare the sugar concentrations. A has 1% and B has 5%.",
+        "kind": "fact",
+        "refs": [
+          "example"
+        ],
+        "math": null
+      },
+      {
+        "text": "Osmosis is net water movement toward the more concentrated sugar solution here.",
+        "kind": "fact",
+        "refs": [
+          "rule"
+        ],
+        "math": null
+      },
+      {
+        "text": "B has more sugar, so net flow is A → B.",
+        "kind": "worked",
+        "refs": [
+          "rule",
+          "example"
+        ],
+        "math": null
+      }
+    ],
+    "learner_quote": "B to A because water goes to less sugar.",
+    "clarification": null,
+    "generator": "offline-templates",
+    "response_context": "Your original answer",
+    "learner_reasoning": null,
+    "focus_prompt": "Compare the direction and what crosses in your answer with the rule below."
+  },
+  "osmosis_spec": {
+    "kind": "membrane",
+    "scenario": {
+      "concentrations": {
+        "A": 1,
+        "B": 5
+      },
+      "water_passes": true,
+      "solute_passes": false,
+      "equal_pressure": true
+    },
+    "destination": "B"
+  },
+  "steps": {
+    "mode": "steps",
+    "objective": "derivative",
+    "language": "hinglish",
+    "misconception": "distance_as_speed",
+    "source_id": "4091c8e1cf40affc3b0e9dd4ff9103485d9b8ef809221b423eef5da2661cd6ff:p1:4091c8e1cf40affc",
+    "sources": {
+      "rule": "The derivative of position with respect to time is instantaneous velocity, in m/s.\nIt is the slope of the tangent to the position-time graph.",
+      "example": "For x(t) = t²,\nthe power rule gives dx/dt = 2t. At 2 seconds the position is 4 m and\nthe velocity is 4 m/s. At 3 seconds the position is 9 m and velocity is 6 m/s.\nPosition itself is not velocity. Dividing position by elapsed time here gives\naverage velocity from zero, not instantaneous velocity.",
+      "terms": "An integral accumulates changes. A mean averages values."
+    },
+    "blocks": [
+      {
+        "text": "Position jagah batati hai. Speed ke liye change ki rate dekho.",
+        "kind": "fact",
+        "refs": [
+          "rule",
+          "example"
+        ],
+        "math": null
+      },
+      {
+        "text": "Time ke respect mein position ka derivative us pal ki velocity deta hai.",
+        "kind": "fact",
+        "refs": [
+          "rule"
+        ],
+        "math": null
+      },
+      {
+        "text": "Power rule se tangent ki slope nikalo.",
+        "kind": "worked",
+        "refs": [
+          "rule",
+          "example"
+        ],
+        "math": "x(t)=t^2,\\quad \\frac{dx}{dt}=2t"
+      },
+      {
+        "text": "3 seconds par velocity positive direction mein hai.",
+        "kind": "worked",
+        "refs": [
+          "rule",
+          "example"
+        ],
+        "math": "v(3)=2(3)=+6\\,\\mathrm{m/s}"
+      }
+    ],
+    "learner_quote": "t² hai toh speed 9 m/s",
+    "clarification": null,
+    "generator": "offline-templates",
+    "response_context": "Aapka original answer",
+    "learner_reasoning": null,
+    "focus_prompt": "Apne answer ki quantity ko us pal ki slope se compare karo."
+  },
+  "derivative_spec": {
+    "kind": "tangent",
+    "scenario": {
+      "a": 1,
+      "b": 0,
+      "c": 0,
+      "seconds": 3
+    },
+    "position": 9,
+    "velocity": 6
+  }
+}

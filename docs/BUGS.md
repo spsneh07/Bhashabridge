@@ -1,0 +1,104 @@
+# BhashaBridge bug tracker
+
+## BUG-001 · TermBridge completion and session conflict
+
+**High · Phase 4E · Awaiting manual acceptance**
+
+On 20 December 2026, the reported Hindi Biology session contained completed term_only support and a BridgeBack child at APPLICATION_PENDING. Baseline restoration correctly raised 409 Finish BridgeBack first. The gateway discarded that reason, Resume targeted the baseline and Retry reloaded the same forbidden view.
+
+The controlled pre-patch browser fixture at 1440 and 390 px sent only finish after a double-click. After explicit start, reopening BridgeCheck followed by Retry sent two failed GET /api/check requests. The original unexpected start and navigation were not reproduced. No historical request trace establishes their trigger. The older private start path allowed a viewed lesson to qualify without completion. It was not reachable through the browser answer gateway and is not an established cause.
+
+The [Phase 4E contract](PHASE4E.md) describes the patch. The backend enforces completion on both start routes. Browser confirmation remains a separate learner action. The API rejects duplicate starts and withholds the baseline during transfer.
+
+### Verification notes
+
+A synthetic live Hindi Biology run produced LIKELY_LANGUAGE_GAP with TermBridge recommended. A double-click recorded one completion. Ready left the session in support. Explicit confirmation created one BridgeBack. Retried starts, stale IDs, finish and reopen requests were refused. Back, direct BridgeCheck navigation, Resume and refresh restored the independent question. [Desktop](preview/bug001-1440.png) and [mobile](preview/bug001-390.png) captures show the recovered workspace.
+
+The learner fixture supplied a clarification when requested. The completed workspace rendered immediately and survived Resume. A read-only hosted PostgreSQL check found revision 18, term_only completed, both assessments at INTERVENTION_READY and gemini-3.1-flash-lite recorded for each. The investigation session remained at revision 10, APPLICATION_PENDING. Only synthetic sessions were used for writes. The isolated test API suppressed automatic expired-row deletion during inserts. The original one-hour expiry policy still applies.
+
+During development the test initially captured the preceding terminology POST, then assumed no clarification would be needed. Both test assumptions were corrected. The browser also lost access to a completed response body when the client forced a reload. The workspace now renders completion directly from the authorized response. This separate race does not establish why DevTools showed blank bodies in the original incident. The no-reload assertion counts document requests because a same-document history event also triggered the earlier navigation counter. An intermediate mobile setup run missed the Hindi selection. The existing setup test was retained unchanged.
+
+### Manual acceptance
+
+1. In a fresh browser context, select Biology and Hindi. Explain the water movement from A to B using the concentration difference and submit evaporation as the term.
+2. With a likely language gap, select TermBridge, open it, enter practice notes and mark the activity complete. Verify the status survives reload and no reassessment begins. The notes themselves are unsaved.
+3. Choose readiness, cancel and verify the lesson remains available. Confirm readiness a second time and explicitly start BridgeBack.
+4. Refresh, use Back, open /learn/check directly, then use Resume from the home page. Each should recover the same pending independent question without revealing the original answer, lesson or sources.
+5. Submit both independent responses and any optional clarification. Verify the saved completion message after Resume. Repeat on a mobile viewport.
+6. If an unexpected start recurs, record only the path, method, action name, status, timing and navigation order. Exclude headers, cookies, request bodies and learner text.
+
+Keep the issue open until owner acceptance. Phase 4F remains on hold.
+
+
+## Phase 4E.1 · Owner review pending
+
+See [implementation and evidence](PHASE4E1.md). BUG-001 remains open pending owner acceptance. The original unexpected start trigger is still unconfirmed. Its live Hindi journey passed on this patch.
+
+| Ticket | Priority | Reproduction and corrective status |
+|---|---|---|
+| BUG-002 | P1 | Correct Y-to-X answers produced “Toward X” and null/2. Full destination matching preserved raw evidence. Five historical replays and five new stored Biology transfers yielded 2/2 |
+| BUG-003 | P1 | Conflicting +6 and +3 m/s predictions yielded a definite conceptual gap. The validator now checks consistency. The real case prompted for signed velocity and remained null/2 after skip |
+| BUG-004 | P1 | 429, 502 and 503 blocked evaluations. Added shared bounded retry handling for transient transport failures and clearer messages. Open. Hinglish case 133 again returned 502 on evaluation and retained both submissions at revision 4 without a finding. Historical upstream causes remain uncertain |
+| BUG-005 | P2 | Romanized equation span yielded uncertainty where equivalent short spans identified a misconception. Bounded numeric equality checks align the captured cases. See the live comparison in Phase 4E.1 |
+| BUG-006 | P1 | A learner entering recall could see the target in the lesson. Explicit practice now removes answer-bearing elements until submission. Local comparison, retry and handoff were regression-tested |
+
+Ticket numbering follows the owner authorization. Acceptance QA-04 maps to BUG-005. No stored results or original acceptance artifacts were edited.
+
+### Final verification · 20 December 2026
+
+BUG-004 remains open. One fresh live case 133 produced HTTP 502 at semantic verification of application evidence. Both exact submissions persisted at revision 4 without a finding. The event cannot distinguish source support from an unrecognized misconception. The latter now has a separate diagnostic subcategory. BUG-005 therefore retains a live coverage gap. See [final verification](PHASE4E1.md#final-verification-and-local-checkpoint). No scoring rules changed.
+
+## Phase 4E.2 · 21 December 2026
+
+[Educational review](PHASE4E2.md) covers differentiated teaching, localized assessment controls, recall feedback and source presentation. BUG-006 concealment passed. BUG-004 remains open. The live Hindi Biology story request returned 503 provider_timeout after 20523 ms, with both responses and the selected path retained at revision 8. No false completion. The separate Hinglish Mathematics correct-response journey passed through BridgeBack entry. BUG-005 multilingual coverage remains limited by case 133, an unresolved semantic rejection. No change to scoring or semantic verification.
+
+### Owner-authorized P2 corrections · verification pending
+
+See [correction record](PHASE4E2_CORRECTIONS.md). TermBridge now limits teaching to source-linked terminology context, gives concise correct/incorrect feedback, preserves accepted equivalents, and keeps guided recall separate from diagnostic scores and BridgeBack. Its field has a localized technical-term label. SourceTrace now identifies BhashaBridge-authored demos as pending educator review and distinguishes learner-provided sources. Mobile mathematics diagrams use a larger scrollable canvas without changing graph values.
+
+The learner-facing timeout path now distinguishes the privacy-safe `provider_timeout` and `service_unavailable` categories from ordinary connectivity errors, restores the existing support workspace, and offers an explicit retry. No automatic retry or assessment restart was added. Nine focused backend tests, web lint, TypeScript and production build passed. Full backend and Playwright verification are blocked by sandbox socket/loopback restrictions; post-correction screenshots were not captured. BUG-004, case 133, educator review and full Phase 4E acceptance remain open.
+
+
+### Dec 21 — Phase 4E.2 deterministic verification
+
+[Corrections verified](PHASE4E2_CORRECTIONS.md) with 297 backend and 31 browser passes, four live skips and ten new synthetic screenshots. Supersedes the socket blocker. Corrected stale fixtures and localized expectations, scoped recovery confirmation to the same session and verified keyboard graph scrolling. No live inference. BUG-004, case 133 and full acceptance remain open.
+
+### Dec 21 — Case 133 deterministic investigation
+
+[Investigation](HINGLISH_RELIABILITY_FIX.md) after f64d778. All three historical rejection branches reproduced separately. Exact historical predicate unknown. Added verified source context, private rejection categories and conservative multilingual denial and correction checks. 305 backend tests and ten historical replays passed. Automatic approval review blocked live checks before execution. No new persisted finding. BUG-004 and BUG-005 coverage remain open. Full Phase 4E on hold.
+
+
+## Final live verification · 21 December 2026 IST
+
+[Authorized backend results and timings](HINGLISH_RELIABILITY_FIX.md) supersede the earlier live verification hold. Case 133 reached revision 6 with the expected 0/0 POSSIBLE_MIXED_GAP. Hindi Biology reached revision 8 with the reversed-gradient 0/0 mixed finding and a grounded Hindi Story active. Both retained their answers at INTERVENTION_READY. Two synthetic hosted sessions, six Gemini SDK attempts including one automatic retry, no manual repeats. The case 133 coverage gap is cleared for this run. Continue monitoring BUG-004 provider availability. Historical failure causes remain uncertain. Recommend full technical Phase 4E acceptance pending owner approval. Educator and real-learner evaluation remain outstanding.
+
+
+## Dec 21 — Phase 4F.1 regression watch
+
+Phase 4E technical acceptance at 3dd0f8d supersedes earlier hold notes. The existing setup.spec.ts Learning setup 390 check once found the Hindi radio unchecked after selection. The preceding and subsequent full offline runs passed without setup changes. Cause unconfirmed. Monitor on the next browser run. Both new Insights checks passed throughout. See [verification](PHASE4F1.md).
+
+## Phase 4F.2 · browser verification gate · 21 December 2026
+
+The owner authorized the learner-facing Learning Insights dashboard. No new application defect is confirmed from runtime evidence. TypeScript, ESLint, production build, the localized presentation-helper test, and `git diff --check` passed. The focused dashboard Playwright case could not navigate to the production app: the browser returned `net::ERR_NETWORK_ACCESS_DENIED` for `127.0.0.1:3000`; the integrated browser also timed out. The local web and API processes were stopped after the sandbox denied local access.
+
+The deterministic UI matrix is present in `apps/web/tests/insights.spec.ts`, but it has not been run end to end. No Phase 4F.2 screenshots were captured. Do not accept the dashboard or create its local checkpoint until the Playwright suite and responsive screenshot review pass in an environment with local browser networking. No backend changes, live Gemini requests, or hosted writes were made. See [Phase 4F.2 verification](PHASE4F2.md).
+
+## Dec 21 — Phase 4F final verification
+
+The earlier browser blocker did not reproduce with loopback services and Playwright Chrome in this execution environment. The historical denial's cause remains unknown. Both complete passing runs included Learning setup 390. The intermittent Hindi selection failure did not recur. Continue monitoring.
+
+- Dashboard corrections verified. Skipped clarification was visible only inside closed evidence. The relevant attempt now explains it in the summary. Secondary action links measured 24px high and now measure 44px. At 768px the first navigation link touched the logo. Dashboard-specific spacing now leaves a 14px gap.
+- Test corrections. A partial improvement has one improvement summary and an inconclusive follow-up finding. Assert both in their proper places. The repeated misconception appears twice. Require both visible. Scope alerts to the page to exclude the framework announcer, match the full comparison label and wait for data-driven focus before Tab. Set the actual mobile viewport for the four restricted captures.
+- [Final evidence](PHASE4F3.md) clears the local browser gate. BUG-004 provider availability remains outside this offline run.
+
+## Dec 21 — BUG-004 and QA-4F-01 after Phase 4F acceptance
+
+**BUG-004 · P1 · open for controlled live verification.** Three Hindi Biology application evaluations returned FastAPI 503 in 21.533, 20.486 and 60.491 seconds. The first recorded service unavailability and the next two recorded provider timeouts. The historical upstream cause and retry counts are unknown. Earlier read-only inspection confirmed both submissions locked at revision 4 with no finding. [Corrections and verification](BUG004_RELIABILITY_CORRECTIONS.md) add independent attempt and outcome logs, bound in-flight generation, reserve retry budget and reject duplicate in-process evaluations before inference. No scoring or semantic changes. Local verification passed 375 API and 68 browser tests with four live skips.
+
+**QA-4F-01 · corrected locally.** Shared timeout and unavailable copy incorrectly described lesson generation during assessment. BridgeCheck, BridgeBack, setup and lesson messages now use the correct context in English, Hindi and Hinglish. A same-workspace restore with both lock flags is required for saved-answer reassurance. A retry is learner-initiated. The running owner build has not been restarted.
+
+## Dec 21, 2026 IST - BUG-004 controlled live verification
+
+One authorized synthetic Hindi Biology BridgeCheck on 5cfbde8 failed during application assessment. Gemini returned 504, 503 and 503 across three SDK attempts including two automatic retries. FastAPI returned 503 service_unavailable after 26.928 s (26.937 s through Next.js). Both exact responses remained locked at revision 4, TERMINOLOGY_SUBMITTED, with no diagnostic result. BUG-004 remains open and manual acceptance blocked. No manual retry or intervention. The corrected services remain running. The original workspace cannot resume and the isolated verification client has closed. Further live evaluation requires owner approval.
+
+[Attempt timings and recovery limits](BUG004_RELIABILITY_CORRECTIONS.md)

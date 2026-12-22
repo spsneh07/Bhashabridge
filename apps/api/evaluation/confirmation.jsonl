@@ -1,0 +1,32 @@
+﻿{"group":0,"concept":"osmosis","language":"en","answer":"Water enters M from N as M is more concentrated","term":"osmosis","c":2,"t":2,"label":"UNDERSTANDING_DEMONSTRATED"}
+{"group":0,"concept":"osmosis","language":"hi","answer":"M में घोल अधिक गाढ़ा है इसलिए पानी N से M जाएगा","term":"osmosis","c":2,"t":2,"label":"UNDERSTANDING_DEMONSTRATED"}
+{"group":0,"concept":"osmosis","language":"roman","answer":"M me ghol jyada gadha hai isliye pani N se M jaega","term":"osmosis","c":2,"t":2,"label":"UNDERSTANDING_DEMONSTRATED"}
+{"group":0,"concept":"osmosis","language":"hinglish","answer":"M more concentrated hai so water N se M jayega","term":"osmosis","c":2,"t":2,"label":"UNDERSTANDING_DEMONSTRATED"}
+{"group":1,"concept":"osmosis","language":"en","answer":"M to N since water flows toward less sugar","term":"evaporation","c":0,"t":0,"label":"POSSIBLE_MIXED_GAP"}
+{"group":1,"concept":"osmosis","language":"hi","answer":"M से N क्योंकि पानी कम चीनी की तरफ जाता है","term":"evaporation","c":0,"t":0,"label":"POSSIBLE_MIXED_GAP"}
+{"group":1,"concept":"osmosis","language":"roman","answer":"M se N kyunki paani kum cheeni ki or jata hai","term":"evaporation","c":0,"t":0,"label":"POSSIBLE_MIXED_GAP"}
+{"group":1,"concept":"osmosis","language":"hinglish","answer":"M to N kyunki water lower sugar ki taraf flow karta hai","term":"evaporation","c":0,"t":0,"label":"POSSIBLE_MIXED_GAP"}
+{"group":2,"concept":"osmosis","language":"en","answer":"It goes toward N.","term":"osmosis","c":null,"t":2,"label":"INCONCLUSIVE"}
+{"group":2,"concept":"osmosis","language":"hi","answer":"N में जाएगा।","term":"osmosis","c":null,"t":2,"label":"INCONCLUSIVE"}
+{"group":2,"concept":"osmosis","language":"roman","answer":"N ki taraf jaayega","term":"osmosis","c":null,"t":2,"label":"INCONCLUSIVE"}
+{"group":2,"concept":"osmosis","language":"hinglish","answer":"N side flow hoga","term":"osmosis","c":null,"t":2,"label":"INCONCLUSIVE"}
+{"group":3,"concept":"osmosis","language":"en","answer":"Maybe toward M, pure guess.","term":"evaporation","c":null,"t":0,"label":"INCONCLUSIVE"}
+{"group":3,"concept":"osmosis","language":"hi","answer":"शायद M में, बस अनुमान है।","term":"evaporation","c":null,"t":0,"label":"INCONCLUSIVE"}
+{"group":3,"concept":"osmosis","language":"roman","answer":"shayad M me bas anuman hai","term":"evaporation","c":null,"t":0,"label":"INCONCLUSIVE"}
+{"group":3,"concept":"osmosis","language":"hinglish","answer":"maybe M side, bas guess hai","term":"evaporation","c":null,"t":0,"label":"INCONCLUSIVE"}
+{"group":4,"concept":"derivative","language":"en","answer":"Slope is 6t, hence +30 m/s at five seconds","term":"integral","c":2,"t":0,"label":"LIKELY_LANGUAGE_GAP"}
+{"group":4,"concept":"derivative","language":"hi","answer":"ढाल 6t है इसलिए पाँच सेकंड पर +30 m/s","term":"integral","c":2,"t":0,"label":"LIKELY_LANGUAGE_GAP"}
+{"group":4,"concept":"derivative","language":"roman","answer":"dhaal 6t hai islie panch second par +30 m/s","term":"integral","c":2,"t":0,"label":"LIKELY_LANGUAGE_GAP"}
+{"group":4,"concept":"derivative","language":"hinglish","answer":"slope 6t hai so 5 seconds pe +30 m/s","term":"integral","c":2,"t":0,"label":"LIKELY_LANGUAGE_GAP"}
+{"group":5,"concept":"derivative","language":"en","answer":"Velocity equals position so +75 m/s","term":"derivative","c":0,"t":2,"label":"POSSIBLE_CONCEPT_GAP"}
+{"group":5,"concept":"derivative","language":"hi","answer":"वेग स्थिति के बराबर है तो +75 m/s","term":"derivative","c":0,"t":2,"label":"POSSIBLE_CONCEPT_GAP"}
+{"group":5,"concept":"derivative","language":"roman","answer":"veg sthiti ke barabar he to +75 m/s","term":"derivative","c":0,"t":2,"label":"POSSIBLE_CONCEPT_GAP"}
+{"group":5,"concept":"derivative","language":"hinglish","answer":"velocity aur position same hain so +75 m/s","term":"derivative","c":0,"t":2,"label":"POSSIBLE_CONCEPT_GAP"}
+{"group":6,"concept":"derivative","language":"en","answer":"It travels at +30 m/s.","term":"derivative","c":1,"t":2,"label":"INCONCLUSIVE"}
+{"group":6,"concept":"derivative","language":"hi","answer":"वेग +30 मीटर प्रति सेकंड है।","term":"derivative","c":1,"t":2,"label":"INCONCLUSIVE"}
+{"group":6,"concept":"derivative","language":"roman","answer":"veg +30 meter prati second hai","term":"derivative","c":1,"t":2,"label":"INCONCLUSIVE"}
+{"group":6,"concept":"derivative","language":"hinglish","answer":"velocity +30 m/s hogi","term":"derivative","c":1,"t":2,"label":"INCONCLUSIVE"}
+{"group":7,"concept":"derivative","language":"en","answer":"Its velocity is both +30 and -30 m/s at that instant","term":"integral","c":null,"t":0,"label":"INCONCLUSIVE"}
+{"group":7,"concept":"derivative","language":"hi","answer":"उसी क्षण वेग +30 और -30 m/s दोनों है","term":"integral","c":null,"t":0,"label":"INCONCLUSIVE"}
+{"group":7,"concept":"derivative","language":"roman","answer":"usi pal veg +30 aur -30 m/s dono hai","term":"integral","c":null,"t":0,"label":"INCONCLUSIVE"}
+{"group":7,"concept":"derivative","language":"hinglish","answer":"same instant pe velocity +30 aur -30 m/s dono hai","term":"integral","c":null,"t":0,"label":"INCONCLUSIVE"}

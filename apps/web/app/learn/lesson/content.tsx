@@ -1,0 +1,387 @@
+import { useEffect, useRef, useState } from "react";
+import katex from "katex";
+import "katex/dist/katex.min.css";
+import { BookOpen } from "lucide-react";
+import { SourceTrace } from "../check/results";
+import { feedback } from "../check/feedback";
+import type { Lesson, Ref, Support } from "./contracts";
+
+const formulas = new Set([
+  String.raw`x(t)=t^2,\quad \frac{dx}{dt}=2t`,
+  String.raw`v(3)=2(3)=+6\,\mathrm{m/s}`,
+]);
+function Equation({ math }: { math: string }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (box.current && formulas.has(math))
+      katex.render(math, box.current, {
+        displayMode: true,
+        trust: false,
+        strict: "error",
+        maxExpand: 50,
+        maxSize: 8,
+        throwOnError: false,
+      });
+  }, [math]);
+  return <div className="formula" ref={box} />;
+}
+function Diagram({ lesson, w }: { lesson: Lesson; w: Support }) {
+  const [step, choose] = useState(0);
+  const [zoom, enlarge] = useState(false);
+  const { t } = feedback(w.language);
+  const v = lesson.visual!;
+  const facts = lesson.blocks.filter((b) => b.kind !== "illustration");
+  return (
+    <figure>
+      <div
+        className={
+          w.term === "derivative" ? "diagram diagram--math" : "diagram"
+        }
+        role={w.term === "derivative" ? "region" : undefined}
+        aria-label={
+          w.term === "derivative"
+            ? t(
+                "Scrollable mathematics graph",
+                "स्क्रॉल किया जा सकने वाला गणितीय ग्राफ़",
+                "Scroll karne wala mathematics graph",
+              )
+            : undefined
+        }
+        tabIndex={zoom || w.term === "derivative" ? 0 : undefined}
+      >
+        {/* Image context isolates the server's fixed SVG template from the document. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={"data:image/svg+xml;charset=utf-8," + encodeURIComponent(v.svg)}
+          style={
+            zoom ? { width: "max(600px, 140%)", maxWidth: "none" } : undefined
+          }
+          alt={v.alt}
+        />
+      </div>
+      <figcaption>
+        {w.term === "derivative" && (
+          <span className="graph-help">
+            {t("Swipe or use ← → to see both axes.", "दोनों अक्ष देखने के लिए स्वाइप करें या ← → दबाएँ।", "Dono axes ke liye swipe karein ya ← → dabayein.")}
+          </span>
+        )}
+        {t(
+          "Explore the labels below",
+          "नीचे दिए संकेत देखें",
+          "Neeche labels explore karein",
+        )}
+        {" · "}
+        <button aria-pressed={zoom} onClick={() => enlarge(!zoom)}>
+          {zoom
+            ? t("Fit diagram", "पूरा चित्र", "Fit diagram")
+            : t("Enlarge", "बड़ा करें", "Zoom karein")}
+        </button>
+      </figcaption>
+      <div className="explore">
+        {facts.map((b, i) => (
+          <button key={i} aria-pressed={step === i} onClick={() => choose(i)}>
+            {lesson.labels?.[i] ?? b.text.split(" ").slice(0, 4).join(" ")}
+          </button>
+        ))}
+      </div>
+      <div aria-live="polite" className="insight">
+        {facts[step].text}
+        {facts[step].math && <Equation math={facts[step].math} />}
+      </div>
+    </figure>
+  );
+}
+export function Content({
+  w,
+  lesson: l,
+  title,
+  page,
+}: {
+  w: Support;
+  lesson: Lesson;
+  title: string;
+  page: number;
+}) {
+  const { t } = feedback(w.language);
+  const [practice, setPractice] = useState<"teach" | "recall" | "review">(
+    "teach",
+  );
+  const cover = practice === "recall";
+  const [draft, write] = useState("");
+  const [ref, select] = useState<Ref | null>(null);
+  const response = draft
+    .trim()
+    .toLowerCase()
+    .replace(/[.।]+$/, "");
+  const matches =
+    response === w.term.toLowerCase() ||
+    (w.term === "derivative" && response === "first derivative");
+  const contrast =
+    l.contrasts && Object.hasOwn(l.contrasts, response)
+      ? l.contrasts[response]
+      : null;
+  const labels = {
+    rule: t("Definition", "परिभाषा", "Definition"),
+    example: t("Worked example", "हल किया उदाहरण", "Example"),
+    terms: t("Related terms", "संबंधित शब्द", "Related terms"),
+  };
+  const refs = Array.from(
+    new Set([
+      ...l.blocks.flatMap((b) => b.refs),
+      ...(l.refs ?? []),
+      ...(l.visual?.refs ?? []),
+    ]),
+  );
+  const term = l.mode === "term_only",
+    extension = l.mode === "extension";
+  function links(keys: Ref[]) {
+    return (
+      <span className="refs">
+        {keys.map((k) => (
+          <button
+            key={k}
+            aria-pressed={selected === k}
+            onClick={() => {
+              select(k);
+              requestAnimationFrame(() => {
+                const panel =
+                  document.querySelector<HTMLDetailsElement>(
+                    "#citations details",
+                  );
+                if (panel) {
+                  panel.open = true;
+                  panel.querySelector("summary")?.focus();
+                  panel.scrollIntoView({ block: "center" });
+                }
+              });
+            }}
+          >
+            <BookOpen size={13} />
+            {labels[k]}
+          </button>
+        ))}
+      </span>
+    );
+  }
+  const selected = ref ?? refs[0];
+  const summary = l.blocks.filter((b) => b.kind === "worked").at(-1);
+  return (
+    <>
+      {!cover && (
+        <>
+          {term && <h1>{w.term}</h1>}
+          {!extension && (
+            <details className="original" open={term || !!l.focus_prompt}>
+              <summary>
+                {t(
+                  "Your original explanation",
+                  "आपका मूल उत्तर",
+                  "Aapka original answer",
+                )}
+              </summary>
+              <blockquote dir="auto">{w.original}</blockquote>
+              {w.clarification && (
+                <>
+                  <small>
+                    {t(
+                      "Your clarification",
+                      "आपका स्पष्टीकरण",
+                      "Aapka clarification",
+                    )}
+                  </small>
+                  <blockquote dir="auto">{w.clarification}</blockquote>
+                </>
+              )}
+              {term && (
+                <small>
+                  {t(
+                    "Your English response",
+                    "अंग्रेज़ी में आपका उत्तर",
+                    "Aapka English answer",
+                  )}{" "}
+                  · {w.terminology}
+                </small>
+              )}
+            </details>
+          )}
+          {l.acknowledgement && <p className="insight">{l.acknowledgement}</p>}
+          {l.focus_prompt && <p className="insight">{l.focus_prompt}</p>}
+          {l.visual ? (
+            <Diagram lesson={l} w={w} />
+          ) : (
+            <div className={l.mode === "steps" ? "numbered" : ""}>
+              {l.blocks.map((b, i) => (
+                <section className={b.kind} key={i}>
+                  {b.kind === "illustration" ? (
+                    <strong>
+                      {t("Illustrative scene", "काल्पनिक दृश्य", "Example scene")}
+                    </strong>
+                  ) : l.mode === "story" && i === 1 ? (
+                    <strong>
+                      {t(
+                        "How the science works",
+                        "वैज्ञानिक संबंध",
+                        "Science se connection",
+                      )}
+                    </strong>
+                  ) : null}
+                  <p>
+                    {b.text.split(w.term).map((part, j) => (
+                      <span key={j}>
+                        {j > 0 && <mark>{w.term}</mark>}
+                        {part}
+                      </span>
+                    ))}
+                  </p>
+                  {b.math && <Equation math={b.math} />}
+                </section>
+              ))}
+            </div>
+          )}
+          {l.example && <p className="worked">{l.example}</p>}
+          {l.mode === "steps" && summary && (
+            <div className="insight">
+              <strong>{t("Takeaway", "सार", "Yaad rakhein")}</strong> ·{" "}
+              {l.takeaway ?? summary.text}
+            </div>
+          )}
+        </>
+      )}
+      {l.reflection && (
+        <section className="practice">
+          <strong>
+            {t("Try a change", "एक बदलाव सोचें", "Ek change sochiye")}
+          </strong>
+          <p>{l.reflection}</p>
+        </section>
+      )}
+      {l.exercise && (
+        <section className="practice">
+          <strong>
+            {extension
+              ? t("Apply the idea", "विचार को आज़माएँ", "Idea apply karein")
+              : t("Recall practice", "शब्द अभ्यास", "Recall practice")}
+          </strong>
+          {term ? (
+            <>
+              <p>
+                {t(
+                  "Local practice only. This response is not saved or graded. BridgeBack is separate.",
+                  "यह केवल स्थानीय अभ्यास है। आपका उत्तर सहेजा या अंकित नहीं होगा। BridgeBack अलग है।",
+                  "Yeh sirf local practice hai. Answer save ya grade nahi hoga. BridgeBack alag hai.",
+                )}
+              </p>
+              {cover ? (
+                <p>
+                  {w.term === "osmosis"
+                    ? t(
+                        "Name the net movement of water across a selective membrane due to a concentration difference.",
+                        "सांद्रता में अंतर से चयनात्मक झिल्ली के पार पानी के शुद्ध बहाव का अंग्रेज़ी नाम क्या है?",
+                        "Concentration difference se selective membrane ke paar net water flow ka English naam kya hai?",
+                      )
+                    : t(
+                        "Which English term names the instantaneous rate of change?",
+                        "तात्कालिक परिवर्तन दर का अंग्रेज़ी नाम क्या है?",
+                        "Instantaneous rate of change ka English naam kya hai?",
+                      )}
+                </p>
+              ) : (
+                <button
+                  onClick={() => {
+                    write("");
+                    setPractice("recall");
+                  }}
+                >
+                  {t("Start recall", "शब्द अभ्यास शुरू करें", "Recall shuru karein")}
+                </button>
+              )}
+              {practice === "review" && (
+                <p role="status">
+                  {matches
+                    ? t(
+                        `Correct — ${w.term} is the English technical term.`,
+                        `सही — ${w.term} अंग्रेज़ी तकनीकी शब्द है।`,
+                        `Sahi — ${w.term} English technical term hai.`,
+                      )
+                    : contrast
+                      ? t(
+                          `That is a different term: ${contrast} The term here is ${w.term}.`,
+                          `यह अलग शब्द है: ${contrast} यहाँ का शब्द ${w.term} है।`,
+                          `Yeh alag term hai: ${contrast} Yahan ka term ${w.term} hai.`,
+                        )
+                      : t(
+                          `That is not the term for this example. The English technical term is ${w.term}.`,
+                          `यह इस उदाहरण का शब्द नहीं है। अंग्रेज़ी तकनीकी शब्द ${w.term} है।`,
+                          `Yeh is example ka term nahi hai. English technical term ${w.term} hai.`,
+                        )}
+                </p>
+              )}
+            </>
+          ) : (
+            <p>{l.exercise}</p>
+          )}
+          {(!term || cover) && (
+            <label>
+              {t(
+                "Enter the English technical term",
+                "अंग्रेज़ी तकनीकी शब्द लिखें",
+                "English technical term likhein",
+              )}
+              {cover ? (
+                <input
+                  type="text"
+                  autoFocus
+                  autoComplete="off"
+                  spellCheck={false}
+                  value={draft}
+                  onChange={(e) => write(e.target.value)}
+                  maxLength={2000}
+                />
+              ) : (
+                <textarea
+                  rows={2}
+                  value={draft}
+                  onChange={(e) => write(e.target.value)}
+                  maxLength={2000}
+                />
+              )}
+            </label>
+          )}
+          {cover && (
+            <button
+              disabled={!draft.trim()}
+              onClick={() => setPractice("review")}
+            >
+              {t(
+                "Submit and compare",
+                "उत्तर देकर तुलना करें",
+                "Submit aur compare karein",
+              )}
+            </button>
+          )}
+        </section>
+      )}
+      {!cover && selected && (
+        <div id="citations">
+          {links(refs)}
+          <SourceTrace
+            key={selected}
+            language={w.language}
+            provenance={
+              w.demonstration ? "bhashabridge_demo" : undefined
+            }
+            page={page}
+            english
+            context={l.context}
+            title={title}
+            source={{
+              term: w.term,
+              id: l.source_id,
+              quote: l.sources[selected],
+            }}
+          />
+        </div>
+      )}
+    </>
+  );
+}

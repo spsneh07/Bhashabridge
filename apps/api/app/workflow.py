@@ -1,0 +1,255 @@
+"""Assessment state machine and in-process store for offline sessions."""
+from dataclasses import dataclass, field
+import re
+from enum import StrEnum
+from secrets import token_urlsafe
+from threading import Lock
+from time import monotonic, time
+from contextlib import contextmanager
+from typing import Protocol
+
+from .engine import band, classify
+from .live import Gemini
+from .semantic import observe
+from .languages import clarification_question
+from .materials import FailureKind, Problem, suspicious
+from .models import (Application, ConceptScore, Evidence, Finding, Observation,
+                     TermScore, Thresholds)
+from .questions import Pair, Gradient, Motion
+from .service import POINTS
+from .synthetic import OBSERVATIONS
+
+
+class State(StrEnum):
+    MATERIAL_READY = "MATERIAL_READY"
+    APPLICATION_PENDING = "APPLICATION_PENDING"
+    APPLICATION_SUBMITTED = "APPLICATION_SUBMITTED"
+    TERMINOLOGY_PENDING = "TERMINOLOGY_PENDING"
+    TERMINOLOGY_SUBMITTED = "TERMINOLOGY_SUBMITTED"
+    DIAGNOSIS_READY = "DIAGNOSIS_READY"
+    CLARIFICATION_PENDING = "CLARIFICATION_PENDING"
+    INTERVENTION_READY = "INTERVENTION_READY"
+
+
+@dataclass
+class Session:
+    pair: Pair
+    live: bool
+    state: State = State.MATERIAL_READY
+    application: str = ""
+    terminology: str = ""
+    clarification: str | None = None
+    axis: str | None = None
+    evidence: Evidence | None = None
+    finding: Finding | None = None
+    calls: list = field(default_factory=list)
+    lock: Lock = field(default_factory=Lock)
+    language: str = "en"
+    started: float = field(default_factory=time)
+    finished: float | None = None
+    selected: str | None = None
+    format: str | None = None
+    active_lesson: str | None = None
+    finished_lessons: list[str] = field(default_factory=list)
+    lessons: dict = field(default_factory=dict)
+    history: list = field(default_factory=list)
+    transfer: "Session | None" = None
+    generated: bool = False
+    clarification_skipped: bool = False
+
+
+class Store(Protocol):
+    def put(self, kind: str, value) -> str: ...
+    def get(self, kind: str, key: str): ...
+    def edit(self, key: str): ...
+    def delete(self, kind: str, key: str): ...
+
+
+class Memory:
+    def __init__(self):
+        self.records = {}
+        self.lock = Lock()
+
+    def put(self, kind, value):
+        with self.lock:
+            now = monotonic()
+            self.records = {k: v for k, v in self.records.items() if v[0] > now}
+            if len(self.records) >= 500:
+                raise Problem(503, "Local store full")
+            key = token_urlsafe(24)
+            self.records[kind, key] = (now + 3600, value)
+            return key
+
+    def get(self, kind, key):
+        with self.lock:
+            until, value = self.records.get((kind, key), (0, None))
+            if until <= monotonic():
+                self.records.pop((kind, key), None)
+                raise Problem(404, "Missing or expired resource")
+            return value
+
+    @contextmanager
+    def edit(self, key):
+        session = self.get("session", key)
+        with session.lock:
+            yield session
+
+    def delete(self, kind, key):
+        with self.lock:
+            self.records.pop((kind, key), None)
+
+
+def unknown(axis, source, status="ambiguous"):
+    fields = dict(status=status, source_id=source, quote=None)
+    if axis == "application":
+        return Application(**fields, misconception=None)
+    return Observation(**fields)
+
+
+def original_span(source, quote):
+    """Recover a literal source span when line wrapping alone changed."""
+    if quote in source:
+        return quote
+    tokens = quote.split()
+    if not tokens or len(quote) > 2 * len(source):
+        raise Problem(502, "Unverified source span", kind=FailureKind.EVIDENCE)
+    match = re.search(r"\s+".join(map(re.escape, tokens)), source)
+    if not match:
+        raise Problem(502, "Unverified source span", kind=FailureKind.EVIDENCE)
+    return match.group()
+
+
+def extract_axis(pair, axis, text, extra, ai):
+    """Isolate tasks so terminology cannot influence application scoring."""
+    source = pair.excerpt_id
+    applied = axis == "application"
+    if not text.strip() and not (extra or "").strip():
+        return unknown(axis, source, "missing")
+    if suspicious(text) or suspicious(extra or ""):
+        return unknown(axis, source)
+    if ai is None:
+        candidate = (extra or text).strip()
+        if extra and OBSERVATIONS.get((pair.concept, axis, text.strip()), (None,))[0] == "contradictory":
+            return unknown(axis, source, "contradictory")
+        status, error = OBSERVATIONS.get((pair.concept, axis, candidate),
+                                         ("ambiguous", None))
+        # Separate offline fixtures so memorized baseline answers cannot score on transfer.
+        if applied and isinstance(pair.scenario, Gradient) and "X" in pair.scenario.concentrations:
+            status, error = {
+                "Y to X because X has more sugar.": ("correct", None),
+                "X to Y because water goes to less sugar.": ("incorrect", "reversed_gradient"),
+                "Y to X": ("partial", None)
+            }.get(candidate, ("ambiguous", None))
+        if applied and isinstance(pair.scenario, Motion) and pair.scenario.seconds == 6:
+            status, error = {
+                "2t at 6 gives +12 m/s": ("correct", None),
+                "Position is velocity so 36 m/s": ("incorrect", "distance_as_speed"),
+                "+12 m/s": ("partial", None)
+            }.get(candidate, ("ambiguous", None))
+        if not applied and candidate.casefold() in [v.casefold() for v in pair.variants]:
+            status = "correct"
+        fields = dict(status=status, quote=candidate or None, source_id=source)
+        return Application(**fields, misconception=error) if applied else Observation(**fields)
+
+    try:
+        return observe(pair, text, extra, ai, applied)
+    except Problem as exc:
+        exc.axis = "application" if applied else "terminology"
+        raise
+
+
+def unresolved_axis(concept, policy):
+    # Only called for inconclusive findings. When both axes need work, ask about reasoning first.
+    if band(concept.score, policy.concept_low, policy.concept_min) is None:
+        return "application"
+    return "terminology"
+
+
+def evaluate(session, ai):
+    pair = session.pair
+    claims = {}
+    for axis in ("application", "terminology"):
+        if session.evidence and session.axis != axis:
+            claims[axis] = getattr(session.evidence, axis)
+        else:
+            claims[axis] = extract_axis(pair, axis, getattr(session, axis),
+                                        session.clarification, ai)
+    evidence = Evidence(**claims, source_quote=pair.quote)
+    c = ConceptScore(score=POINTS.get(evidence.application.status),
+                     misconception=evidence.application.misconception)
+    t = TermScore(score=POINTS.get(evidence.terminology.status))
+    policy = Thresholds()
+    outcome, action, question = classify(c, t, policy)
+    if question and session.clarification is not None:
+        question, action = None, "abstain"
+    elif question:
+        axis = unresolved_axis(c, policy)
+        question = clarification_question(pair, axis, evidence, session.language)
+    if session.finding:
+        session.history.append(dict(finding=session.finding.model_dump(mode="json"),
+                                    evidence=session.evidence.model_dump(mode="json", serialize_as_any=True)))
+    session.finding = Finding(
+        concept_id=pair.concept, concept=c, terminology=t, policy=policy,
+        outcome=outcome, intervention=action, clarification=question,
+        source_id=pair.excerpt_id, provider=ai.model if ai else "synthetic-lookup")
+    session.evidence = evidence
+    session.state = State.DIAGNOSIS_READY
+
+
+def transition(s, action, answer=""):
+    # Caller holds session lock. Locked submissions survive a failed evaluation.
+    if action == "start" and s.state == State.MATERIAL_READY:
+        s.state = State.APPLICATION_PENDING
+    elif action == "application" and s.state == State.APPLICATION_PENDING:
+        s.application = answer
+        s.state = State.APPLICATION_SUBMITTED
+    elif action == "reveal" and s.state == State.APPLICATION_SUBMITTED:
+        s.state = State.TERMINOLOGY_PENDING
+    elif action == "terminology" and s.state == State.TERMINOLOGY_PENDING:
+        s.terminology = answer
+        s.state = State.TERMINOLOGY_SUBMITTED
+    elif action == "skip" and s.state == State.CLARIFICATION_PENDING:
+        s.clarification_skipped = True
+        s.finding = s.finding.model_copy(update={"clarification": None, "intervention": "abstain"})
+        s.state = State.INTERVENTION_READY
+        s.finished = time()
+    elif action == "clarification" and s.state == State.CLARIFICATION_PENDING:
+        if s.clarification is not None:
+            raise Problem(409, "Clarification already locked")
+        s.clarification = answer
+        s.state = State.TERMINOLOGY_SUBMITTED
+    elif action == "evaluate" and s.state == State.TERMINOLOGY_SUBMITTED:
+        ai = Gemini() if s.live else None
+        try:
+            evaluate(s, ai)
+        finally:
+            if ai:
+                s.calls = (s.calls + ai.calls)[-20:]
+    elif action == "continue" and s.state == State.DIAGNOSIS_READY:
+        if s.finding.clarification:
+            s.axis = unresolved_axis(s.finding.concept, s.finding.policy)
+            s.state = State.CLARIFICATION_PENDING
+        else:
+            s.state = State.INTERVENTION_READY
+            s.finished = time()
+    else:
+        raise Problem(409, "Invalid assessment transition")
+
+
+def view(s):
+    result = dict(state=s.state, mode="gemini" if s.live else "mock")
+    if s.state == State.APPLICATION_PENDING:
+        result["question"] = s.pair.application
+    if s.state == State.TERMINOLOGY_PENDING:
+        result["question"] = s.pair.terminology
+    if s.state == State.CLARIFICATION_PENDING:
+        # Rebuild the prompt on resume, including sessions saved before context was exposed.
+        result["question"] = clarification_question(s.pair, s.axis, s.evidence, s.language)
+        result["clarificationContext"] = dict(axis=s.axis, scenario=s.pair.application)
+    if s.state in (State.DIAGNOSIS_READY, State.INTERVENTION_READY):
+        if s.finding.intervention == "abstain":
+            result["support"] = "learner_choice"
+        result.update(finding=s.finding, usage=s.calls,
+                      evidence={a: getattr(s.evidence, a).quote
+                                for a in ("application", "terminology")})
+    return result

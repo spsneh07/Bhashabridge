@@ -1,0 +1,136 @@
+{
+  "model": "gemini-3.1-flash-lite",
+  "attempted": 32,
+  "completed": 31,
+  "errors": {
+    "Unverified repaired evidence": 1
+  },
+  "matrix": [
+    [
+      1,
+      0,
+      0,
+      0,
+      2
+    ],
+    [
+      0,
+      4,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      4,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      3,
+      1
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      16
+    ]
+  ],
+  "labels": [
+    "UNDERSTANDING_DEMONSTRATED",
+    "LIKELY_LANGUAGE_GAP",
+    "POSSIBLE_CONCEPT_GAP",
+    "POSSIBLE_MIXED_GAP",
+    "INCONCLUSIVE"
+  ],
+  "label_matches": 28,
+  "concept_matches": 28,
+  "term_matches": 31,
+  "abstained": 19,
+  "wrong_confident": 0,
+  "consistent": 6,
+  "groups": 7,
+  "requests": 64,
+  "mean_ms": 4331.129032258064,
+  "median_ms": 3097,
+  "p95_ms": 10683,
+  "input_tokens": 30172,
+  "output_tokens": 5614,
+  "thinking_tokens": 0,
+  "tokens": 35786,
+  "requests_including_interruptions": 75,
+  "usage_records": 68,
+  "input_including_interruptions": 32511,
+  "output_including_interruptions": 6109,
+  "evidence_counts": {
+    "verified": 62
+  },
+  "mismatches": [
+    [
+      0,
+      "Unverified repaired evidence"
+    ],
+    [
+      1,
+      "hi",
+      2,
+      2,
+      null,
+      2
+    ],
+    [
+      3,
+      "hinglish",
+      2,
+      2,
+      1,
+      2
+    ],
+    [
+      6,
+      "roman",
+      0,
+      0,
+      null,
+      0
+    ]
+  ],
+  "call_mean_ms": 2175.514705882353,
+  "call_median_ms": 1222.0,
+  "call_p95_ms": 5816,
+  "validation_failures": {
+    "reasoning_quote": 1
+  },
+  "initial_invalid": 1,
+  "repairs": 1,
+  "repaired": 0,
+  "incomplete_groups": [
+    0
+  ],
+  "missing_by_label": [
+    1,
+    0,
+    0,
+    0,
+    0
+  ],
+  "dataset_hash": "b9352761c284b8265cae16619f303d04e17214b37ba87665c6ca65547c3ed28a",
+  "interruptions": [
+    503,
+    503,
+    503,
+    503,
+    503,
+    503,
+    503
+  ],
+  "rejected_indices": [
+    0
+  ]
+}

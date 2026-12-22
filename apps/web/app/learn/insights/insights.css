@@ -1,0 +1,341 @@
+.insights-page {
+  max-width: 1000px;
+  padding: 38px 0 64px;
+  display: grid;
+  gap: 18px;
+  overflow-wrap: anywhere;
+}
+
+.insights-page > h1 {
+  color: #142b45;
+  font-size: clamp(32px, 4vw, 46px);
+  line-height: 1.2;
+  margin: 0;
+  outline: none;
+}
+
+.insight-panel {
+  min-width: 0;
+  padding: clamp(18px, 2.4vw, 30px);
+  display: grid;
+  gap: 16px;
+}
+
+.insight-panel h2 {
+  color: #142b45;
+  font-size: clamp(20px, 2.5vw, 26px);
+  line-height: 1.3;
+  margin: 0;
+}
+
+.insight-panel h3 {
+  color: #193851;
+  font-size: 17px;
+  line-height: 1.45;
+  margin: 0;
+}
+
+.insight-panel h4 {
+  color: #193851;
+  font-size: 15px;
+  line-height: 1.5;
+  margin: 0;
+}
+
+.insight-panel p {
+  margin: 0;
+}
+
+.insight-topic,
+.insight-activity-list li,
+.insight-bridgeback {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.insight-topic {
+  color: #08756e;
+  font-weight: 750;
+}
+
+.insight-outcomes,
+.insight-misconceptions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.insight-outcomes article,
+.insight-misconceptions article,
+.insight-axis,
+.insight-evidence-card {
+  min-width: 0;
+  border: 1px solid #dce6ed;
+  border-radius: 14px;
+  background: #fff;
+  padding: 18px;
+}
+
+.insight-outcomes article,
+.insight-misconceptions article {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+
+.insight-limitation,
+.insight-muted {
+  color: #50657a;
+  font-size: 14px;
+}
+
+.insight-score-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.insight-axis {
+  display: grid;
+  gap: 14px;
+}
+
+.insight-attempt-scores,
+.insight-journey {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+}
+
+.insight-attempt-scores > div,
+.insight-journey > div {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  align-items: start;
+  gap: 12px;
+}
+
+.insight-attempt-scores dt,
+.insight-journey dt {
+  color: #50657a;
+  font-weight: 700;
+}
+
+.insight-attempt-scores dd,
+.insight-journey dd {
+  min-width: 0;
+  margin: 0;
+}
+
+.insight-score {
+  display: inline-block;
+  border-radius: 9px;
+  background: #edf2f7;
+  color: #334e68;
+  font-size: 14px;
+  font-weight: 750;
+  line-height: 1.45;
+  padding: 5px 9px;
+}
+
+.insight-score.score-0 {
+  background: #fff2da;
+  color: #75450b;
+}
+
+.insight-score.score-1 {
+  background: #eeebff;
+  color: #493c91;
+}
+
+.insight-score.score-2 {
+  background: #e5f6f1;
+  color: #075b53;
+}
+
+.insight-score.is-unknown {
+  background: #edf2f7;
+  color: #334e68;
+}
+
+.insight-change,
+.insight-pattern,
+.insight-note,
+.insight-bridgeback {
+  border-radius: 10px;
+  background: #f2f7f8;
+  padding: 12px 14px;
+  color: #193851;
+  font-weight: 700;
+}
+
+.insight-subheading {
+  margin-top: 6px !important;
+}
+
+.insight-activity-list {
+  list-style: none;
+  display: grid;
+  gap: 9px;
+  margin: 0;
+  padding: 0;
+}
+
+.insight-activity-list svg,
+.insight-bridgeback svg {
+  color: #08756e;
+}
+
+.insight-bridgeback {
+  width: fit-content;
+}
+
+.insight-details > summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  color: #08756e;
+  font-weight: 800;
+  line-height: 1.5;
+  list-style-position: inside;
+  cursor: pointer;
+}
+
+.insight-attempt {
+  display: grid;
+  gap: 14px;
+  padding-top: 18px;
+  border-top: 1px solid #dce6ed;
+}
+
+.insight-evidence-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.insight-evidence-card {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+
+.insight-evidence-status {
+  color: #08756e;
+  font-weight: 750;
+}
+
+.insight-quote {
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.insight-quote strong {
+  color: #50657a;
+  font-size: 13px;
+}
+
+.insight-quote blockquote {
+  min-width: 0;
+  margin: 0;
+  border-inline-start: 3px solid #d1e5e8;
+  padding-inline-start: 12px;
+  color: #142b45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.insight-source-list {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.insight-source-list > h3 {
+  margin-top: 8px;
+}
+
+.insight-source-list .trace {
+  min-width: 0;
+  padding: 16px;
+  box-shadow: none;
+}
+
+.insight-source-list .trace summary {
+  min-height: 44px;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.insight-source-list .trace summary span {
+  margin-left: 0;
+}
+
+.insight-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.insight-actions .underline {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.insight-state > .btn {
+  width: fit-content;
+}
+
+@media (min-width: 768px) and (max-width: 949px) {
+  body:has(.insights-page) header nav,
+  body:has(.insights-page) header nav > div {
+    gap: 14px;
+  }
+
+  body:has(.insights-page) header nav .btn {
+    padding-inline: 12px;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 700px) {
+  .insights-page {
+    padding-top: 24px;
+    gap: 13px;
+  }
+
+  .insight-outcomes,
+  .insight-misconceptions,
+  .insight-score-grid,
+  .insight-evidence-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .insight-axis {
+    padding: 15px;
+  }
+
+  .insight-attempt-scores > div,
+  .insight-journey > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+  }
+
+  .insight-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .insight-actions .btn {
+    width: 100%;
+  }
+
+  .insight-state > .btn {
+    width: 100%;
+  }
+}

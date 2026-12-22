@@ -1,0 +1,372 @@
+.studio {
+  padding: 24px 0 64px;
+  overflow-wrap: anywhere;
+}
+.studioBar,
+.studioBar strong,
+.studio nav button,
+.completed,
+.refs button,
+.practice button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.studioBar {
+  padding: 0 0 22px;
+  border-bottom: 1px solid #d9e5ed;
+  margin-bottom: 32px;
+  font-size: 14px;
+}
+.studioBar strong {
+  font-size: 19px;
+  letter-spacing: -0.04em;
+  margin-right: auto;
+}
+.studioBar a,
+.studioBar svg,
+.refs button,
+.practice button,
+.completed {
+  color: #076e67;
+}
+.studioBar a {
+  font-weight: 700;
+  margin-left: 16px;
+}
+.spread {
+  display: grid;
+  grid-template-columns: 270px minmax(0, 1fr);
+  gap: 40px;
+  align-items: start;
+}
+.studio aside {
+  position: sticky;
+  top: 28px;
+  margin-top: 18px;
+  min-width: 0;
+}
+.studio h2 {
+  font-size: 23px;
+  margin: 12px 0 18px;
+  line-height: 1.32;
+}
+.studio nav {
+  height: auto;
+  display: grid;
+  gap: 6px;
+  margin: 20px 0 12px;
+}
+.studio nav button {
+  padding: 14px 10px;
+  border-radius: 12px;
+  font-weight: 700;
+  font-size: 14px;
+  text-align: left;
+}
+.studio nav button:not(:disabled):hover {
+  background: white;
+}
+.studio nav button[aria-current] {
+  background: #dcf3ed;
+  color: #065f59;
+}
+.studio nav button:disabled {
+  cursor: default;
+}
+.studio nav button:disabled:not([aria-current]) {
+  opacity: 0.55;
+}
+.studio nav small {
+  margin-left: auto;
+  font-size: 11px;
+}
+.completed {
+  font-size: 14px;
+  margin-top: 14px;
+}
+.studio article.panel {
+  padding: clamp(20px, 3.3vw, 50px);
+}
+.studio h1 {
+  font-size: clamp(34px, 4vw, 48px);
+  margin: 10px 0 14px;
+  text-transform: capitalize;
+}
+.studio .goal {
+  padding-bottom: 20px;
+  font-size: 18px;
+  border-bottom: 1px solid #dce6ed;
+  margin-bottom: 22px;
+}
+.studio .intro {
+  margin-bottom: 20px;
+}
+.studio .original,
+.studio .transcript {
+  font-size: 15px;
+  margin: 16px 0;
+  color: #435971;
+}
+.studio summary {
+  font-weight: 700;
+}
+.studio blockquote {
+  white-space: pre-wrap;
+  padding-left: 16px;
+  border-left: 3px solid #c7dfe4;
+  margin: 12px 0;
+}
+.studio section {
+  margin-top: 20px;
+}
+.studio .fact p,
+.studio .worked p,
+.studio .illustration p,
+.studio .practice p {
+  color: #142b45;
+  font-size: 18px;
+}
+.studio .illustration,
+.studio .practice,
+.insight {
+  padding: 20px;
+  border-radius: 16px;
+  background: #f1f0fc;
+  margin: 18px 0;
+}
+.studio .illustration strong {
+  color: #5444ad;
+}
+.studio .illustration p {
+  font-family: Georgia, "Noto Sans Devanagari Variable", serif;
+  font-size: 23px;
+  margin-top: 8px;
+}
+.studio mark,
+.studio .insight {
+  background: #e5f6f1;
+  color: #065f59;
+}
+.studio mark {
+  font-weight: 750;
+}
+.studio .practice {
+  background: #f3f7fb;
+}
+.practice label {
+  display: block;
+  margin-top: 16px;
+  font-size: 14px;
+}
+.practice textarea {
+  background: white;
+  margin-top: 6px;
+}
+.practice button {
+  font-weight: 700;
+  font-size: 14px;
+  margin-top: 8px;
+}
+.refs,
+.explore {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.refs button {
+  font-size: 13px;
+  font-weight: 700;
+  gap: 5px;
+  min-height: 28px;
+}
+.refs button:hover,
+.studioBar a:hover {
+  text-decoration: underline;
+}
+.explore button {
+  padding: 9px 13px;
+  font-size: 14px;
+  border: 1px solid #d5dfea;
+  border-radius: 10px;
+  font-weight: 650;
+}
+.explore button[aria-pressed="true"] {
+  background: #142b45;
+  color: white;
+}
+.studio figure img {
+  width: 100%;
+  border-radius: 16px;
+  border: 1px solid #dae9ee;
+}
+.studio figcaption {
+  font-size: 14px;
+  margin: 10px 0;
+  color: #50657a;
+}
+.studio .numbered {
+  counter-reset: reason;
+}
+.numbered section {
+  position: relative;
+  padding-left: 46px;
+}
+.numbered section:before {
+  counter-increment: reason;
+  content: counter(reason);
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: 50%;
+  background: #e5f6f1;
+  color: #076e67;
+  font-weight: 800;
+  width: 32px;
+  height: 32px;
+  text-align: center;
+  line-height: 32px;
+}
+.formula {
+  overflow-x: auto;
+  overflow-y: hidden;
+  background: #f6f9fc;
+  font-size: 20px;
+  border-radius: 12px;
+  margin: 12px 0;
+  overflow-wrap: normal;
+}
+.studio #citations {
+  margin-top: 24px;
+}
+.studio .trace {
+  margin-top: 12px;
+  box-shadow: none;
+}
+.studio .handoff {
+  padding-top: 22px;
+  margin-top: 24px;
+  border-top: 1px solid #dce6ed;
+}
+.handoff p {
+  margin-bottom: 18px;
+}
+@media (max-width: 850px) {
+  .spread {
+    display: block;
+  }
+  .studio aside {
+    position: static;
+    margin: 0 0 20px;
+  }
+  .studio nav {
+    display: flex;
+    flex-wrap: wrap;
+    margin: 12px 0;
+  }
+  .studio nav button {
+    padding: 10px 8px;
+    background: white;
+    font-size: 13px;
+    gap: 5px;
+  }
+  .studioBar {
+    flex-wrap: wrap;
+    margin-bottom: 18px;
+    font-size: 13px;
+  }
+  .studioBar strong {
+    font-size: 16px;
+  }
+  .studioBar a {
+    margin: 0;
+  }
+  .studio .goal,
+  .studio .fact p,
+  .studio .worked p,
+  .studio .practice p {
+    font-size: 16px;
+  }
+  .studio .illustration p {
+    font-size: 20px;
+  }
+  .formula {
+    font-size: 16px;
+  }
+  .numbered section {
+    padding-left: 36px;
+  }
+  .numbered section:before {
+    width: 26px;
+    height: 26px;
+    line-height: 26px;
+  }
+  .studio figure {
+    margin-inline: -12px;
+  }
+  .studio .trace {
+    padding: 14px;
+  }
+}
+
+.studio .diagram {
+  overflow: auto;
+  border-radius: 16px;
+}
+.graph-help { display: none; }
+@media (max-width: 520px) {
+  .studio .graph-help { display: block; }
+  .studio .diagram--math img {
+    min-width: 520px;
+  }
+}
+.studio figcaption button {
+  font-weight: 750;
+  text-decoration: underline;
+  color: #08655b;
+  margin-left: 6px;
+  padding: 6px;
+}
+.studio nav button:disabled[aria-current] {
+  opacity: 1;
+}
+.studio nav button:disabled:not([aria-current]) {
+  opacity: 0.78;
+}
+.studio .handoff .btn {
+  white-space: normal;
+}
+@media (max-width: 520px) {
+  .studio nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .studio nav button {
+    flex-wrap: wrap;
+    align-content: center;
+  }
+  .studio nav button small {
+    margin-left: 0;
+  }
+  .studio nav button svg {
+    display: none;
+  }
+}
+
+.practice input {
+  width: 100%;
+  margin-top: 8px;
+  padding: 12px;
+  border: 1px solid #8295aa;
+  border-radius: 10px;
+  background: white;
+  font-size: 16px;
+}
+.studio .practice [role=status] {overflow-wrap:anywhere; border-left:3px solid #087568; padding-left:14px}
+#citations .refs button {min-height:44px; padding:6px 10px}
+#citations .refs button[aria-pressed=true] {background:#e5f6f1; border-radius:8px}
+.studio .insight, .studio .worked {line-height:1.65}
+.studio .explore button, .studio figcaption button {min-height:44px}
+.studio figure {margin:20px 0}
+.studio .illustration {border-left:4px solid #7460bd}

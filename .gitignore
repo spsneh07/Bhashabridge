@@ -1,0 +1,37 @@
+﻿.runtime/
+.uv-cache/
+.venv/
+__pycache__/
+.pytest_cache/
+.env*
+*.pem
+*.key
+*.pdf
+credentials*.json
+*service-account*.json
+*.p12
+*.log
+*.bak
+*.backup
+*backup*
+apps/api/evaluation/live-results*
+
+# Local QA captures can contain learner responses, session state or operational details.
+/docs/qa4e/
+/docs/qa4e1/
+/docs/qa4e2/
+/docs/qa4e2-corrections/
+/docs/qa4e2-independent/
+/docs/qa4f2/
+/docs/preview/
+/docs/ACCEPTANCE_TEST_REPORT.md
+
+# Evaluation datasets and generated provider reports stay local.
+/apps/api/evaluation/live-results*
+/docs/PROVIDER_*_RESULTS.*
+
+# Provider experiment artifacts are local and may contain operational details.
+/docs/PROVIDER_*_RESULTS.jsonl
+
+
+!.env.example

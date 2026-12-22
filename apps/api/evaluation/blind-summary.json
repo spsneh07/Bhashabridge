@@ -1,0 +1,266 @@
+{
+  "model": "gemini-3.1-flash-lite",
+  "attempted": 32,
+  "completed": 0,
+  "errors": {
+    "Unverified repaired evidence": 29,
+    "Repair changed evidence": 3
+  },
+  "matrix": [
+    [
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  ],
+  "labels": [
+    "UNDERSTANDING_DEMONSTRATED",
+    "LIKELY_LANGUAGE_GAP",
+    "POSSIBLE_CONCEPT_GAP",
+    "POSSIBLE_MIXED_GAP",
+    "INCONCLUSIVE"
+  ],
+  "label_matches": 0,
+  "concept_matches": 0,
+  "term_matches": 0,
+  "abstained": 0,
+  "wrong_confident": 0,
+  "consistent": 0,
+  "groups": 0,
+  "requests": 64,
+  "mean_ms": null,
+  "median_ms": null,
+  "p95_ms": null,
+  "input_tokens": 30956,
+  "output_tokens": 5543,
+  "thinking_tokens": 0,
+  "tokens": 36499,
+  "requests_including_interruptions": 64,
+  "usage_records": 64,
+  "input_including_interruptions": 30956,
+  "output_including_interruptions": 5543,
+  "evidence_counts": {},
+  "mismatches": [
+    [
+      0,
+      "Unverified repaired evidence"
+    ],
+    [
+      1,
+      "Unverified repaired evidence"
+    ],
+    [
+      2,
+      "Unverified repaired evidence"
+    ],
+    [
+      3,
+      "Unverified repaired evidence"
+    ],
+    [
+      4,
+      "Unverified repaired evidence"
+    ],
+    [
+      5,
+      "Unverified repaired evidence"
+    ],
+    [
+      6,
+      "Unverified repaired evidence"
+    ],
+    [
+      7,
+      "Unverified repaired evidence"
+    ],
+    [
+      8,
+      "Unverified repaired evidence"
+    ],
+    [
+      9,
+      "Unverified repaired evidence"
+    ],
+    [
+      10,
+      "Unverified repaired evidence"
+    ],
+    [
+      11,
+      "Unverified repaired evidence"
+    ],
+    [
+      12,
+      "Unverified repaired evidence"
+    ],
+    [
+      13,
+      "Unverified repaired evidence"
+    ],
+    [
+      14,
+      "Repair changed evidence"
+    ],
+    [
+      15,
+      "Unverified repaired evidence"
+    ],
+    [
+      16,
+      "Unverified repaired evidence"
+    ],
+    [
+      17,
+      "Unverified repaired evidence"
+    ],
+    [
+      18,
+      "Unverified repaired evidence"
+    ],
+    [
+      19,
+      "Unverified repaired evidence"
+    ],
+    [
+      20,
+      "Unverified repaired evidence"
+    ],
+    [
+      21,
+      "Unverified repaired evidence"
+    ],
+    [
+      22,
+      "Unverified repaired evidence"
+    ],
+    [
+      23,
+      "Unverified repaired evidence"
+    ],
+    [
+      24,
+      "Repair changed evidence"
+    ],
+    [
+      25,
+      "Unverified repaired evidence"
+    ],
+    [
+      26,
+      "Repair changed evidence"
+    ],
+    [
+      27,
+      "Unverified repaired evidence"
+    ],
+    [
+      28,
+      "Unverified repaired evidence"
+    ],
+    [
+      29,
+      "Unverified repaired evidence"
+    ],
+    [
+      30,
+      "Unverified repaired evidence"
+    ],
+    [
+      31,
+      "Unverified repaired evidence"
+    ]
+  ],
+  "call_mean_ms": 2204.90625,
+  "call_median_ms": 970.5,
+  "call_p95_ms": 2440,
+  "validation_failures": {
+    "quote": 32,
+    "reasoning_quote": 7
+  },
+  "initial_invalid": 32,
+  "repairs": 32,
+  "repaired": 0,
+  "incomplete_groups": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "missing_by_label": [
+    4,
+    4,
+    4,
+    4,
+    16
+  ],
+  "dataset_hash": "e41e09e1b87952857478b0fb09ed0ba097a5f638b271809f3226f67f0cdc14eb",
+  "interruptions": [],
+  "rejected_indices": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31
+  ]
+}

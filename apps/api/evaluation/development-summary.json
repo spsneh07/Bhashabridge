@@ -1,0 +1,196 @@
+{
+  "model": "gemini-3.1-flash-lite",
+  "attempted": 64,
+  "completed": 57,
+  "errors": {
+    "Unverified evidence": 7
+  },
+  "matrix": [
+    [
+      8,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      8,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      8,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      8,
+      0
+    ],
+    [
+      2,
+      0,
+      2,
+      0,
+      21
+    ]
+  ],
+  "labels": [
+    "UNDERSTANDING_DEMONSTRATED",
+    "LIKELY_LANGUAGE_GAP",
+    "POSSIBLE_CONCEPT_GAP",
+    "POSSIBLE_MIXED_GAP",
+    "INCONCLUSIVE"
+  ],
+  "label_matches": 53,
+  "concept_matches": 48,
+  "term_matches": 57,
+  "abstained": 21,
+  "wrong_confident": 4,
+  "consistent": 11,
+  "groups": 13,
+  "requests": 106,
+  "mean_ms": 1976.6315789473683,
+  "median_ms": 1829,
+  "p95_ms": 4463,
+  "input_tokens": 75080,
+  "output_tokens": 13064,
+  "thinking_tokens": 0,
+  "tokens": 88144,
+  "requests_including_interruptions": 109,
+  "usage_records": 106,
+  "input_including_interruptions": 75080,
+  "output_including_interruptions": 13064,
+  "standard_equivalent_usd": 0.038366,
+  "evidence_counts": {
+    "verified": 99,
+    "local_abstention": 15
+  },
+  "mismatches": [
+    [
+      16,
+      "en",
+      null,
+      2,
+      0,
+      2
+    ],
+    [
+      17,
+      "hi",
+      null,
+      2,
+      0,
+      2
+    ],
+    [
+      18,
+      "Unverified evidence"
+    ],
+    [
+      19,
+      "Unverified evidence"
+    ],
+    [
+      21,
+      "hi",
+      null,
+      null,
+      1,
+      null
+    ],
+    [
+      22,
+      "roman_hi",
+      null,
+      null,
+      1,
+      null
+    ],
+    [
+      45,
+      "hi",
+      1,
+      2,
+      2,
+      2
+    ],
+    [
+      47,
+      "hinglish",
+      1,
+      2,
+      2,
+      2
+    ],
+    [
+      48,
+      "Unverified evidence"
+    ],
+    [
+      49,
+      "Unverified evidence"
+    ],
+    [
+      50,
+      "Unverified evidence"
+    ],
+    [
+      51,
+      "Unverified evidence"
+    ],
+    [
+      52,
+      "en",
+      null,
+      null,
+      0,
+      null
+    ],
+    [
+      53,
+      "Unverified evidence"
+    ],
+    [
+      54,
+      "roman_hi",
+      null,
+      null,
+      0,
+      null
+    ],
+    [
+      55,
+      "hinglish",
+      null,
+      null,
+      0,
+      null
+    ]
+  ],
+  "call_mean_ms": 1137.122641509434,
+  "call_median_ms": 1007.0,
+  "call_p95_ms": 2076,
+  "dataset_hash": "38a71a25da169b053feef51b39c1c8d4df43defc258dfc0bb60fd67ca030053c",
+  "interruptions": [
+    429,
+    503,
+    503
+  ],
+  "rejected_indices": [
+    18,
+    19,
+    48,
+    49,
+    50,
+    51,
+    53
+  ]
+}

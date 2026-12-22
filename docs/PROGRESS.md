@@ -1,0 +1,156 @@
+﻿# Progress | 22 December 2026
+
+**Phase 4E accepted at technical MVP level (3dd0f8d). Phase 4F accepted at technical MVP level (d5c27ea). Manual live acceptance remains blocked on BUG-004.** Educator and learner evaluation remain outstanding.
+
+| Area | Status | Evidence or next action |
+|---|---|---|
+| Planning | Drafted | [Spec](PROJECT_SPEC.md), [architecture](ARCHITECTURE.md), [diagnostic proposal](DIAGNOSTIC_ENGINE.md), [schedule](DEVELOPMENT_PLAN.md) and root AGENTS.md |
+| Decisions | Confirmed | Independent application and English term recognition. Three formats (Story Mode, Labelled Visual Mode, Step-by-Step Mode). Osmosis and preferably derivatives/rate of change, direct proportion fallback. |
+| Content | Original demos | Osmosis and derivative packs checked in development, educator approval pending. |
+| Diagnostic engine | Live model verified, calibration risks open | [Protocol](CALIBRATION.md) and [development results](BASELINE.md). |
+| PersonaClass and reassessment | Local API verified | [Phase 3](PHASE3.md), bilingual educator review pending |
+| API, database and UI | BridgeCheck and hosted PostgreSQL verified | [Hosted verification and remaining deployment checks](HOSTED_STORAGE.md) |
+| Hosting | Not started | Target deployment Dec 28 |
+| Evaluation and release | Not started | Dec 29â€“31 reserved for verification and final improvements |
+
+## Update practice
+
+Append dated entries with change, decision owner, revision, criterion IDs, command or review method, observed result, unresolved risks and next action. Keep learner data and credentials out. Record failed and skipped checks. Separate synthetic fixtures, live provider checks and any consented learner study.
+
+## Log
+
+- Dec 17 â€” Conditional approval incorporated. Phase 1 offline implementation complete. No frontend or PersonaClass implementation.
+- From apps/api on CPython 3.12.13, ../../.venv/Scripts/python.exe -m pytest -q initially passed 72 with two warnings. Replaced deprecated test client and iterator usage. Added exact excerpt checks. Final run with -W error passed 75 in 1.12 seconds. Covers portions of A3â€“A7, A13. No real source validation or pilot.
+- Dec 17 â€” Phase 1 checkpoint 010084c, local only. Added pypdf ingestion, locked sessions, grounded generation and official SDK integration. Offline HTTP transport tested. From apps/api, ../../.venv/Scripts/python.exe -m pytest -q -W error passed 99 in 2.11 seconds. python -m evaluation.run completed 64 mock cases with all abstaining. --live stopped before inference because credentials were unavailable. No student data. See PHASE2.md for metrics and limitations.
+- Dec 17 â€” Local Uvicorn smoke run caught PowerShell byte-array conversion causing HTTP 422. Corrected the documented example and reran through INTERVENTION_READY with LIKELY_LANGUAGE_GAP and source retrieval (749 characters). Mock scoring only.
+- Dec 17 â€” Phase 2 checkpoint 23c170d. Live model discovery confirmed gemini-3.1-flash-lite. SDK 2.34.0. Generated both subjects and ran six smoke scenarios. Frozen development scoring checkpoint 1a72910. 64 attempts, 57 validated results, 53 label matches. The original set became development data once used for calibration. Added 32 fresh synthetic transfer items before changing the scoring evidence contract. No expected labels changed.
+- Dec 17 â€” Revised smoke passed. Independent transfer run yielded 24 matches, 3 confident errors and 5 validation failures in 32 cases. See [calibration](CALIBRATION.md). From apps/api, ../../.venv/Scripts/python.exe -m pytest -q -W error passed 121 tests in 2.23 s. Keep Phase 3 routing on hold pending scenario-sensitive scoring, multilingual partial-answer checks, evidence recovery and stronger citations. No frontend or PersonaClass generation implemented.
+
+- Dec 17 â€” Phase 2.5 approved. Phase 2.6 implemented locally for A2â€“A7 and A13. [Reliability report](RELIABILITY.md) records first freeze 03c2978, failed evaluation 45d33e4 and corrected confirmation 4a31217. New confirmation matched 28/32 after seven transport resumptions. Cross-language consistency missed its gate (6/7 complete, one incomplete). Keep automatic routing on hold. Offline pytest passed 149 with warnings as errors. No push, frontend or lesson implementation.
+
+- Dec 18 â€” Phase 3 authorized. A3â€“A9, A12 and A13 backend work at baseline f3a3618. Learner-selected TermBridge, PersonaClass, extension and BridgeBack with private PostgreSQL snapshots. No forced routing. From apps/api, ../../.venv/Scripts/python.exe -m pytest -q -W error passed 182 tests. PostgreSQL 18 TLS smoke passed on disposable local clusters. Initial live teaching check withheld all three math plans. Revised check passed 6/6. See [Phase 3 report](PHASE3.md) for limitations and Phase 4 plan. No hosted database verification, frontend or pilot.
+
+- Dec 18 â€” Owner approved Phase 3 integration and Phase 4. [4Aâ€“4B](PHASE4.md) on c673571 covers parts of A1, A3, A9â€“A11. From apps/api ../../.venv/Scripts/python.exe -m pytest -q -W error passed 182 in 2.71s. From apps/web npm.cmd run typecheck, lint and build passed after resolving two config warnings. Chrome first rejected a printed UI fixture through FastAPI extraction validation. Replaced it with a readable synthetic course PDF. npm.cmd test passed 3/3 in 5.6s against production Next.js and local FastAPI including both demos, text, PDF, invalid inputs, keyboard and network recovery. Reviewed 1440 and 390 px screenshots. No live scoring, hosted persistence or deployment tested. Review design before 4C and close direct transfer disclosure paths before enabling assessments.
+
+- Dec 18 â€” Added Supabase browser and SSR helpers and proxy. Production build, typecheck and lint passed. A desktop setup run returned English after Hindi selection. Added a checked-state assertion and npm.cmd test passed 4/4 including simulated token refresh. Monitor language selection on cold load. Live read-only example returned PGRST205 for public.todos. No schema changes, real login test or hosted progress verification.
+
+- Dec 18 â€” Owner approved 4A/4B. [Phase 4C](PHASE4C.md) adds the locked multilingual assessment, pilot entry, server capability storage, private gateway and transfer restrictions for A2â€“A9 and A13. Backend 188 passed. Web lint, typecheck and production build passed. Seven offline checks plus three separate opt-in Gemini browser journeys passed. Two inconclusive synthetic cases require review. Generated uploads remain provider-dependent. No changes to scoring, historical datasets, hosting or pilot status. Next is a voluntary Phase 4D result and choice interface.
+
+- Dec 18 - Hosted persistence on baseline a603c71 (A8, A9, A12). Both private migrations committed. RLS, public client denial, synthetic recovery through two FastAPI restarts, stale and concurrent writes, expiry and deletion passed. Initial hosted browser run had three latency failures. Batched transaction controls with the query. Final backend pytest -q -W error passed 193. Frontend typecheck, lint, build and BRIDGE_LIVE=1 npm.cmd test passed all 10, including three synthetic Gemini journeys. See [hosted storage](HOSTED_STORAGE.md). The Next.js handle map remains volatile. Resolve trusted TLS verification, restricted login and scheduled cleanup before production. No change to scoring or historical datasets.
+
+- Dec 18 â€” Phase 4C engineering approved subject to reliability and persistence limits. [Phase 4D](PHASE4D.md) implements multilingual results, evidence, SourceTrace and voluntary support with persisted PersonaClass format. Backend 199 passed, web typecheck/lint/build passed, 17 Chrome tests passed including three live synthetic Gemini journeys. Scoring unchanged. Extraction instructions revised, English clarification still variable. Next is Phase 4E lesson delivery. Deployment hardening remains open.
+
+- Dec 18 â€” Phase 4D approved for continued development. [Phase 4E](PHASE4E.md) adds the lesson workspace, all support paths, explicit activity completion and BridgeBack handoff. Backend 205 passed, web typecheck/lint/build passed, 20 Chrome tests passed. Two synthetic live runs returned 18 validated plans across both subjects. Hosted lesson recovery passed two FastAPI restarts. Next.js restart lost the handle as expected. English biology clarification remains inconclusive. Next is Phase 4F Learning Insights and reassessment polish.
+
+- Dec 20 â€” Owner authorized only the [BUG-001](BUGS.md) Phase 4E correction on a716ebf. Stage-aware Resume, protected baseline recovery, explicit completion gates on both start routes, localized error codes and direct rendering of saved completion. All 205 existing backend cases retained with stricter completion setup in the transfer fixtures. Three new cases bring pytest -q -W error to 208 passed. TypeScript, ESLint and production webpack build passed. All 20 previous browser cases retained, seven added. The full BRIDGE_LIVE=1 Chrome run on the final application passed 26 of 27 in 4.1 minutes with zero skips, including all four synthetic Gemini journeys. The only failure counted a same-document history event as a reload. After the test began counting document requests, --last-failed passed 1/1 and the non-model group passed 23/23. All 27 cases passed across those runs. See the tracker for earlier development failures and the read-only hosted verification. No scoring, prompt, schema or historical evaluation changes. The original unexpected initialization trigger remains unconfirmed. Await owner manual acceptance before any further milestone.
+
+
+- Dec 20 â€” [Phase 4E.1](PHASE4E1.md) addresses BUG-002 through BUG-006 on c921f56. Conservative evidence checks, bounded provider retries, and separate TermBridge recall. Backend 264 passed. Non-model Chrome 23 passed with four live exclusions, targeted lesson and BUG-001 run 10 passed with one live exclusion, separate live BUG-001 passed. Typecheck, lint and production build passed. All five new Biology transfers stored 2/2. Contradictory math requested clarification and retained null/2 after skip. English, Hindi and Romanized Hindi stored matching 0/0 findings. Hinglish case 133 remains BLOCKED with HTTP 502, locked at revision 4. Owner review is next. Phase 4F remains on hold.
+
+- Dec 20 â€” [Context-aware clarification](PHASE4E1.md#context-aware-clarification-follow-up) now restores the active example and distinguishes term recall from conceptual reasoning. Backend 277 passed, Chrome 28 passed with four live specs excluded, typecheck, lint and production build passed. A separate Hindi Gemini session retained the original 2/null finding and saved 2/2 after terminology clarification. Phase 4E remains on hold.
+
+- Dec 20 â€” [Phase 4E.1 conditional acceptance](PHASE4E1.md#final-verification-and-local-checkpoint). Added sanitized failure classification. Fresh 133 reproduced a conceptual semantic rejection, with both answers preserved and no scores. Live Biology BridgeBack term clarification and skip persisted 2/null independently of the 2/0 baseline. Backend 287 passed, typecheck and lint passed. Full Phase 4E remains on hold.
+
+- Dec 21 â€” [Phase 4E.2](PHASE4E2.md) ready for owner review. Differentiated PersonaClass formats, misconception cues, local TermBridge contrast feedback, readable source context and localized workflow. Backend 294 passed. Production browser 28 passed with four live exclusions. 168 responsive checks. Separate live Mathematics journey passed through transfer entry. Hindi Biology returned 2/0 but story generation timed out. Full Phase 4E remains on hold for case 133. No Phase 4F work.
+
+- Dec 21 â€” Owner-authorized [Phase 4E.2 P2 corrections](PHASE4E2_CORRECTIONS.md) implemented. TermBridge now uses concise terminology context without generated lesson planning or score changes; the recall label is specific and localized. Timeout and temporary-unavailability categories remain privacy-safe and support a saved-workspace explicit retry. SourceTrace distinguishes BhashaBridge demos pending educator review from learner-provided source material. Narrow mathematics graphs scroll within a keyboard-focusable 520px canvas; graph geometry is unchanged. Nine focused backend cases passed; Python syntax, web lint, TypeScript, production build and `git diff --check` passed. The full backend run stalled at Windows `asyncio` self-pipe socket acceptance, and the local web server was unreachable from shell/browser tools, so Playwright tests and after screenshots could not be completed. No live Gemini. The requested local commit is pending successful full-suite/browser verification. Case 133 and full Phase 4E remain blocked; no Phase 4F work.
+
+
+### Dec 21 â€” Phase 4E.2 deterministic verification
+
+[Corrections verified](PHASE4E2_CORRECTIONS.md) with 297 backend and 31 browser passes, four live skips and ten new synthetic screenshots. Supersedes the socket blocker. Corrected stale fixtures and localized expectations, scoped recovery confirmation to the same session and verified keyboard graph scrolling. No live inference. BUG-004, case 133 and full acceptance remain open.
+
+### Dec 21 â€” Case 133 deterministic investigation
+
+[Investigation](HINGLISH_RELIABILITY_FIX.md) after f64d778. All three historical rejection branches reproduced separately. Exact historical predicate unknown. Added verified source context, private rejection categories and conservative multilingual denial and correction checks. 305 backend tests and ten historical replays passed. Automatic approval review blocked live checks before execution. No new persisted finding. BUG-004 and BUG-005 coverage remain open. Full Phase 4E on hold.
+
+
+## Final live verification Â· 21 December 2026 IST
+
+[Authorized backend results and timings](HINGLISH_RELIABILITY_FIX.md) supersede the earlier live verification hold. Case 133 reached revision 6 with the expected 0/0 POSSIBLE_MIXED_GAP. Hindi Biology reached revision 8 with the reversed-gradient 0/0 mixed finding and a grounded Hindi Story active. Both retained their answers at INTERVENTION_READY. Two synthetic hosted sessions, six Gemini SDK attempts including one automatic retry, no manual repeats. The case 133 coverage gap is cleared for this run. Continue monitoring BUG-004 provider availability. Historical failure causes remain uncertain. Recommend full technical Phase 4E acceptance pending owner approval. Educator and real-learner evaluation remain outstanding.
+
+
+## Dec 21 â€” Phase 4F.1
+
+[Learning Insights](PHASE4F1.md) compares locked BridgeCheck and BridgeBack findings without writes or inference. [Read contract](LEARNING_INSIGHTS_API.md) and [Copilot handoff](PHASE4F_FRONTEND_HANDOFF.md) are ready. Backend 359 passed. Lint, TypeScript and build passed. Final browser suite 33 passed and four live tests skipped. One intermediate mobile setup failure is recorded in BUGS.md. No dashboard, hosted writes, live Gemini, deployment or push.
+
+## Dec 21 â€” Phase 4F.2
+
+Owner-authorized `/learn/insights` dashboard implemented over the existing read-only Phase 4F.1 contract. The view preserves separate nullable scores and evidence, shows the recorded learner-selected support path and completion markers, labels demo provenance and pending educator review, and adds a voluntary link after completed BridgeBack. No backend, scoring, inference, or persistence changes.
+
+From `apps/web`, `npm.cmd run typecheck`, `npm.cmd run lint`, and `npm.cmd run build` passed. The localized message-helper Playwright test passed 1/1. A focused UI browser test was attempted but could not navigate to `127.0.0.1:3000` (`ERR_NETWORK_ACCESS_DENIED`); the integrated browser timed out on the same local route. The remaining 25 deterministic UI cases and full suite were not run, and no screenshots were captured. No Gemini requests or hosted writes. Phase 4F.2 acceptance and local commit are pending successful browser verification in a network-enabled environment. See [Phase 4F.2 report](PHASE4F2.md) and [BUGS.md](BUGS.md).
+
+## Dec 21 â€” Phase 4F.3
+
+[Final verification](PHASE4F3.md) supersedes the browser hold below the original 4F.2 entry. All 359 backend tests and 59 deterministic browser tests passed, with four live skips. All five synthetic journeys passed through the real Insights API. TypeScript, lint, production build and whitespace checks passed. Synthetic screenshot artifacts are excluded from this release snapshot. No live calls, hosted writes, push or deployment. Recommend technical Phase 4F acceptance. Await owner decision.
+
+## Dec 21 â€” BUG-004 reliability correction
+
+[Deterministic corrections](BUG004_RELIABILITY_CORRECTIONS.md) cover failure-safe generation logs, cancellation at the shared deadline, retry admission, concurrent evaluation protection and localized recovery. API 375 passed. Browser 68 passed, four live skips. TypeScript, lint, isolated production build and whitespace checks passed. Zero Gemini requests or hosted writes. The owner's running services retain the previous build. Await approval for controlled live verification. Phase 4G has not started.
+
+## Dec 21, 2026 IST - BUG-004 controlled live verification
+
+One authorized synthetic Hindi Biology BridgeCheck on 5cfbde8 failed during application assessment. Gemini returned 504, 503 and 503 across three SDK attempts including two automatic retries. FastAPI returned 503 service_unavailable after 26.928 s (26.937 s through Next.js). Both exact responses remained locked at revision 4, TERMINOLOGY_SUBMITTED, with no diagnostic result. BUG-004 remains open and manual acceptance blocked. No manual retry or intervention. The corrected services remain running. The original workspace cannot resume and the isolated verification client has closed. Further live evaluation requires owner approval.
+
+[Attempt timings and recovery limits](BUG004_RELIABILITY_CORRECTIONS.md)
+
+## Dec 22 â€” Stage 2 single-model follow-up
+
+The owner-reported two-model Stage 2 run stopped after the first two requests: 3.5 passed mandatory checks (HTTP 200, 1,328 ms, 889 tokens) and 3.1 returned HTTP 503 (2,469 ms). Added offline `--single-model` execution for 3.5 across the same four frozen cases, with mandatory validators, zero retries/repairs, stop-on-first-failure behavior, an eight-request cap, and a separate JSONL output. Targeted provider regressions passed 43 tests in 2.72 s; the single-model dry-run reported `network_requests=0`. The existing comparison JSONL was preserved unchanged. No live calls, hosted writes or production changes in this follow-up. Next: owner checks quota and decides whether to run the documented live command.
+
+## Dec 22 â€” Offline synthetic walkthrough and Stage 2 cap
+
+The owner-reported 3.5-only Stage 2 report stopped on its first application
+request with HTTP 503 after 6,625 ms. Together with the earlier 3.1 HTTP 503,
+this shows that switching Gemini models alone does not provide demonstrated
+resilience. Both Stage 2 JSONL reports are preserved unchanged; neither model
+is qualified.
+
+Added a separate `/offline-demo` entry for a fixed synthetic BridgeCheck â†’
+intervention â†’ BridgeBack â†’ Learning Insights walkthrough. It uses
+`MockProvider`, existing deterministic validators and the existing Insights
+fixture, displays a persistent offline/not-live label, accepts no learner
+inputs, and fails closed without a live fallback. Local usage and limitations
+are in [OFFLINE_SYNTHETIC_DEMO.md](OFFLINE_SYNTHETIC_DEMO.md). Production
+routes, validators and scoring are unchanged.
+
+The Stage 2 completion line now reports the mode-specific cap (`1/8` for
+single-model, `1/16` for comparison), with regression coverage. Validation:
+74 targeted backend/provider tests passed, frontend typecheck and lint passed,
+both offline-demo Playwright tests passed, and the production web build
+passed. The built Next proxy was also exercised against the API on loopback
+with in-memory storage and no Gemini credential. No Gemini calls or hosted
+writes. This is a local checkpoint only; no deployment or push.
+
+## Dec 22 â€” Offline demo acceptance corrections
+
+At checkpoint `888a196`, the Definition / Worked example / Related terms
+buttons reused live `Content` reference controls that intentionally opened
+SourceTrace. Because the fixed demo mapped all three controls to the same
+quote, they behaved identically. The live `Content` and lesson route remain
+unchanged; the demo now has distinct fixed, scientifically grounded story
+content, independently toggleable learning panels, reflection, and a
+separate SourceTrace disclosure. The story corrects the reversed osmosis
+gradient and clearly labels synthetic responses.
+
+Polished demo navigation, hierarchy, responsive widths, terminology
+highlighting, diagnostic outcome codes and separate axis scores. The banner
+is no longer sticky, so it does not overlap Learning Insights. The Insights
+copy now consistently describes fixed synthetic examples rather than saved
+learner activity. Regression coverage confirms all controls, four stages,
+no live API calls, accessibility state, desktop/mobile containment, and
+unchanged live SourceTrace navigation.
+
+Validation on the production frontend build: backend 421 passed; frontend
+71 passed and four live-provider cases skipped; typecheck, lint, and build
+passed. Before/after desktop and mobile screenshots were captured in the
+acceptance review. No fixture, score, validator, production flow, or
+dependency changes; no Gemini calls, hosted writes, deployment, or push.
+
+## Dec 22 - Phase 4G.1 through 4G.4
+
+[Durable anonymous workspaces](PHASE4G.md) implemented locally from 79fafe3. Backend 426 passed. Chrome 72 passed, four live tests skipped. Build, lint and typecheck passed. Disposable local PostgreSQL 18 passed fenced writes, deletion, expiry and stage recovery. Separate Next.js, FastAPI and combined restarts preserved a locked revision-4 assessment. No hosted changes or live inference. Migration 003 and hosted acceptance await approval.
+
+## Dec 22 - Phase 4H.1 local security preparation
+
+[Owner runbook](PHASE4H1.md) covers restricted login, verified TLS, backup rehearsal, scheduled expiry and rollback. Local configuration and per-connection authorization checks added. 453 backend tests passed and launcher syntax passed. No hosted actions, migration, purge or provider calls. Hosted role and TLS verification, backup evidence and cleanup approval remain open.

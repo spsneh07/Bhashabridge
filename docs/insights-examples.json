@@ -1,0 +1,297 @@
+{
+  "complete": {
+    "state": "complete",
+    "language": "en",
+    "topic": "osmosis",
+    "sourceId": "21fe3778296e3c727462f5867a48f8698c2bc579a91b05ca3573fb64cc1fe01f:p1:21fe3778296e3c72",
+    "sourceTitle": "Osmosis",
+    "sourcePage": 1,
+    "baseline": {
+      "concept": 0,
+      "terminology": 0,
+      "outcome": "POSSIBLE_MIXED_GAP",
+      "applicationEvidence": {
+        "status": "incorrect",
+        "response": "B to A because water goes to less sugar.",
+        "clarification": null,
+        "excerpt": "B to A because water goes to less sugar.",
+        "reasoning": null,
+        "source": "Osmosis and selective permeability\nA selectively permeable membrane lets some substances cross while blocking others.\nConsider two sugar solutions at the same temperature and pressure. If only water\ncan pass, net water movement is from the more dilute solution to the more\nconcentrated sugar solution. This process is called osmosis. Water moves in both\ndirections, but more crosses toward the higher sugar concentration initially.\nFor example, with 1% sugar on the left and 5% on the right, net water movement is\nleft to right. Sugar cannot cross this membrane. Predicting that water goes to\nthe less sugary side reverses the gradient. Evaporation is liquid becoming gas.\nFiltration separates material through a barrier using a pressure difference."
+      },
+      "terminologyEvidence": {
+        "status": "incorrect",
+        "response": "evaporation",
+        "clarification": null,
+        "excerpt": "evaporation",
+        "reasoning": null,
+        "source": "Osmosis and selective permeability\nA selectively permeable membrane lets some substances cross while blocking others.\nConsider two sugar solutions at the same temperature and pressure. If only water\ncan pass, net water movement is from the more dilute solution to the more\nconcentrated sugar solution. This process is called osmosis. Water moves in both\ndirections, but more crosses toward the higher sugar concentration initially.\nFor example, with 1% sugar on the left and 5% on the right, net water movement is\nleft to right. Sugar cannot cross this membrane. Predicting that water goes to\nthe less sugary side reverses the gradient. Evaporation is liquid becoming gas.\nFiltration separates material through a barrier using a pressure difference."
+      },
+      "misconception": "reversed_gradient",
+      "clarificationSkipped": false
+    },
+    "reassessment": {
+      "concept": 2,
+      "terminology": 2,
+      "outcome": "UNDERSTANDING_DEMONSTRATED",
+      "applicationEvidence": {
+        "status": "correct",
+        "response": "Y to X because X has more sugar.",
+        "clarification": null,
+        "excerpt": "Y to X because X has more sugar.",
+        "reasoning": null,
+        "source": "Osmosis and selective permeability\nA selectively permeable membrane lets some substances cross while blocking others.\nConsider two sugar solutions at the same temperature and pressure. If only water\ncan pass, net water movement is from the more dilute solution to the more\nconcentrated sugar solution. This process is called osmosis. Water moves in both\ndirections, but more crosses toward the higher sugar concentration initially.\nFor example, with 1% sugar on the left and 5% on the right, net water movement is\nleft to right. Sugar cannot cross this membrane. Predicting that water goes to\nthe less sugary side reverses the gradient. Evaporation is liquid becoming gas.\nFiltration separates material through a barrier using a pressure difference."
+      },
+      "terminologyEvidence": {
+        "status": "correct",
+        "response": "osmosis",
+        "clarification": null,
+        "excerpt": "osmosis",
+        "reasoning": null,
+        "source": "Osmosis and selective permeability\nA selectively permeable membrane lets some substances cross while blocking others.\nConsider two sugar solutions at the same temperature and pressure. If only water\ncan pass, net water movement is from the more dilute solution to the more\nconcentrated sugar solution. This process is called osmosis. Water moves in both\ndirections, but more crosses toward the higher sugar concentration initially.\nFor example, with 1% sugar on the left and 5% on the right, net water movement is\nleft to right. Sugar cannot cross this membrane. Predicting that water goes to\nthe less sugary side reverses the gradient. Evaporation is liquid becoming gas.\nFiltration separates material through a barrier using a pressure difference."
+      },
+      "misconception": null,
+      "clarificationSkipped": false
+    },
+    "comparison": {
+      "concept": "improved",
+      "terminology": "improved",
+      "pattern": "both_improved",
+      "misconception": "no_longer_evidenced"
+    },
+    "journey": {
+      "recommended": "both",
+      "selected": "both",
+      "override": false,
+      "format": "story",
+      "completed": [
+        "concept",
+        "term_only"
+      ],
+      "combinedCompleted": true,
+      "bridgeBackCompleted": true
+    },
+    "nextStep": "independent_application"
+  },
+  "partial": {
+    "state": "complete",
+    "language": "en",
+    "topic": "osmosis",
+    "sourceId": "21fe3778296e3c727462f5867a48f8698c2bc579a91b05ca3573fb64cc1fe01f:p1:21fe3778296e3c72",
+    "sourceTitle": "Osmosis",
+    "sourcePage": 1,
+    "baseline": {
+      "concept": 0,
+      "terminology": 0,
+      "outcome": "POSSIBLE_MIXED_GAP",
+      "applicationEvidence": {
+        "status": "incorrect",
+        "response": "B to A because water goes to less sugar.",
+        "clarification": null,
+        "excerpt": "B to A because water goes to less sugar.",
+        "reasoning": null,
+        "source": "Osmosis and selective permeability\nA selectively permeable membrane lets some substances cross while blocking others.\nConsider two sugar solutions at the same temperature and pressure. If only water\ncan pass, net water movement is from the more dilute solution to the more\nconcentrated sugar solution. This process is called osmosis. Water moves in both\ndirections, but more crosses toward the higher sugar concentration initially.\nFor example, with 1% sugar on the left and 5% on the right, net water movement is\nleft to right. Sugar cannot cross this membrane. Predicting that water goes to\nthe less sugary side reverses the gradient. Evaporation is liquid becoming gas.\nFiltration separates material through a barrier using a pressure difference."
+      },
+      "terminologyEvidence": {
+        "status": "incorrect",
+        "response": "evaporation",
+        "clarification": null,
+        "excerpt": "evaporation",
+        "reasoning": null,
+        "source": "Osmosis and selective permeability\nA selectively permeable membrane lets some substances cross while blocking others.\nConsider two sugar solutions at the same temperature and pressure. If only water\ncan pass, net water movement is from the more dilute solution to the more\nconcentrated sugar solution. This process is called osmosis. Water moves in both\ndirections, but more crosses toward the higher sugar concentration initially.\nFor example, with 1% sugar on the left and 5% on the right, net water movement is\nleft to right. Sugar cannot cross this membrane. Predicting that water goes to\nthe less sugary side reverses the gradient. Evaporation is liquid becoming gas.\nFiltration separates material through a barrier using a pressure difference."
+      },
+      "misconception": "reversed_gradient",
+      "clarificationSkipped": false
+    },
+    "reassessment": {
+      "concept": 1,
+      "terminology": 0,
+      "outcome": "INCONCLUSIVE",
+      "applicationEvidence": {
+        "status": "partial",
+        "response": "Y to X",
+        "clarification": null,
+        "excerpt": "Y to X",
+        "reasoning": null,
+        "source": "Osmosis and selective permeability\nA selectively permeable membrane lets some substances cross while blocking others.\nConsider two sugar solutions at the same temperature and pressure. If only water\ncan pass, net water movement is from the more dilute solution to the more\nconcentrated sugar solution. This process is called osmosis. Water moves in both\ndirections, but more crosses toward the higher sugar concentration initially.\nFor example, with 1% sugar on the left and 5% on the right, net water movement is\nleft to right. Sugar cannot cross this membrane. Predicting that water goes to\nthe less sugary side reverses the gradient. Evaporation is liquid becoming gas.\nFiltration separates material through a barrier using a pressure difference."
+      },
+      "terminologyEvidence": {
+        "status": "incorrect",
+        "response": "evaporation",
+        "clarification": null,
+        "excerpt": "evaporation",
+        "reasoning": null,
+        "source": "Osmosis and selective permeability\nA selectively permeable membrane lets some substances cross while blocking others.\nConsider two sugar solutions at the same temperature and pressure. If only water\ncan pass, net water movement is from the more dilute solution to the more\nconcentrated sugar solution. This process is called osmosis. Water moves in both\ndirections, but more crosses toward the higher sugar concentration initially.\nFor example, with 1% sugar on the left and 5% on the right, net water movement is\nleft to right. Sugar cannot cross this membrane. Predicting that water goes to\nthe less sugary side reverses the gradient. Evaporation is liquid becoming gas.\nFiltration separates material through a barrier using a pressure difference."
+      },
+      "misconception": null,
+      "clarificationSkipped": true
+    },
+    "comparison": {
+      "concept": "improved",
+      "terminology": "unchanged",
+      "pattern": "concept_improved",
+      "misconception": "insufficient"
+    },
+    "journey": {
+      "recommended": "both",
+      "selected": "both",
+      "override": false,
+      "format": "story",
+      "completed": [
+        "concept",
+        "term_only"
+      ],
+      "combinedCompleted": true,
+      "bridgeBackCompleted": true
+    },
+    "nextStep": "more_evidence"
+  },
+  "persistent": {
+    "state": "complete",
+    "language": "en",
+    "topic": "osmosis",
+    "sourceId": "21fe3778296e3c727462f5867a48f8698c2bc579a91b05ca3573fb64cc1fe01f:p1:21fe3778296e3c72",
+    "sourceTitle": "Osmosis",
+    "sourcePage": 1,
+    "baseline": {
+      "concept": 0,
+      "terminology": 0,
+      "outcome": "POSSIBLE_MIXED_GAP",
+      "applicationEvidence": {
+        "status": "incorrect",
+        "response": "B to A because water goes to less sugar.",
+        "clarification": null,
+        "excerpt": "B to A because water goes to less sugar.",
+        "reasoning": null,
+        "source": "Osmosis and selective permeability\nA selectively permeable membrane lets some substances cross while blocking others.\nConsider two sugar solutions at the same temperature and pressure. If only water\ncan pass, net water movement is from the more dilute solution to the more\nconcentrated sugar solution. This process is called osmosis. Water moves in both\ndirections, but more crosses toward the higher sugar concentration initially.\nFor example, with 1% sugar on the left and 5% on the right, net water movement is\nleft to right. Sugar cannot cross this membrane. Predicting that water goes to\nthe less sugary side reverses the gradient. Evaporation is liquid becoming gas.\nFiltration separates material through a barrier using a pressure difference."
+      },
+      "terminologyEvidence": {
+        "status": "incorrect",
+        "response": "evaporation",
+        "clarification": null,
+        "excerpt": "evaporation",
+        "reasoning": null,
+        "source": "Osmosis and selective permeability\nA selectively permeable membrane lets some substances cross while blocking others.\nConsider two sugar solutions at the same temperature and pressure. If only water\ncan pass, net water movement is from the more dilute solution to the more\nconcentrated sugar solution. This process is called osmosis. Water moves in both\ndirections, but more crosses toward the higher sugar concentration initially.\nFor example, with 1% sugar on the left and 5% on the right, net water movement is\nleft to right. Sugar cannot cross this membrane. Predicting that water goes to\nthe less sugary side reverses the gradient. Evaporation is liquid becoming gas.\nFiltration separates material through a barrier using a pressure difference."
+      },
+      "misconception": "reversed_gradient",
+      "clarificationSkipped": false
+    },
+    "reassessment": {
+      "concept": 0,
+      "terminology": 0,
+      "outcome": "POSSIBLE_MIXED_GAP",
+      "applicationEvidence": {
+        "status": "incorrect",
+        "response": "X to Y because water goes to less sugar.",
+        "clarification": null,
+        "excerpt": "X to Y because water goes to less sugar.",
+        "reasoning": null,
+        "source": "Osmosis and selective permeability\nA selectively permeable membrane lets some substances cross while blocking others.\nConsider two sugar solutions at the same temperature and pressure. If only water\ncan pass, net water movement is from the more dilute solution to the more\nconcentrated sugar solution. This process is called osmosis. Water moves in both\ndirections, but more crosses toward the higher sugar concentration initially.\nFor example, with 1% sugar on the left and 5% on the right, net water movement is\nleft to right. Sugar cannot cross this membrane. Predicting that water goes to\nthe less sugary side reverses the gradient. Evaporation is liquid becoming gas.\nFiltration separates material through a barrier using a pressure difference."
+      },
+      "terminologyEvidence": {
+        "status": "incorrect",
+        "response": "evaporation",
+        "clarification": null,
+        "excerpt": "evaporation",
+        "reasoning": null,
+        "source": "Osmosis and selective permeability\nA selectively permeable membrane lets some substances cross while blocking others.\nConsider two sugar solutions at the same temperature and pressure. If only water\ncan pass, net water movement is from the more dilute solution to the more\nconcentrated sugar solution. This process is called osmosis. Water moves in both\ndirections, but more crosses toward the higher sugar concentration initially.\nFor example, with 1% sugar on the left and 5% on the right, net water movement is\nleft to right. Sugar cannot cross this membrane. Predicting that water goes to\nthe less sugary side reverses the gradient. Evaporation is liquid becoming gas.\nFiltration separates material through a barrier using a pressure difference."
+      },
+      "misconception": "reversed_gradient",
+      "clarificationSkipped": false
+    },
+    "comparison": {
+      "concept": "unchanged",
+      "terminology": "unchanged",
+      "pattern": "persistent_gap",
+      "misconception": "still_evidenced"
+    },
+    "journey": {
+      "recommended": "both",
+      "selected": "both",
+      "override": false,
+      "format": "story",
+      "completed": [
+        "concept",
+        "term_only"
+      ],
+      "combinedCompleted": true,
+      "bridgeBackCompleted": true
+    },
+    "nextStep": "combined_practice"
+  },
+  "inconclusive": {
+    "state": "complete",
+    "language": "en",
+    "topic": "osmosis",
+    "sourceId": "21fe3778296e3c727462f5867a48f8698c2bc579a91b05ca3573fb64cc1fe01f:p1:21fe3778296e3c72",
+    "sourceTitle": "Osmosis",
+    "sourcePage": 1,
+    "baseline": {
+      "concept": 2,
+      "terminology": 2,
+      "outcome": "UNDERSTANDING_DEMONSTRATED",
+      "applicationEvidence": {
+        "status": "correct",
+        "response": "Water moves from A to B because B has more sugar.",
+        "clarification": null,
+        "excerpt": "Water moves from A to B because B has more sugar.",
+        "reasoning": null,
+        "source": "Osmosis and selective permeability\nA selectively permeable membrane lets some substances cross while blocking others.\nConsider two sugar solutions at the same temperature and pressure. If only water\ncan pass, net water movement is from the more dilute solution to the more\nconcentrated sugar solution. This process is called osmosis. Water moves in both\ndirections, but more crosses toward the higher sugar concentration initially.\nFor example, with 1% sugar on the left and 5% on the right, net water movement is\nleft to right. Sugar cannot cross this membrane. Predicting that water goes to\nthe less sugary side reverses the gradient. Evaporation is liquid becoming gas.\nFiltration separates material through a barrier using a pressure difference."
+      },
+      "terminologyEvidence": {
+        "status": "correct",
+        "response": "osmosis",
+        "clarification": null,
+        "excerpt": "osmosis",
+        "reasoning": null,
+        "source": "Osmosis and selective permeability\nA selectively permeable membrane lets some substances cross while blocking others.\nConsider two sugar solutions at the same temperature and pressure. If only water\ncan pass, net water movement is from the more dilute solution to the more\nconcentrated sugar solution. This process is called osmosis. Water moves in both\ndirections, but more crosses toward the higher sugar concentration initially.\nFor example, with 1% sugar on the left and 5% on the right, net water movement is\nleft to right. Sugar cannot cross this membrane. Predicting that water goes to\nthe less sugary side reverses the gradient. Evaporation is liquid becoming gas.\nFiltration separates material through a barrier using a pressure difference."
+      },
+      "misconception": null,
+      "clarificationSkipped": false
+    },
+    "reassessment": {
+      "concept": null,
+      "terminology": 2,
+      "outcome": "INCONCLUSIVE",
+      "applicationEvidence": {
+        "status": "ambiguous",
+        "response": "?",
+        "clarification": null,
+        "excerpt": "?",
+        "reasoning": null,
+        "source": "Osmosis and selective permeability\nA selectively permeable membrane lets some substances cross while blocking others.\nConsider two sugar solutions at the same temperature and pressure. If only water\ncan pass, net water movement is from the more dilute solution to the more\nconcentrated sugar solution. This process is called osmosis. Water moves in both\ndirections, but more crosses toward the higher sugar concentration initially.\nFor example, with 1% sugar on the left and 5% on the right, net water movement is\nleft to right. Sugar cannot cross this membrane. Predicting that water goes to\nthe less sugary side reverses the gradient. Evaporation is liquid becoming gas.\nFiltration separates material through a barrier using a pressure difference."
+      },
+      "terminologyEvidence": {
+        "status": "correct",
+        "response": "osmosis",
+        "clarification": null,
+        "excerpt": "osmosis",
+        "reasoning": null,
+        "source": "Osmosis and selective permeability\nA selectively permeable membrane lets some substances cross while blocking others.\nConsider two sugar solutions at the same temperature and pressure. If only water\ncan pass, net water movement is from the more dilute solution to the more\nconcentrated sugar solution. This process is called osmosis. Water moves in both\ndirections, but more crosses toward the higher sugar concentration initially.\nFor example, with 1% sugar on the left and 5% on the right, net water movement is\nleft to right. Sugar cannot cross this membrane. Predicting that water goes to\nthe less sugary side reverses the gradient. Evaporation is liquid becoming gas.\nFiltration separates material through a barrier using a pressure difference."
+      },
+      "misconception": null,
+      "clarificationSkipped": true
+    },
+    "comparison": {
+      "concept": "insufficient",
+      "terminology": "unchanged",
+      "pattern": "inconclusive",
+      "misconception": "insufficient"
+    },
+    "journey": {
+      "recommended": "extension",
+      "selected": "extension",
+      "override": false,
+      "format": null,
+      "completed": [
+        "extension"
+      ],
+      "combinedCompleted": false,
+      "bridgeBackCompleted": true
+    },
+    "nextStep": "more_evidence"
+  },
+  "incomplete": {
+    "state": "bridgeback",
+    "language": "en"
+  }
+}

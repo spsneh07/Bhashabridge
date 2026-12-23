@@ -490,3 +490,227 @@ export function profileMessages(language: Language) {
     ),
   };
 }
+
+export function pathMessages(language: Language) {
+  const { t } = feedback(language);
+  return {
+    heading: t("A possible next step", "एक संभावित अगला कदम", "Ek possible next step"),
+    syntheticHeading: t(
+      "Synthetic demo roadmap",
+      "सिंथेटिक डेमो रोडमैप",
+      "Synthetic demo roadmap",
+    ),
+    choiceChip: t(
+      "Optional · Learner choice",
+      "वैकल्पिक · आपकी पसंद",
+      "Optional · Learner choice",
+    ),
+    syntheticChip: "OFFLINE SYNTHETIC DEMO — FIXED EXAMPLE",
+    optionalNote: t(
+      "This is optional. You decide whether to continue; no new check starts automatically.",
+      "यह वैकल्पिक है। आगे बढ़ना आपका निर्णय है; कोई नई जाँच अपने आप शुरू नहीं होती।",
+      "Yeh optional hai. Aage badhna aapka decision hai; koi naya check automatically shuru nahi hota.",
+    ),
+    syntheticOptionalNote: t(
+      "This walkthrough is fixed. No new check starts from this page.",
+      "यह उदाहरण स्थिर है। इस पृष्ठ से कोई नई जाँच शुरू नहीं होती।",
+      "Yeh walkthrough fixed hai. Is page se koi naya check start nahi hota.",
+    ),
+    advisoryNote: t(
+      "TermBridge, PersonaClass, and Extension are named as suggested focus areas for a future check. Completed sessions stay locked and cannot reopen those lessons.",
+      "TermBridge, PersonaClass और Extension भविष्य की जाँच के लिए सुझाए गए अभ्यास विषय हैं। पूरा हुआ सत्र लॉक रहता है और वे पाठ दोबारा नहीं खुलते।",
+      "TermBridge, PersonaClass aur Extension future check ke liye suggested focus areas hain. Complete session lock rehta hai aur wo lessons dubara nahi khulte.",
+    ),
+    replaceWarning: t(
+      "Opening setup is safe; creating a new check there will replace this active session. Export PDF first if you want to keep a copy.",
+      "सेटअप खोलना सुरक्षित है; वहाँ नई जाँच बनाने पर यह मौजूदा सत्र बदल जाएगा। कॉपी रखने के लिए पहले PDF निर्यात करें।",
+      "Setup kholna safe hai; wahan naya check banane par yeh active session replace ho jayega. Copy rakhne ke liye pehle PDF export karein.",
+    ),
+    reviewEvidence: t(
+      "Review recorded evidence",
+      "दर्ज प्रमाण देखें",
+      "Record kiye evidence dekhein",
+    ),
+    priorities: [
+      t("1 · First", "1 · पहले", "1 · Pehle"),
+      t("2 · Next", "2 · अगला", "2 · Agla"),
+      t("3 · Re-check", "3 · पुनः जाँच", "3 · Dobara check"),
+    ] as const,
+    outcomes: {
+      UNDERSTANDING_DEMONSTRATED: [
+        {
+          title: t("Extension focus (new context)", "विस्तार अभ्यास (नई स्थिति)", "Extension focus (nayi situation)"),
+          body: t(
+            "Apply the same rule when one condition changes so the explanation is tested beyond this pair of examples.",
+            "एक शर्त बदलकर वही नियम लागू करें ताकि इन दो उदाहरणों के आगे भी तर्क की जाँच हो सके।",
+            "Ek condition badal kar wahi rule apply karein taaki in do examples ke aage bhi logic test ho sake.",
+          ),
+        },
+        {
+          title: t("Keep term and reasoning paired", "शब्द और तर्क साथ रखें", "Term aur reasoning saath rakhein"),
+          body: t(
+            "Explain why the rule fits in everyday words, then pair it with the exact English technical term.",
+            "नियम क्यों लागू होता है इसे सरल शब्दों में समझाएँ, फिर सही अंग्रेज़ी तकनीकी शब्द से जोड़ें।",
+            "Rule kyun lagta hai ise simple words mein batayen, phir sahi English technical term se jodein.",
+          ),
+        },
+        {
+          title: t("Optional independent check", "वैकल्पिक स्वतंत्र जाँच", "Optional independent check"),
+          body: t(
+            "Try a fresh independent example later if fresh evidence on another scenario is helpful.",
+            "जब किसी नए परिदृश्य पर प्रमाण चाहिए हो, तब एक नया स्वतंत्र उदाहरण आज़माएँ।",
+            "Jab kisi naye scenario par fresh evidence chahiye ho, tab naya independent example try karein.",
+          ),
+        },
+      ],
+      LIKELY_LANGUAGE_GAP: [
+        {
+          title: t("TermBridge focus (English term)", "TermBridge अभ्यास (अंग्रेज़ी शब्द)", "TermBridge focus (English term)"),
+          body: t(
+            "Link the verified idea to its exact English technical term and recall it without hints.",
+            "सही विचार को उसके सटीक अंग्रेज़ी तकनीकी शब्द से जोड़ें और बिना संकेत याद करने का अभ्यास करें।",
+            "Verified idea ko uske exact English technical term se jodein aur bina hint recall karein.",
+          ),
+        },
+        {
+          title: t("Hold the reasoning steady", "तर्क को मज़बूत रखें", "Reasoning steady rakhein"),
+          body: t(
+            "Keep explaining the cause in your own words rather than memorizing only the label.",
+            "केवल शब्द रटने के बजाय कारण को अपने शब्दों में समझाना जारी रखें।",
+            "Sirf label ratne ke bajaye reason ko apne words mein samjhana jaari rakhein.",
+          ),
+        },
+        {
+          title: t("Optional independent check", "वैकल्पिक स्वतंत्र जाँच", "Optional independent check"),
+          body: t(
+            "Test a new example later to check conceptual reasoning and English terminology separately.",
+            "बाद में एक नए उदाहरण पर विचार और अंग्रेज़ी शब्द दोनों को अलग-अलग जाँचें।",
+            "Baad mein ek naye example par concept aur English term dono alag-alag check karein.",
+          ),
+        },
+      ],
+      POSSIBLE_CONCEPT_GAP: [
+        {
+          title: t("PersonaClass focus (core rule)", "PersonaClass अभ्यास (मुख्य नियम)", "PersonaClass focus (core rule)"),
+          body: t(
+            "Walk through how the core rule works using a preferred format (Story, Visual, or Step-by-Step) on a future check.",
+            "भविष्य की जाँच में अपनी पसंद के तरीके (कहानी, चित्र या चरणों में हल) से मुख्य नियम समझें।",
+            "Future check mein apni pasand ke format (Kahani, Diagram ya Steps) se core rule samjhein.",
+          ),
+        },
+        {
+          title: t("Check the reasoning error", "तर्क की गलती जाँचें", "Reasoning galti check karein"),
+          body: t(
+            "Explain step by step why the rule predicts the outcome on a new example.",
+            "चरणों में समझाएँ कि नए उदाहरण में यह नियम वह परिणाम क्यों देता है।",
+            "Step by step batayen ki naye example mein yeh rule wahi result kyun deta hai.",
+          ),
+        },
+        {
+          title: t("Optional independent check", "वैकल्पिक स्वतंत्र जाँच", "Optional independent check"),
+          body: t(
+            "Try a fresh independent scenario with both a prediction and a clear written reason.",
+            "अनुमान और स्पष्ट लिखित कारण के साथ एक नया स्वतंत्र परिदृश्य आज़माएँ।",
+            "Prediction aur clear written reason ke saath ek naya independent scenario try karein.",
+          ),
+        },
+      ],
+      POSSIBLE_MIXED_GAP: [
+        {
+          title: t("PersonaClass focus (reasoning first)", "PersonaClass अभ्यास (पहले तर्क)", "PersonaClass focus (pehle reasoning)"),
+          body: t(
+            "Work through one clear example to solidify the underlying rule before focusing on naming.",
+            "नाम याद करने से पहले एक स्पष्ट उदाहरण हल करके मूल नियम को समझें।",
+            "Naam yaad karne se pehle ek clear example solve karke core rule samjhein.",
+          ),
+        },
+        {
+          title: t("TermBridge focus (term second)", "TermBridge अभ्यास (फिर शब्द)", "TermBridge focus (phir term)"),
+          body: t(
+            "Once the idea is clear, connect that explanation directly to the exact English technical term.",
+            "विचार स्पष्ट होने के बाद उस तर्क को सीधे सही अंग्रेज़ी तकनीकी शब्द से जोड़ें।",
+            "Idea clear hone ke baad us explanation ko seedhe exact English technical term se jodein.",
+          ),
+        },
+        {
+          title: t("Optional independent check", "वैकल्पिक स्वतंत्र जाँच", "Optional independent check"),
+          body: t(
+            "Check a fresh example later so reasoning and English terminology are seen separately.",
+            "बाद में एक नए उदाहरण पर तर्क और अंग्रेज़ी शब्द को अलग-अलग देखें।",
+            "Baad mein naye example par reasoning aur English term ko alag dekhein.",
+          ),
+        },
+      ],
+      INCONCLUSIVE: [
+        {
+          title: t("Clarify missing or conflicting evidence", "अधूरे या विरोधी प्रमाण स्पष्ट करें", "Missing ya conflicting evidence clear karein"),
+          body: t(
+            "Review the recorded evidence below first. Missing, ambiguous, or conflicting answers are not treated as incorrect understanding.",
+            "पहले नीचे दर्ज प्रमाण देखें। अनुपस्थित, अस्पष्ट या विरोधी उत्तरों को गलत समझ नहीं माना जाता।",
+            "Pehle neeche record kiye evidence dekhein. Missing, ambiguous ya conflicting answers ko galat samajh nahi maana jaata.",
+          ),
+        },
+        {
+          title: t("Keep verified strengths", "सत्यापित मजबूत पक्ष बनाए रखें", "Verified strengths banaye rakhein"),
+          body: t(
+            "Focus only on the dimension that still needs clearer evidence rather than restarting verified parts.",
+            "सत्यापित हिस्सों को दोहराने के बजाय केवल उसी आयाम पर ध्यान दें जहाँ स्पष्ट प्रमाण चाहिए।",
+            "Verified parts ko restart karne ke bajaye sirf usi dimension par focus karein jahan clear evidence chahiye.",
+          ),
+        },
+        {
+          title: t("Optional independent check", "वैकल्पिक स्वतंत्र जाँच", "Optional independent check"),
+          body: t(
+            "Try another independent example later with a complete prediction, reason, and English term.",
+            "बाद में पूरे अनुमान, कारण और अंग्रेज़ी शब्द के साथ एक और स्वतंत्र उदाहरण आज़माएँ।",
+            "Baad mein complete prediction, reason aur English term ke saath ek aur independent example try karein.",
+          ),
+        },
+      ],
+    },
+    syntheticNextLead: t(
+      "A useful next synthetic example would test the same net-flow rule with a different pair of concentrations.",
+      "एक उपयोगी अगला सिंथेटिक उदाहरण अलग सांद्रता जोड़ी के साथ उसी शुद्ध बहाव नियम की जाँच करेगा।",
+      "Ek useful agla synthetic example alag concentration pair ke saath usi net-flow rule ko test karega.",
+    ),
+    modConflicting: (axis: string) =>
+      t(
+        `Caution: ${axis} shows conflicting evidence — review the recorded text carefully before deciding next practice.`,
+        `सावधानी: ${axis} में विरोधी प्रमाण हैं — अगला अभ्यास तय करने से पहले दर्ज पाठ ध्यान से देखें।`,
+        `Savdhani: ${axis} mein conflicting evidence hai — agla practice tay karne se pehle record text dhyan se dekhein.`,
+      ),
+    modNull: (axis: string) =>
+      t(
+        `${axis} was Not assessed (no score recorded; not treated as 0).`,
+        `${axis}: आकलन नहीं हुआ (कोई अंक दर्ज नहीं; 0 नहीं माना गया)।`,
+        `${axis}: Assessed nahi hua (koi score record nahi; 0 nahi maana gaya).`,
+      ),
+    modPartial: (axis: string) =>
+      t(
+        `${axis} showed partial evidence (1/2) — add a clearer reason on the next example.`,
+        `${axis} में आंशिक प्रमाण (1/2) दिखे — अगले उदाहरण में अधिक स्पष्ट कारण लिखें।`,
+        `${axis} mein partial evidence (1/2) mila — agle example mein clearer reason likhein.`,
+      ),
+    modVerifiedStrength: (axis: string) =>
+      t(
+        `Verified strength preserved: ${axis} (2/2, correct).`,
+        `सत्यापित मजबूत पक्ष सुरक्षित: ${axis} (2/2, सही)।`,
+        `Verified strength preserved: ${axis} (2/2, sahi).`,
+      ),
+    modMisconceptionStill: t(
+      "Earlier reasoning error appeared again on this example — focus here first.",
+      "इस उदाहरण में पिछली तर्क-गलती फिर दिखी — पहले इसी पर ध्यान दें।",
+      "Is example mein pehli reasoning galti phir dikhi — pehle yahan focus karein.",
+    ),
+    modMisconceptionDiff: t(
+      "A different reasoning error appeared on this example — review the new explanation.",
+      "इस उदाहरण में अलग तर्क-गलती दिखी — नया तर्क ध्यान से देखें।",
+      "Is example mein alag reasoning galti dikhi — naya explanation review karein.",
+    ),
+    modSkipped: t(
+      "Clarification was skipped on BridgeBack; adding a short follow-up next time can clarify uncertain responses.",
+      "BridgeBack में स्पष्टीकरण छोड़ा गया; अगली बार छोटा उत्तर देने से अस्पष्ट जवाब स्पष्ट हो सकते हैं।",
+      "BridgeBack mein clarification skip hui; agli baar chhota follow-up dene se uncertain response clear ho sakte hain.",
+    ),
+  };
+}

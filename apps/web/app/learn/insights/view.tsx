@@ -15,8 +15,8 @@ import type {
   Insights,
 } from "./contracts";
 import { insightEvidenceMessages, insightMessages, reportMessages } from "./messages";
+import BridgePath from "./path";
 import BridgeProfile from "./profile";
-import { BridgeReportButton } from "./report";
 import "./insights.css";
 
 type FailureKind =
@@ -724,6 +724,7 @@ function CompleteView({
       </section>
 
       <details
+        id="insight-evidence"
         className="insight-panel panel insight-details"
         onToggle={(event) => setEvidenceOpen(event.currentTarget.open)}
       >
@@ -786,43 +787,7 @@ function CompleteView({
         </section>
       </details>
 
-      <section className="insight-panel panel insight-next" aria-labelledby="next-step-heading">
-        <h2 id="next-step-heading">
-          {t("A possible next step", "एक संभावित अगला कदम", "Ek possible next step")}
-        </h2>
-        <p>
-          {offlineDemo
-            ? "A useful next synthetic example would test the same net-flow rule with a different pair of concentrations."
-            : messages.suggestion}
-        </p>
-        <p className="insight-muted">
-          {offlineDemo
-            ? "This walkthrough is fixed. No new check starts from this page."
-            : t(
-                "This is optional. You decide whether to continue; no new check starts automatically.",
-                "यह वैकल्पिक है। आगे बढ़ना आपका निर्णय है; कोई नई जाँच अपने आप शुरू नहीं होती।",
-                "Yeh optional hai. Aage badhna aapka decision hai; koi naya check automatically shuru nahi hota.",
-              )}
-        </p>
-        {!offlineDemo ? (
-          <div className="insight-actions">
-            <Button asChild>
-              <Link href="/learn">
-                {t("Start a new independent check", "नई स्वतंत्र जाँच शुरू करें", "Naya independent check shuru karein")}
-                <ArrowRight size={17} aria-hidden="true" />
-              </Link>
-            </Button>
-            <BridgeReportButton data={data} offlineDemo={false} />
-            <Link className="underline" href="/learn/resume">
-              {t("Return to this session", "इस सत्र पर लौटें", "Is session par lautein")}
-            </Link>
-          </div>
-        ) : (
-          <div className="insight-actions">
-            <BridgeReportButton data={data} offlineDemo />
-          </div>
-        )}
-      </section>
+      <BridgePath data={data} offlineDemo={offlineDemo} />
     </>
   );
 }

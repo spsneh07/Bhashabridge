@@ -4,17 +4,28 @@
 
 Requires Python 3.12+, Node.js and npm. Copy the ignored example environment files and use private local credentials. Keep hosted database, migration-owner and production gateway credentials out of the web project.
 
-### One-command local startup (in-memory, provider-free)
+### One-command local startup (in-memory)
 
 From the repository root in PowerShell:
+
+**Default — provider-free (recommended for UI/offline walkthrough):**
 
 ```powershell
 .\scripts\start-local.ps1
 ```
 
-This generates one ephemeral cryptographically random `BRIDGE_GATEWAY_TOKEN` shared only in memory between FastAPI (`:8001`) and Next.js (`:3000`), sets `BRIDGE_ENV=development`, strips hosted database/DSN/CA/Gemini credentials from child environments, reuses `.venv` (or sibling `../BhashaBridge/.venv` if present), verifies `/health` and authenticated Biology/Math setup & recovery, and cleanly shuts down only the processes it started on `Ctrl+C`. It refuses to start if `:8001` or `:3000` is already occupied and never prints or writes the token.
+**Live evaluation mode (API child receives Gemini key only):**
 
-Open `http://127.0.0.1:3000`, `http://127.0.0.1:3000/learn`, or `http://127.0.0.1:3000/offline-demo`.
+```powershell
+.\scripts\start-local.ps1 -Live
+# Optional model override (defaults to gemini-3.1-flash-lite):
+.\scripts\start-local.ps1 -Live -GeminiModel gemini-3.1-flash-lite
+```
+
+Both modes force `BRIDGE_ENV=development` (volatile in-memory storage), strip hosted database/DSN/CA/Supabase credentials from child processes, share one ephemeral cryptographically random `BRIDGE_GATEWAY_TOKEN` only via process environment, refuse to start if `:8001` or `:3000` is occupied, verify `/health` and authenticated Biology/Math setup & recovery, and cleanly stop only owned processes on `Ctrl+C`.
+
+- **Default (provider-free):** Strips `GEMINI_API_KEY`, `GOOGLE_API_KEY`, and `GEMINI_MODEL`. Use `http://127.0.0.1:3000/offline-demo` for the full BridgeCheck → Intervention → BridgeBack → Insights / BridgeProfile / BridgePath / BridgeReport flow without any Gemini calls. Evaluating `/learn` returns a non-retryable configuration error (never falls back to synthetic lookup).
+- **`-Live` mode:** Reuses an existing `GEMINI_API_KEY` (or `GOOGLE_API_KEY`) or prompts securely with masked input, passes it **only** to the FastAPI child (never to Next.js, logs, or disk), and enables live evaluation at `http://127.0.0.1:3000/learn`.
 
 ### Manual setup
 

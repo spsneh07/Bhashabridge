@@ -3,16 +3,21 @@
 Starts BhashaBridge release API and web app locally in isolated in-memory mode.
 
 .DESCRIPTION
-Generates one cryptographically random BRIDGE_GATEWAY_TOKEN shared only via
-process environment between FastAPI and Next.js, strips hosted database,
-runtime DSN, CA and Gemini credentials from child environments, checks for
-port conflicts without killing unrelated processes, verifies health and
-authenticated frontend connectivity, and shuts down only owned processes.
+Default mode is strictly provider-free (strips Gemini keys and model settings).
+Pass -Live to enable live Gemini evaluation on the API child only using an
+existing GEMINI_API_KEY / GOOGLE_API_KEY or a secure masked prompt.
+Both modes force BRIDGE_ENV=development (in-memory storage), strip hosted DB,
+runtime DSN, CA and Supabase credentials from child processes, share one
+ephemeral cryptographically random BRIDGE_GATEWAY_TOKEN via process environment
+only, guard occupied ports without killing unrelated processes, verify health
+and authenticated frontend connectivity, and shut down only owned processes.
 #>
 [CmdletBinding()]
 param(
   [int]$ApiPort = 8001,
   [int]$WebPort = 3000,
+  [switch]$Live,
+  [string]$GeminiModel = "",
   [switch]$SelfTest
 )
 
@@ -49,11 +54,25 @@ function Assert-PortFree {
   }
 }
 
+function Read-SecretPlaintext {
+  param([string]$Prompt)
+  $secure = Read-Host -Prompt $Prompt -AsSecureString
+  $bstr = [System.Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+  try {
+    return [System.Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr)
+  } finally {
+    if ($bstr -ne [IntPtr]::Zero) {
+      [System.Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr)
+    }
+    $secure.Dispose()
+  }
+}
+
 $pythonExe = Find-Python
 Assert-PortFree -Port $ApiPort -Label "API"
 Assert-PortFree -Port $WebPort -Label "Web"
 
-# Variables stripped so child processes stay strictly local, in-memory and provider-free.
+# Variables stripped so child processes stay strictly local and in-memory.
 $stripVars = @(
   "SUPABASE_DB_URL",
   "DATABASE_URL",
@@ -90,6 +109,28 @@ foreach ($name in $stripVars) {
   $savedEnv[$name] = if ($null -ne $item) { $item.Value } else { $null }
 }
 
+# Capture live Gemini inputs BEFORE stripping caller environment (only when -Live).
+$liveKey = $null
+$liveModel = $null
+if ($Live) {
+  if ($savedEnv["GEMINI_API_KEY"]) {
+    $liveKey = $savedEnv["GEMINI_API_KEY"]
+  } elseif ($savedEnv["GOOGLE_API_KEY"]) {
+    $liveKey = $savedEnv["GOOGLE_API_KEY"]
+  } else {
+    $liveKey = Read-SecretPlaintext -Prompt "Enter GEMINI_API_KEY for local live API testing (input hidden)"
+  }
+  if (-not $liveKey -or -not $liveKey.Trim()) {
+    throw "Live mode requires a non-empty GEMINI_API_KEY (or GOOGLE_API_KEY)."
+  }
+  $liveKey = $liveKey.Trim()
+  if ($GeminiModel -and $GeminiModel.Trim()) {
+    $liveModel = $GeminiModel.Trim()
+  } elseif ($savedEnv["GEMINI_MODEL"] -and $savedEnv["GEMINI_MODEL"].Trim()) {
+    $liveModel = $savedEnv["GEMINI_MODEL"].Trim()
+  }
+}
+
 $apiProc = $null
 $webProc = $null
 
@@ -112,17 +153,33 @@ try {
   $env:BRIDGE_GATEWAY_TOKEN = $gatewayToken
   $env:API_BASE_URL = "http://127.0.0.1:$ApiPort"
 
-  Write-Host "Starting BhashaBridge local development (in-memory, provider-free)..."
+  $modeLabel = if ($Live) { "LOCAL IN-MEMORY · LIVE GEMINI (API only)" } else { "LOCAL IN-MEMORY · PROVIDER-FREE" }
+  Write-Host "Starting BhashaBridge [$modeLabel]..."
   Write-Host "  Repo:   $repoRoot"
   Write-Host "  Python: $pythonExe"
   Write-Host "  API:    http://127.0.0.1:$ApiPort"
   Write-Host "  Web:    http://127.0.0.1:$WebPort"
+  if ($Live) {
+    $modelDisplay = if ($liveModel) { $liveModel } else { "(API default: gemini-3.1-flash-lite)" }
+    Write-Host "  Model:  $modelDisplay"
+  }
 
+  # Inject Gemini credentials ONLY for the API child process.
+  if ($Live) {
+    $env:GEMINI_API_KEY = $liveKey
+    if ($liveModel) {
+      $env:GEMINI_MODEL = $liveModel
+    }
+  }
   $apiProc = Start-Process -FilePath $pythonExe `
     -ArgumentList "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "$ApiPort" `
     -WorkingDirectory $apiDir `
     -PassThru `
     -NoNewWindow
+
+  # Strip Gemini credentials immediately so the web child never inherits them.
+  Remove-Item Env:GEMINI_API_KEY, Env:GOOGLE_API_KEY, Env:GEMINI_MODEL, Env:GOOGLE_GENAI_USE_VERTEXAI -ErrorAction SilentlyContinue
+  $liveKey = $null
 
   $webArgs = if ($SelfTest) {
     @("run", "start", "--", "--hostname", "127.0.0.1", "--port", "$WebPort")
@@ -166,7 +223,7 @@ try {
   }
   if (-not $webOk) { throw "Web server did not become ready on http://127.0.0.1:$WebPort/" }
 
-  # Verify authenticated frontend -> API connectivity without printing any token.
+  # Verify authenticated frontend -> API connectivity without calling Gemini or printing tokens.
   $smokeScript = @'
 const base = process.env.BB_SMOKE_BASE;
 async function run() {
@@ -227,15 +284,19 @@ run().catch(err => {
   Write-Host "AUTH OK: direct unauthenticated API access returned 403 (Private API)."
 
   if ($SelfTest) {
-    Write-Host "Self-test completed cleanly."
+    Write-Host "Self-test completed cleanly [$modeLabel]."
     exit 0
   }
 
   Write-Host ""
-  Write-Host "BhashaBridge is ready:"
+  Write-Host "BhashaBridge is ready [$modeLabel]:"
   Write-Host "  Home:         http://127.0.0.1:$WebPort/"
-  Write-Host "  Live demo:    http://127.0.0.1:$WebPort/learn"
-  Write-Host "  Offline demo: http://127.0.0.1:$WebPort/offline-demo"
+  Write-Host "  Offline demo: http://127.0.0.1:$WebPort/offline-demo  (no Gemini calls)"
+  if ($Live) {
+    Write-Host "  Live flow:    http://127.0.0.1:$WebPort/learn         (live Gemini evaluation enabled)"
+  } else {
+    Write-Host "  Setup page:   http://127.0.0.1:$WebPort/learn         (evaluation requires -Live)"
+  }
   Write-Host "Press Ctrl+C to stop both processes cleanly."
 
   while (-not $apiProc.HasExited -and -not $webProc.HasExited) {
@@ -244,6 +305,7 @@ run().catch(err => {
   if ($apiProc.HasExited) { throw "API process stopped unexpectedly (code $($apiProc.ExitCode))." }
   if ($webProc.HasExited) { throw "Web process stopped unexpectedly (code $($webProc.ExitCode))." }
 } finally {
+  $liveKey = $null
   Remove-Item Env:BB_SMOKE_BASE -ErrorAction SilentlyContinue
   if ($webProc -and -not $webProc.HasExited) {
     taskkill /PID $webProc.Id /T /F | Out-Null

@@ -196,6 +196,16 @@ def test_configuration_failure_is_distinct():
     assert c.models.generate_content.call_count == 1
 
 
+def test_missing_gemini_credentials_report_provider_configuration(monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
+    with pytest.raises(Problem) as error:
+        Gemini().ask("test", {}, Semantics)
+    assert error.value.status == 503
+    assert error.value.code == "provider_configuration"
+    assert error.value.kind.value == "configuration"
+
+
 @pytest.mark.parametrize("effect,category,status", [
     (fault(429), "rate_limit", 429),
     (fault(503, "60"), "service_unavailable", 503),

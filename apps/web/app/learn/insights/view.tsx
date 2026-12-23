@@ -15,6 +15,7 @@ import type {
   Insights,
 } from "./contracts";
 import { insightEvidenceMessages, insightMessages } from "./messages";
+import BridgeProfile from "./profile";
 import { BridgeReportButton } from "./report";
 import "./insights.css";
 
@@ -550,6 +551,8 @@ function CompleteView({
             : messages.limitation}
         </p>
       </section>
+
+      <BridgeProfile data={data} offlineDemo={offlineDemo} />
 
       <section className="insight-panel panel" aria-labelledby="score-comparison">
         <h2 id="score-comparison">

@@ -337,3 +337,147 @@ export function reportMessages(language: Language) {
     ),
   };
 }
+
+export function profileMessages(language: Language) {
+  const { t } = feedback(language);
+  const report = reportMessages(language);
+  return {
+    outcomeLabels: report.outcomeLabels,
+    notAssessed: report.notAssessed,
+    heading: t("Session profile", "सत्र प्रोफ़ाइल", "Session profile"),
+    syntheticHeading: t(
+      "Synthetic demo profile",
+      "सिंथेटिक डेमो प्रोफ़ाइल",
+      "Synthetic demo profile",
+    ),
+    scopeChip: t("This session only", "केवल इस सत्र के लिए", "Sirf is session ke liye"),
+    syntheticChip: "OFFLINE SYNTHETIC DEMO — NOT A LIVE PROFILE",
+    subtitle: t(
+      "A compact snapshot of these two examples only — not a permanent label or combined mastery score.",
+      "केवल इन दो उदाहरणों का संक्षिप्त सारांश — यह स्थायी पहचान या कुल महारत अंक नहीं है।",
+      "Sirf in do examples ka compact snapshot — permanent label ya combined mastery score nahi.",
+    ),
+    syntheticSubtitle: t(
+      "Fixed synthetic example only. No live learner input was collected, scored, or saved.",
+      "केवल स्थिर सिंथेटिक उदाहरण। कोई वास्तविक शिक्षार्थी उत्तर एकत्र, जाँचा या सहेजा नहीं गया।",
+      "Sirf fixed synthetic example. Koi live learner input collect, score ya save nahi hua.",
+    ),
+    transitionLabel: t(
+      "Provisional outcome transition",
+      "प्रारंभिक निष्कर्ष का परिवर्तन",
+      "Provisional outcome transition",
+    ),
+    dimensionsLabel: t(
+      "Separate dimension comparison",
+      "अलग-अलग आयामों की तुलना",
+      "Alag-alag dimensions ki tulna",
+    ),
+    baselineShort: t("Baseline", "प्रारंभिक", "Baseline"),
+    reassessmentShort: t("BridgeBack", "पुनर्मूल्यांकन", "BridgeBack"),
+    changeShort: {
+      improved: t("Higher", "अधिक", "Zyada"),
+      lower: t("Lower", "कम", "Kam"),
+      unchanged: t("Same", "समान", "Wahi"),
+      insufficient: t("Not compared", "तुलना नहीं", "Compare nahi"),
+    },
+    strengthsHeading: t("Strengths evidenced", "दिखे हुए मजबूत पक्ष", "Dikhe hue strengths"),
+    syntheticStrengthsHeading: t(
+      "Evidenced in synthetic example",
+      "सिंथेटिक उदाहरण में दिखे मजबूत पक्ष",
+      "Synthetic example mein dikhe strengths",
+    ),
+    practiceHeading: t("Areas for practice", "अभ्यास के क्षेत्र", "Practice ke areas"),
+    syntheticPracticeHeading: t(
+      "Flagged in synthetic example",
+      "सिंथेटिक उदाहरण में चिह्नित अभ्यास क्षेत्र",
+      "Synthetic example mein flagged areas",
+    ),
+    emptyStrengths: t(
+      "No dimension met the bar for strong evidence on the new example yet.",
+      "नए उदाहरण में अभी किसी आयाम का मजबूत प्रमाण दर्ज नहीं हुआ।",
+      "Naye example mein abhi kisi dimension ka strong evidence record nahi hua.",
+    ),
+    emptyPractice: t(
+      "No explicit practice gap was flagged on the new example.",
+      "नए उदाहरण में कोई स्पष्ट अभ्यास अंतर चिह्नित नहीं हुआ।",
+      "Naye example mein koi explicit practice gap flag nahi hua.",
+    ),
+    strengthConcept: t(
+      "Clear conceptual reasoning on the new example (2/2, verified correct).",
+      "नए उदाहरण में स्पष्ट वैचारिक तर्क (2/2, सही सत्यापित)।",
+      "Naye example mein clear concept reasoning (2/2, verified correct).",
+    ),
+    strengthTerm: t(
+      "Accurate English technical term on the new example (2/2, verified correct).",
+      "नए उदाहरण में सही अंग्रेज़ी तकनीकी शब्द (2/2, सही सत्यापित)।",
+      "Naye example mein sahi English technical term (2/2, verified correct).",
+    ),
+    strengthErrorAbsent: t(
+      "Earlier reasoning error did not appear in this correct example.",
+      "इस सही उदाहरण में पिछली तर्क-गलती नहीं दिखी।",
+      "Is sahi example mein pehli reasoning galti nahi dikhi.",
+    ),
+    scoreWithoutEvidence: (axisLabel: string, score: number) =>
+      t(
+        `${axisLabel}: ${score}/2 recorded, but evidence record is unavailable.`,
+        `${axisLabel}: ${score}/2 दर्ज, पर प्रमाण रिकॉर्ड उपलब्ध नहीं है।`,
+        `${axisLabel}: ${score}/2 record hua, par evidence record available nahi hai.`,
+      ),
+    practiceScoreZero: (axisLabel: string) =>
+      t(
+        `${axisLabel}: incorrect understanding recorded on the new example (0/2).`,
+        `${axisLabel}: नए उदाहरण में गलत समझ दर्ज हुई (0/2)।`,
+        `${axisLabel}: naye example mein galat samajh record hui (0/2).`,
+      ),
+    practicePartial: (axisLabel: string) =>
+      t(
+        `${axisLabel}: partial evidence (1/2) — revisit reasoning for clearer support.`,
+        `${axisLabel}: आंशिक प्रमाण (1/2) — अधिक स्पष्टता के लिए फिर अभ्यास करें।`,
+        `${axisLabel}: partial evidence (1/2) — clear support ke liye revise karein.`,
+      ),
+    practiceContradictory: (axisLabel: string) =>
+      t(
+        `${axisLabel}: conflicting evidence recorded — review this example directly.`,
+        `${axisLabel}: विरोधी प्रमाण दर्ज हुआ — इस उदाहरण को सीधे दोबारा देखें।`,
+        `${axisLabel}: conflicting evidence record hua — is example ko directly review karein.`,
+      ),
+    practiceMissing: (axisLabel: string) =>
+      t(
+        `${axisLabel}: no verified response recorded — more evidence needed.`,
+        `${axisLabel}: सत्यापित उत्तर दर्ज नहीं — और प्रमाण ज़रूरी हैं।`,
+        `${axisLabel}: verified response record nahi — aur evidence chahiye.`,
+      ),
+    practiceNotAssessed: (axisLabel: string) =>
+      t(
+        `${axisLabel}: Not assessed — not enough clear evidence (never counted as 0).`,
+        `${axisLabel}: आकलन नहीं हुआ — पर्याप्त स्पष्ट जानकारी नहीं (0 नहीं माना गया)।`,
+        `${axisLabel}: Assessed nahi hua — kaafi clear evidence nahi (0 nahi maana gaya).`,
+      ),
+    practiceDefinitionOnly: (axisLabel: string) =>
+      t(
+        `${axisLabel}: definition only recorded — independent application not established.`,
+        `${axisLabel}: केवल परिभाषा दर्ज — स्वतंत्र प्रयोग सिद्ध नहीं हुआ।`,
+        `${axisLabel}: sirf definition record hui — independent apply establish nahi hua.`,
+      ),
+    practiceSameError: t(
+      "The earlier reasoning error appeared again on the new example.",
+      "नए उदाहरण में वही पिछली तर्क-गलती फिर दिखी।",
+      "Naye example mein wahi pehli reasoning galti phir dikhi.",
+    ),
+    practiceDifferentError: t(
+      "A different reasoning error appeared on the new example.",
+      "नए उदाहरण में एक अलग तर्क-गलती दिखी।",
+      "Naye example mein ek alag reasoning galti dikhi.",
+    ),
+    skippedCaveat: t(
+      "Clarification was skipped on BridgeBack; independently verified dimensions above remain shown as recorded.",
+      "BridgeBack में स्पष्टीकरण छोड़ा गया; ऊपर दिए स्वतंत्र सत्यापित आयाम वैसे ही दिखाए गए हैं।",
+      "BridgeBack mein clarification skip hui; upar diye independently verified dimensions waise hi dikhaye gaye hain.",
+    ),
+    inconclusiveCaveat: t(
+      "Overall outcome is inconclusive; independently verified dimensions above are not invalidated.",
+      "कुल निष्कर्ष अनिर्णायक है; ऊपर दिए स्वतंत्र सत्यापित आयाम अमान्य नहीं किए गए हैं।",
+      "Overall outcome clear nahi hai; upar diye independently verified dimensions invalidate nahi kiye gaye hain.",
+    ),
+  };
+}

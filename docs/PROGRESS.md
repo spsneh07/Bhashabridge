@@ -1,17 +1,17 @@
-﻿# Progress | 22 December 2026
+﻿# Progress | 23 December 2026
 
-**Phase 4E accepted at technical MVP level (3dd0f8d). Phase 4F accepted at technical MVP level (d5c27ea). Manual live acceptance remains blocked on BUG-004.** Educator and learner evaluation remain outstanding.
+**Phase 4E and 4F are accepted at technical MVP level. Scoped hosted lifecycle acceptance is complete. Full original-scope acceptance and production release remain conditional:** BUG-004 is open; ordinary registration, cookie/UI recovery, production deployment and educator/learner evaluation are not accepted.
 
 | Area | Status | Evidence or next action |
 |---|---|---|
-| Planning | Drafted | [Spec](PROJECT_SPEC.md), [architecture](ARCHITECTURE.md), [diagnostic proposal](DIAGNOSTIC_ENGINE.md), [schedule](DEVELOPMENT_PLAN.md) and root AGENTS.md |
+| Planning | Crosswalk recorded | [A1–A13 acceptance crosswalk](MVP_ACCEPTANCE_CROSSWALK.md), [spec](PROJECT_SPEC.md), [architecture](ARCHITECTURE.md), [diagnostic proposal](DIAGNOSTIC_ENGINE.md) and [schedule](DEVELOPMENT_PLAN.md) |
 | Decisions | Confirmed | Independent application and English term recognition. Three formats (Story Mode, Labelled Visual Mode, Step-by-Step Mode). Osmosis and preferably derivatives/rate of change, direct proportion fallback. |
-| Content | Original demos | Osmosis and derivative packs checked in development, educator approval pending. |
+| Content | Synthetic development packs | Osmosis and derivative packs exist; educator approval and bilingual content review remain pending. |
 | Diagnostic engine | Live model verified, calibration risks open | [Protocol](CALIBRATION.md) and [development results](BASELINE.md). |
 | PersonaClass and reassessment | Local API verified | [Phase 3](PHASE3.md), bilingual educator review pending |
-| API, database and UI | BridgeCheck and hosted PostgreSQL verified | [Hosted verification and remaining deployment checks](HOSTED_STORAGE.md) |
-| Hosting | Not started | Target deployment Dec 28 |
-| Evaluation and release | Not started | Dec 29â€“31 reserved for verification and final improvements |
+| API, database and UI | Implementation plus scoped hosted lifecycle acceptance | [Phase 4G](PHASE4G.md) and [Phase 4H.1](PHASE4H1.md); ordinary registration and browser UI recovery acceptance remain pending |
+| Hosting | Lifecycle subset accepted | Production deployment acceptance, ongoing Cron monitoring and independent CA verification remain pending |
+| Evaluation and release | Technical freeze targeted Dec 31 | Production release is conditional on original acceptance criteria and outstanding provider, hosted UI and educator review gates |
 
 ## Update practice
 
@@ -160,3 +160,20 @@ dependency changes; no Gemini calls, hosted writes, deployment, or push.
 The first run overlapped test edits and reported four BUG-001 failures. Chrome displayed correct Hindi while Playwright expected corrupted text. Restored UTF-8 Hindi and punctuation in seven test files. No application or scoring changes.
 
 Using the existing production build on local web/API ports 3105/8105, `playwright test --grep-invert 'Live Gemini|BUG-001 live'` passed 72/72 after the repair. Both `npm run typecheck` and `npm run lint` passed. Live cases remain unverified. BUG-004 and hosted security prerequisites remain open. Next step is local production-readiness review.
+
+## Dec 23 — Acceptance status reconciliation
+
+The owner-reported hosted lifecycle results are complete as scoped in
+[PHASE4G.md](PHASE4G.md) and [PHASE4H1.md](PHASE4H1.md): migration 003,
+restricted login/TLS/startup, backup and isolated restore, Cron expiry/purge
+corroboration, natural expiry, deletion/replay, restarts, isolation,
+concurrency and stale-lease checks. This does not accept normal registration,
+browser UI recovery or production deployment.
+
+[A1–A13 crosswalk](MVP_ACCEPTANCE_CROSSWALK.md) separates evidence from
+outstanding checks and records proposed Phases 5–7 separately from the
+original criteria. Registration, cookie-attribute and multi-stage browser
+recovery checks remain planned; use deterministic fixtures and no new AI calls.
+BUG-004 remains open. Target a technical MVP freeze on Dec 31; production
+release remains conditional on the outstanding acceptance gates. No code,
+tests, hosted calls or deployment were part of this documentation update.

@@ -10,10 +10,28 @@ Requires Python 3.12+, Node.js and npm. Copy the ignored example environment fil
 4. In another terminal run `cd apps/web`, `npm ci`, `npm run dev`. Open `http://127.0.0.1:3000`.
 5. Run backend checks from `apps/api` with `../../.venv/Scripts/python.exe -m pytest -q`. Run `npm run lint`, `npm run typecheck` and `npm test` from `apps/web`.
 
-Hosted persistence requires separate approval and the [Phase 4H.1 owner setup](docs/PHASE4H1.md). Never use migration-owner credentials in the API or local teammate setup.
+Hosted lifecycle acceptance is scoped as described below. Production service
+access and deployment remain separately gated; follow the [Phase 4H.1 owner
+runbook](docs/PHASE4H1.md). Never use migration-owner credentials in the API
+or local teammate setup.
 
-## Known release blockers
+## Acceptance status and release gate
 
-BUG-004 remains open after one controlled evaluation returned 504, 503 and 503. The answers remained locked and no finding was saved. See [correction evidence](docs/BUG004_RELIABILITY_CORRECTIONS.md).
+The scoped hosted workspace lifecycle acceptance is complete. Migration 003,
+restricted runtime login, `verify-full` TLS, API startup, application-schema
+backup and isolated restore, Cron expiry/purge corroboration, natural expiry,
+deletion/replay protection, service restarts, isolation, concurrency and stale
+lease checks are recorded in [Phase 4G](docs/PHASE4G.md) and
+[Phase 4H.1](docs/PHASE4H1.md). This does not constitute normal registration,
+browser UI recovery or production deployment acceptance.
 
-Hosted Phase 4G requires migration 003. Phase 4H.1 security prerequisites remain pending, including a dedicated restricted runtime role, verified TLS, backup and restore evidence, and an approved expiry cleanup schedule. Do not enable hosted deployment until the [hosted acceptance procedure](docs/PHASE4G.md) and [owner security runbook](docs/PHASE4H1.md) pass.
+BUG-004 remains open: controlled provider failures left submitted answers
+locked without a finding. Provider reliability and demonstrated provider-failure
+recovery are not accepted. Ongoing Cron monitoring and independent CA
+verification also remain pending. See [BUG-004 evidence](docs/BUG004_RELIABILITY_CORRECTIONS.md).
+
+The [A1–A13 acceptance crosswalk](docs/MVP_ACCEPTANCE_CROSSWALK.md) records
+verified evidence separately from missing checks. Target a **technical MVP
+freeze on 31 December 2026**. Production release is conditional on completing
+the remaining acceptance gates; do not treat the offline synthetic demo as a
+live-provider or production acceptance result.

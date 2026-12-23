@@ -93,6 +93,11 @@ test("English complete BridgeReport: privacy gate, font wait, deduplicated Sourc
   expect(printState.sourceCards).toBe(1);
   expect(printState.text).not.toContain(data.sourceId);
   expect(printState.text).not.toContain("OFFLINE SYNTHETIC DEMO");
+  expect(printState.text).not.toContain("Designed for 3 A4 pages");
+  expect(printState.text).toContain("Possible mixed gap");
+  expect(printState.text).toContain("Understanding demonstrated");
+  expect(await page.locator(".bridge-report [data-evidence-status='incorrect']").count()).toBe(2);
+  expect(await page.locator(".bridge-report [data-evidence-status='correct']").count()).toBe(2);
   expect(apiCalls).toEqual(["GET /api/insights"]);
 
   await page.emulateMedia({ media: "print" });
@@ -148,7 +153,11 @@ test("Hindi BridgeReport: Devanagari shaping, null = आकलन नहीं �
 
   const nullBadgeText = await page.locator(".bridge-report [data-testid='br-score-null']").first().textContent();
   expect(nullBadgeText).toBe("आकलन नहीं हुआ");
-  expect(await page.locator(".bridge-report").textContent()).not.toContain(data.sourceId);
+  const hiReportText = (await page.locator(".bridge-report").textContent()) ?? "";
+  expect(hiReportText).not.toContain(data.sourceId);
+  expect(hiReportText).not.toContain("3 A4 पृष्ठों के लिए डिज़ाइन किया गया");
+  expect(hiReportText).toContain("अनिर्णायक");
+  expect(await page.locator(".bridge-report [data-evidence-status='ambiguous']").count()).toBe(1);
 
   await page.emulateMedia({ media: "print" });
   const pdfPath = resolve(QA_DIR, "bridge-report-hi.pdf");
@@ -181,6 +190,11 @@ test("Hinglish BridgeReport: localized UI, privacy dialog, and A4 PDF export", a
       page.evaluate(() => (window as unknown as { __bbPrintState: { printCalls: number } }).__bbPrintState.printCalls),
     )
     .toBe(1);
+
+  expect(await page.locator(".bridge-report [data-evidence-status='partial']").count()).toBe(1);
+  expect((await page.locator(".bridge-report").textContent()) ?? "").not.toContain(
+    "3 A4 pages ke liye designed",
+  );
 
   await page.emulateMedia({ media: "print" });
   const pdfPath = resolve(QA_DIR, "bridge-report-hinglish.pdf");

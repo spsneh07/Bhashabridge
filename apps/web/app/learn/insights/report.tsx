@@ -98,7 +98,10 @@ function ReportEvidenceBlock({
             <div className="br-evidence-head">
               <h5>{axis}</h5>
               {evidence ? (
-                <span className="br-evidence-status">
+                <span
+                  className={`br-evidence-status br-status-${evidence.status}`}
+                  data-evidence-status={evidence.status}
+                >
                   {messages.evidenceStatus[evidence.status]}
                 </span>
               ) : null}
@@ -285,6 +288,9 @@ export function BridgeReport({
                   <div className="br-two-col">
                     <article className="br-card">
                       <h3>{messages.baselineLabel}</h3>
+                      <p className="br-outcome-label" data-outcome={data.baseline.outcome}>
+                        {report.outcomeLabels[data.baseline.outcome]}
+                      </p>
                       <p className={offlineDemo ? "br-code-line" : undefined}>
                         {baselineOutcome}
                       </p>
@@ -294,6 +300,9 @@ export function BridgeReport({
                     </article>
                     <article className="br-card">
                       <h3>{messages.reassessmentLabel}</h3>
+                      <p className="br-outcome-label" data-outcome={data.reassessment.outcome}>
+                        {report.outcomeLabels[data.reassessment.outcome]}
+                      </p>
                       <p className={offlineDemo ? "br-code-line" : undefined}>
                         {reassessmentOutcome}
                       </p>
@@ -568,6 +577,9 @@ export function BridgeReport({
 
                 <div className="br-card">
                   <h2>{report.reassessmentSummaryHeading}</h2>
+                  <p className="br-outcome-label" data-outcome={data.reassessment.outcome}>
+                    {report.outcomeLabels[data.reassessment.outcome]}
+                  </p>
                   <p className={offlineDemo ? "br-code-line" : undefined}>
                     {reassessmentOutcome}
                   </p>
@@ -618,7 +630,6 @@ export function BridgeReport({
                       <li>{report.syntheticNote}</li>
                     )}
                   </ul>
-                  <p className="br-muted br-small-gap">{report.pageHint}</p>
                 </div>
               </section>
             </td>

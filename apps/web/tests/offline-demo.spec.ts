@@ -162,8 +162,14 @@ test("offline synthetic walkthrough covers all stages without production APIs", 
   await expect(
     page.getByRole("heading", { name: "Synthetic learning comparison" }),
   ).toBeVisible();
-  await expect(page.getByText("POSSIBLE_MIXED_GAP")).toBeVisible();
-  await expect(page.getByText("UNDERSTANDING_DEMONSTRATED")).toBeVisible();
+  await expect(
+    page.locator("#insight-summary").locator(".."),
+  ).toContainText("Synthetic diagnostic outcome: Possible mixed gap");
+  await expect(
+    page.locator("#insight-summary").locator(".."),
+  ).toContainText("Synthetic diagnostic outcome: Understanding demonstrated");
+  await expect(page.locator(".insights-page")).not.toContainText("POSSIBLE_MIXED_GAP");
+  await expect(page.locator(".insights-page")).not.toContainText("UNDERSTANDING_DEMONSTRATED");
   await expect(page.getByText("Both scores were higher on the new example.")).toBeVisible();
   await expect(page.getByText("Your learning journey")).toHaveCount(0);
   await expect(page.locator(".insights-page")).not.toContainText(

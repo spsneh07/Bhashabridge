@@ -49,12 +49,23 @@ test("English complete BridgeProfile shows separate meters, outcome transition, 
   await expect(profile.locator("[data-bp-outcome-baseline='POSSIBLE_MIXED_GAP']")).toHaveText(
     "Possible mixed gap",
   );
+  await expect(profile.locator("[data-bp-outcome-baseline='POSSIBLE_MIXED_GAP']")).toHaveClass(
+    /bp-outcome-gap/,
+  );
   await expect(
     profile.locator("[data-bp-outcome-reassessment='UNDERSTANDING_DEMONSTRATED']"),
   ).toHaveText("Understanding demonstrated");
+  await expect(
+    profile.locator("[data-bp-outcome-reassessment='UNDERSTANDING_DEMONSTRATED']"),
+  ).toHaveClass(/bp-outcome-understanding/);
+  await expect(profile.locator(".bp-stage-tag").nth(0)).toHaveText("Before");
+  await expect(profile.locator(".bp-stage-tag").nth(1)).toHaveText("New example");
   await expect(profile.locator("[data-bp-score='0']")).toHaveCount(2);
   await expect(profile.locator("[data-bp-score='2']")).toHaveCount(2);
   await expect(profile.locator("[data-bp-bucket='strengths'] li")).toHaveCount(3);
+  await expect(profile.locator("[data-bp-bucket='practice'] h3")).toContainText(
+    "Practice and evidence needs",
+  );
   await expect(profile.locator("[data-bp-bucket='practice']")).toContainText(
     "No explicit practice gap was flagged",
   );
@@ -145,6 +156,13 @@ test("Hindi BridgeProfile renders Devanagari cleanly on desktop and mobile witho
   await expect(profile.locator("[data-bp-outcome-reassessment='INCONCLUSIVE']")).toHaveText(
     "अनिर्णायक",
   );
+  await expect(profile.locator("[data-bp-outcome-reassessment='INCONCLUSIVE']")).toHaveClass(
+    /bp-outcome-inconclusive/,
+  );
+  await expect(profile.locator("[data-bp-bucket='practice'] h3")).toContainText(
+    "अभ्यास और प्रमाण की ज़रूरत",
+  );
+  await expect(profile.locator("[data-bp-item-tone='unknown']")).toHaveCount(1);
   await page.screenshot({
     path: resolve(QA_DIR, "bridge-profile-hi-1440.png"),
     fullPage: false,
@@ -238,8 +256,11 @@ test("Offline demo BridgeProfile is explicitly synthetic with localized human-re
   await expect(
     profile.locator("[data-bp-outcome-reassessment='UNDERSTANDING_DEMONSTRATED']"),
   ).toHaveText("Understanding demonstrated");
-  await expect(profile).not.toContainText("POSSIBLE_MIXED_GAP");
-  await expect(profile).not.toContainText("UNDERSTANDING_DEMONSTRATED");
+  await expect(page.locator(".insights-page")).not.toContainText("POSSIBLE_MIXED_GAP");
+  await expect(page.locator(".insights-page")).not.toContainText("UNDERSTANDING_DEMONSTRATED");
+  await expect(profile.locator("[data-bp-bucket='practice'] h3")).toContainText(
+    "Practice and evidence needs (synthetic example)",
+  );
   expect(apiCalls).toEqual(["GET /api/offline-demo"]);
 
   await profile.scrollIntoViewIfNeeded();

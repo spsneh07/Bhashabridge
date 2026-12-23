@@ -372,8 +372,8 @@ export function profileMessages(language: Language) {
       "अलग-अलग आयामों की तुलना",
       "Alag-alag dimensions ki tulna",
     ),
-    baselineShort: t("Baseline", "प्रारंभिक", "Baseline"),
-    reassessmentShort: t("BridgeBack", "पुनर्मूल्यांकन", "BridgeBack"),
+    baselineShort: t("Before", "पहले", "Pehle"),
+    reassessmentShort: t("New example", "नया उदाहरण", "Naya example"),
     changeShort: {
       improved: t("Higher", "अधिक", "Zyada"),
       lower: t("Lower", "कम", "Kam"),
@@ -386,12 +386,21 @@ export function profileMessages(language: Language) {
       "सिंथेटिक उदाहरण में दिखे मजबूत पक्ष",
       "Synthetic example mein dikhe strengths",
     ),
-    practiceHeading: t("Areas for practice", "अभ्यास के क्षेत्र", "Practice ke areas"),
-    syntheticPracticeHeading: t(
-      "Flagged in synthetic example",
-      "सिंथेटिक उदाहरण में चिह्नित अभ्यास क्षेत्र",
-      "Synthetic example mein flagged areas",
+    practiceHeading: t(
+      "Practice and evidence needs",
+      "अभ्यास और प्रमाण की ज़रूरत",
+      "Practice aur evidence ki zaroorat",
     ),
+    syntheticPracticeHeading: t(
+      "Practice and evidence needs (synthetic example)",
+      "अभ्यास और प्रमाण की ज़रूरत (सिंथेटिक उदाहरण)",
+      "Practice aur evidence ki zaroorat (synthetic example)",
+    ),
+    toneLabel: {
+      practice: t("Practice error", "अभ्यास त्रुटि", "Practice galti"),
+      partial: t("Partial evidence", "आंशिक प्रमाण", "Partial evidence"),
+      unknown: t("More evidence needed", "और प्रमाण ज़रूरी", "Aur evidence chahiye"),
+    },
     emptyStrengths: t(
       "No dimension met the bar for strong evidence on the new example yet.",
       "नए उदाहरण में अभी किसी आयाम का मजबूत प्रमाण दर्ज नहीं हुआ।",

@@ -19,6 +19,12 @@ type ProfileItem = {
   tone: "strength" | "practice" | "partial" | "unknown";
 };
 
+function outcomeTone(outcome: CompleteInsights["baseline"]["outcome"]) {
+  if (outcome === "UNDERSTANDING_DEMONSTRATED") return "understanding";
+  if (outcome === "INCONCLUSIVE") return "inconclusive";
+  return "gap";
+}
+
 function ScoreMeter({
   score,
   notAssessedLabel,
@@ -28,29 +34,33 @@ function ScoreMeter({
   notAssessedLabel: string;
   stageLabel: string;
 }) {
-  if (score === null) {
-    return (
-      <span
-        className="bp-chip bp-chip-null"
-        data-bp-score="null"
-        aria-label={`${stageLabel}: ${notAssessedLabel}`}
-      >
-        <HelpCircle size={13} aria-hidden="true" />
-        <span>{notAssessedLabel}</span>
-      </span>
-    );
-  }
   return (
-    <span
-      className={`bp-chip bp-chip-${score}`}
-      data-bp-score={String(score)}
-      aria-label={`${stageLabel}: ${score} / 2`}
-    >
-      <span className="bp-segments" aria-hidden="true">
-        <i className={score >= 1 ? "is-filled" : ""} />
-        <i className={score >= 2 ? "is-filled" : ""} />
+    <span className="bp-stage-meter">
+      <span className="bp-stage-tag" aria-hidden="true">
+        {stageLabel}
       </span>
-      <span className="bp-score-text">{score}/2</span>
+      {score === null ? (
+        <span
+          className="bp-chip bp-chip-null"
+          data-bp-score="null"
+          aria-label={`${stageLabel}: ${notAssessedLabel}`}
+        >
+          <HelpCircle size={13} aria-hidden="true" />
+          <span>{notAssessedLabel}</span>
+        </span>
+      ) : (
+        <span
+          className={`bp-chip bp-chip-${score}`}
+          data-bp-score={String(score)}
+          aria-label={`${stageLabel}: ${score} / 2`}
+        >
+          <span className="bp-segments" aria-hidden="true">
+            <i className={score >= 1 ? "is-filled" : ""} />
+            <i className={score >= 2 ? "is-filled" : ""} />
+          </span>
+          <span className="bp-score-text">{score}/2</span>
+        </span>
+      )}
     </span>
   );
 }
@@ -307,14 +317,14 @@ export default function BridgeProfile({
         <span className="bp-transition-kicker">{p.transitionLabel}</span>
         <div className="bp-transition-row">
           <span
-            className="bp-outcome-pill"
+            className={`bp-outcome-pill bp-outcome-${outcomeTone(data.baseline.outcome)}`}
             data-bp-outcome-baseline={data.baseline.outcome}
           >
             {p.outcomeLabels[data.baseline.outcome]}
           </span>
           <ArrowRight className="bp-arrow" size={16} aria-hidden="true" />
           <span
-            className="bp-outcome-pill is-current"
+            className={`bp-outcome-pill bp-outcome-${outcomeTone(data.reassessment.outcome)}`}
             data-bp-outcome-reassessment={data.reassessment.outcome}
           >
             {p.outcomeLabels[data.reassessment.outcome]}
@@ -374,10 +384,21 @@ export default function BridgeProfile({
             </span>
           </h3>
           {practice.length ? (
-            <ul>
+            <ul className="bp-practice-list">
               {practice.map((item) => (
-                <li key={item.id} className={`bp-item-${item.tone}`}>
-                  {item.text}
+                <li
+                  key={item.id}
+                  className={`bp-item-${item.tone}`}
+                  data-bp-item-tone={item.tone}
+                >
+                  <span className="bp-tone-tag">
+                    {item.tone === "practice"
+                      ? p.toneLabel.practice
+                      : item.tone === "partial"
+                        ? p.toneLabel.partial
+                        : p.toneLabel.unknown}
+                  </span>
+                  <span>{item.text}</span>
                 </li>
               ))}
             </ul>

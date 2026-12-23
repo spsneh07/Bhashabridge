@@ -14,7 +14,7 @@ import type {
   Evidence,
   Insights,
 } from "./contracts";
-import { insightEvidenceMessages, insightMessages } from "./messages";
+import { insightEvidenceMessages, insightMessages, reportMessages } from "./messages";
 import BridgeProfile from "./profile";
 import { BridgeReportButton } from "./report";
 import "./insights.css";
@@ -506,20 +506,13 @@ function CompleteView({
       change: messages.terminology,
     },
   ] as const;
-  const baselineOutcome = offlineDemo ? (
-    <>
-      Synthetic diagnostic outcome: <code>{data.baseline.outcome}</code>
-    </>
-  ) : (
-    messages.baseline
-  );
-  const reassessmentOutcome = offlineDemo ? (
-    <>
-      Synthetic diagnostic outcome: <code>{data.reassessment.outcome}</code>
-    </>
-  ) : (
-    messages.reassessment
-  );
+  const outcomeLabels = reportMessages(data.language).outcomeLabels;
+  const baselineOutcome = offlineDemo
+    ? `Synthetic diagnostic outcome: ${outcomeLabels[data.baseline.outcome]}`
+    : messages.baseline;
+  const reassessmentOutcome = offlineDemo
+    ? `Synthetic diagnostic outcome: ${outcomeLabels[data.reassessment.outcome]}`
+    : messages.reassessment;
 
   return (
     <>

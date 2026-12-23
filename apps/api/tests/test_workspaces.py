@@ -27,6 +27,14 @@ def attach(store, key):
         pending.attach(session, 1)
 
 
+def reopen_memory(store):
+    """Create a new store facade over the same persisted test backing state."""
+    reopened = Memory()
+    reopened.records = store.records
+    reopened.lock = store.lock
+    return reopened
+
+
 def recovery_contract(store, reopen):
     key = setup(store)
     assert not ws.lookup(reopen(), key)["attached"]
@@ -35,9 +43,22 @@ def recovery_contract(store, reopen):
         attach(store, key)
     assert duplicate.value.status == 409
 
-    def restore(stage):
+    def expiry_snapshot():
+        material = store.records["workspace", key][1]["material"]
+        return {
+            token: store.records[token][0]
+            for token in (
+                ("material", material),
+                ("workspace", key),
+                ("session", key),
+            )
+        }
+
+    def restore(stage, revision):
         before = deepcopy(encode("session", store.get("session", key)))
         metadata = ws.lookup(store, key)
+        assert metadata["revision"] == revision
+        expiry = expiry_snapshot()
         other = reopen()
         s = other.get("session", key)
         assert learning.stage(s) == stage
@@ -47,15 +68,22 @@ def recovery_contract(store, reopen):
             learning.workspace(s)
         assert before == encode("session", s) == encode("session", other.get("session", key))
         assert ws.lookup(other, key) == metadata
+        assert expiry == {
+            token: other.records[token][0] for token in expiry
+        }
+        assert not s.calls
+        assert not s.transfer or not s.transfer.calls
         return before
 
-    restore("check")
+    revision = 1
+    restore("check", revision)
     for action, text in (("application", "Water moves from A to B because B has more sugar."),
                          ("reveal", ""), ("terminology", "evaporation"),
                          ("evaluate", ""), ("continue", "")):
         with ws.lease(store, key) as pending:
             transition(pending.session(), action, text)
-        saved = restore("results" if action == "continue" else "check")
+        revision += 1
+        saved = restore("results" if action == "continue" else "check", revision)
         if action == "terminology":
             assert saved["finding"] is None and ws.lookup(store, key)["revision"] == 4
     baseline = saved
@@ -64,13 +92,15 @@ def recovery_contract(store, reopen):
                       ("ready", lambda s: learning.finish(s, "term_only"))):
         with ws.lease(store, key) as pending:
             op(pending.session())
-        restore(stage)
+        revision += 1
+        restore(stage, revision)
     for action, text in (("start", ""), ("application", "Y to X because X has more sugar."),
                          ("reveal", ""), ("terminology", "osmosis"),
                          ("evaluate", ""), ("continue", "")):
         with ws.lease(store, key) as pending:
             learning.bridge(pending.session(), action, text)
-        saved = restore("complete" if action == "continue" else "bridgeback")
+        revision += 1
+        saved = restore("complete" if action == "continue" else "bridgeback", revision)
         for field in ("application", "terminology", "finding", "evidence", "history"):
             assert saved[field] == baseline[field]
 
@@ -96,12 +126,12 @@ def clarification_contract(store, reopen):
 
 def test_clarification_recovery():
     store = Memory()
-    clarification_contract(store, lambda: store)
+    clarification_contract(store, lambda: reopen_memory(store))
 
 
 def test_recovery_contract():
     store = Memory()
-    recovery_contract(store, lambda: store)
+    recovery_contract(store, lambda: reopen_memory(store))
 
 
 def test_failed_owner_cannot_commit_or_release_successor():

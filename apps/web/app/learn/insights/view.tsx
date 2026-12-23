@@ -15,6 +15,7 @@ import type {
   Insights,
 } from "./contracts";
 import { insightEvidenceMessages, insightMessages } from "./messages";
+import { BridgeReportButton } from "./report";
 import "./insights.css";
 
 type FailureKind =
@@ -807,7 +808,7 @@ function CompleteView({
                 "Yeh optional hai. Aage badhna aapka decision hai; koi naya check automatically shuru nahi hota.",
               )}
         </p>
-        {!offlineDemo && (
+        {!offlineDemo ? (
           <div className="insight-actions">
             <Button asChild>
               <Link href="/learn">
@@ -815,9 +816,14 @@ function CompleteView({
                 <ArrowRight size={17} aria-hidden="true" />
               </Link>
             </Button>
+            <BridgeReportButton data={data} offlineDemo={false} />
             <Link className="underline" href="/learn/resume">
               {t("Return to this session", "इस सत्र पर लौटें", "Is session par lautein")}
             </Link>
+          </div>
+        ) : (
+          <div className="insight-actions">
+            <BridgeReportButton data={data} offlineDemo />
           </div>
         )}
       </section>

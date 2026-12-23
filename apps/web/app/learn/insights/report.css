@@ -1,0 +1,575 @@
+/* BridgeReport screen dialog and isolated A4 print layout */
+
+.br-dialog-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(20, 43, 69, 0.48);
+  z-index: 40;
+}
+
+.br-dialog-content {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 50;
+  width: min(520px, 92vw);
+  max-height: 90vh;
+  overflow-y: auto;
+  display: grid;
+  gap: 14px;
+}
+
+.br-dialog-title {
+  color: #142b45;
+  font-size: 21px;
+  font-weight: 800;
+  line-height: 1.3;
+  padding-inline-end: 28px;
+}
+
+.br-dialog-desc {
+  color: #334e68;
+  font-size: 14.5px;
+  line-height: 1.65;
+  margin: 0;
+}
+
+.br-dialog-synthetic {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #fff4e0;
+  border: 1px solid #d9822b;
+  border-radius: 10px;
+  color: #6b3b06;
+  font-size: 13px;
+  font-weight: 800;
+  padding: 10px 12px;
+  margin: 0;
+}
+
+.br-dialog-instructions {
+  background: #f2f7f8;
+  border: 1px solid #d6e4ea;
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: grid;
+  gap: 6px;
+}
+
+.br-dialog-instructions h3 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #08756e;
+  font-size: 14.5px;
+  font-weight: 750;
+  margin: 0;
+}
+
+.br-dialog-instructions p {
+  color: #334e68;
+  font-size: 13.5px;
+  line-height: 1.6;
+  margin: 0;
+}
+
+.br-dialog-error {
+  color: #9c3427;
+  font-size: 13.5px;
+  font-weight: 650;
+  margin: 0;
+}
+
+.br-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.br-dialog-close {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  color: #50657a;
+  padding: 4px;
+  border-radius: 8px;
+}
+
+/* Keep the print portal hidden on screen so it never disturbs dashboard layout */
+.bridge-report-root {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm 13mm 12mm 13mm;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #142b45 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    font-family:
+      "Plus Jakarta Sans Variable",
+      "Noto Sans Devanagari Variable",
+      sans-serif !important;
+  }
+
+  /* Isolate report completely from header, dashboard, offline banner, dialogs and footer */
+  body.bridge-report-printing > *:not(.bridge-report-root) {
+    display: none !important;
+  }
+
+  body.bridge-report-printing > .bridge-report-root {
+    display: block !important;
+    width: 100% !important;
+  }
+
+  .bridge-report {
+    width: 100%;
+    font-size: 9.5pt;
+    line-height: 1.48;
+    color: #142b45;
+  }
+
+  .br-print-shell {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+  }
+
+  .br-running-head {
+    display: table-header-group;
+  }
+
+  .br-running-foot {
+    display: table-footer-group;
+  }
+
+  .br-head-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    border-bottom: 1.5px solid #087f78;
+    padding-bottom: 5px;
+    margin-bottom: 8px;
+    font-size: 8.5pt;
+    color: #334e68;
+  }
+
+  .br-head-brand {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    align-items: baseline;
+  }
+
+  .br-head-brand strong {
+    color: #087f78;
+    font-size: 9.5pt;
+  }
+
+  .br-head-lang {
+    font-weight: 700;
+    color: #142b45;
+  }
+
+  .br-synthetic-banner {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 12px;
+    background: #fff4e0;
+    border: 1.25px solid #c97a16;
+    border-radius: 6px;
+    color: #5e3405;
+    padding: 5px 9px;
+    margin-bottom: 8px;
+    font-size: 8pt;
+    line-height: 1.35;
+  }
+
+  .br-synthetic-banner strong {
+    letter-spacing: 0.02em;
+    font-weight: 800;
+  }
+
+  .br-foot-bar {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    border-top: 1px solid #cbd5e1;
+    padding-top: 5px;
+    margin-top: 8px;
+    font-size: 7.5pt;
+    color: #50657a;
+  }
+
+  .br-body-cell {
+    padding: 0;
+    vertical-align: top;
+  }
+
+  /* Target 3 A4 pages while allowing natural overflow without clipping */
+  .br-section {
+    display: grid;
+    gap: 10px;
+    overflow: visible;
+  }
+
+  .br-page-break {
+    break-after: page;
+    page-break-after: always;
+  }
+
+  .br-doc-header {
+    display: grid;
+    gap: 4px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #d6e4ea;
+  }
+
+  .br-eyebrow,
+  .br-section-kicker {
+    color: #087f78;
+    font-size: 8pt;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    margin: 0;
+  }
+
+  .br-title {
+    color: #142b45;
+    font-size: 20pt;
+    font-weight: 800;
+    line-height: 1.15;
+    margin: 0;
+  }
+
+  .br-meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+    font-size: 8.5pt;
+    color: #334e68;
+  }
+
+  .br-section-header {
+    display: grid;
+    gap: 3px;
+    border-bottom: 1px solid #d6e4ea;
+    padding-bottom: 5px;
+  }
+
+  .bridge-report h2 {
+    color: #142b45;
+    font-size: 12pt;
+    font-weight: 800;
+    line-height: 1.28;
+    margin: 0;
+    letter-spacing: -0.01em;
+  }
+
+  .bridge-report h3 {
+    color: #193851;
+    font-size: 10pt;
+    font-weight: 750;
+    line-height: 1.32;
+    margin: 0;
+  }
+
+  .bridge-report h4 {
+    color: #193851;
+    font-size: 9.2pt;
+    font-weight: 750;
+    line-height: 1.35;
+    margin: 0;
+  }
+
+  .bridge-report h5 {
+    color: #193851;
+    font-size: 8.8pt;
+    font-weight: 750;
+    line-height: 1.35;
+    margin: 0;
+  }
+
+  .bridge-report p {
+    margin: 0;
+    color: #1f3348;
+  }
+
+  .br-card,
+  .br-subcard,
+  .br-evidence-card,
+  .br-source-card,
+  .br-legend-item {
+    border: 1px solid #cfdbe4;
+    border-radius: 7px;
+    background: #ffffff;
+    padding: 9px 11px;
+    display: grid;
+    align-content: start;
+    gap: 5px;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  /* Allow very long verbatim evidence or source cards to break cleanly instead of clipping */
+  .br-evidence-card,
+  .br-source-card {
+    break-inside: auto;
+    page-break-inside: auto;
+  }
+
+  .br-privacy-strip {
+    background: #f4f8fa;
+    border-color: #b7cbd6;
+    font-size: 8.2pt;
+    line-height: 1.42;
+    padding: 7px 10px;
+  }
+
+  .br-summary-lead,
+  .br-next-lead {
+    font-size: 10.2pt;
+    font-weight: 700;
+    color: #142b45;
+  }
+
+  .br-next-card {
+    background: #f0faf8;
+    border-color: #9ad1ca;
+  }
+
+  .br-limits-card {
+    background: #f8fafc;
+  }
+
+  .br-block {
+    display: grid;
+    gap: 6px;
+  }
+
+  .br-two-col {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .br-small-gap {
+    margin-top: 2px;
+  }
+
+  .br-muted {
+    color: #50657a !important;
+    font-size: 8.3pt;
+    line-height: 1.45;
+  }
+
+  .br-inline-note {
+    background: #f2f7f8;
+    border-radius: 5px;
+    padding: 4px 7px;
+    font-size: 8.2pt;
+    font-weight: 650;
+    color: #193851;
+  }
+
+  .br-code-line {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 8.3pt;
+    color: #142b45;
+  }
+
+  .br-score-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 8.6pt;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .br-score-table th,
+  .br-score-table td {
+    border: 1px solid #cfdbe4;
+    padding: 6px 8px;
+    text-align: left;
+    vertical-align: top;
+  }
+
+  .br-score-table th {
+    background: #f2f7f8;
+    color: #193851;
+    font-weight: 750;
+  }
+
+  .br-score {
+    display: inline-block;
+    border-radius: 5px;
+    padding: 2px 6px;
+    font-size: 8pt;
+    font-weight: 700;
+    line-height: 1.35;
+  }
+
+  .br-score-0 {
+    background: #fff2da;
+    color: #75450b;
+  }
+
+  .br-score-1 {
+    background: #eeebff;
+    color: #493c91;
+  }
+
+  .br-score-2 {
+    background: #e5f6f1;
+    color: #075b53;
+  }
+
+  .br-score-null {
+    background: #edf2f7;
+    color: #334e68;
+    border: 1px dashed #94a3b8;
+  }
+
+  .br-legend-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .br-legend-item p {
+    font-size: 8pt;
+    line-height: 1.38;
+    color: #334e68;
+  }
+
+  .br-attempt-block {
+    display: grid;
+    gap: 5px;
+    padding-top: 6px;
+    border-top: 1px solid #e2e8f0;
+  }
+
+  .br-attempt-title {
+    color: #08756e !important;
+  }
+
+  .br-evidence-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    flex-wrap: wrap;
+    border-bottom: 1px solid #e6eef2;
+    padding-bottom: 3px;
+  }
+
+  .br-evidence-status {
+    color: #08756e;
+    font-size: 7.9pt;
+    font-weight: 750;
+  }
+
+  .br-quote {
+    display: grid;
+    gap: 2px;
+  }
+
+  .br-quote-label {
+    color: #50657a;
+    font-size: 7.7pt;
+    font-weight: 700;
+  }
+
+  .br-quote blockquote,
+  .br-source-card blockquote {
+    margin: 0;
+    padding-inline-start: 8px;
+    border-inline-start: 2.5px solid #c6dfe2;
+    color: #142b45;
+    font-size: 8.6pt;
+    line-height: 1.48;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .br-source-card mark {
+    background: #dff4ef;
+    color: #0a3f3a;
+    padding: 0 2px;
+    border-radius: 2px;
+  }
+
+  .br-source-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 10px;
+    flex-wrap: wrap;
+    font-size: 8.4pt;
+    color: #334e68;
+  }
+
+  .br-source-head strong {
+    color: #08756e;
+  }
+
+  .br-kv-list {
+    display: grid;
+    gap: 5px;
+    margin: 0;
+  }
+
+  .br-kv-list > div {
+    display: grid;
+    grid-template-columns: 38% 1fr;
+    gap: 10px;
+    align-items: baseline;
+  }
+
+  .br-kv-list dt {
+    color: #50657a;
+    font-size: 8.4pt;
+    font-weight: 700;
+  }
+
+  .br-kv-list dd {
+    margin: 0;
+    color: #142b45;
+    font-size: 8.8pt;
+    font-weight: 600;
+  }
+
+  .br-subhead {
+    margin-top: 4px !important;
+  }
+
+  .br-list {
+    margin: 0;
+    padding-inline-start: 18px;
+    list-style: disc;
+    display: grid;
+    gap: 4px;
+    font-size: 8.6pt;
+    line-height: 1.45;
+    color: #1f3348;
+  }
+
+  .br-list li {
+    border-top: none;
+    padding-top: 0;
+  }
+}

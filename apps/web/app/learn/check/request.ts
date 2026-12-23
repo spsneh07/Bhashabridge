@@ -53,9 +53,17 @@ export function explanation(
   const problem = error instanceof WorkflowFailure ? error : undefined;
   const { t } = feedback(problem?.language ?? fallback ?? "en");
   const timeout = problem?.code === "provider_timeout";
-  if (timeout || problem?.code === "service_unavailable") {
-    if (operation === "BridgeCheck" || operation === "BridgeBack") {
-      const reason = timeout
+  const evaluation = operation === "BridgeCheck" || operation === "BridgeBack";
+  const quota = problem?.code === "provider_failure" && problem.status === 429;
+  if (timeout || problem?.code === "service_unavailable" || (evaluation && quota)) {
+    if (evaluation) {
+      const reason = quota
+        ? t(
+            `${operation} reached its evaluation limit. Wait before retrying.`,
+            `${operation} की मूल्यांकन सीमा पूरी हो गई है। कुछ देर बाद फिर प्रयास करें।`,
+            `${operation} ki evaluation limit aa gayi hai. Thoda ruk kar retry karein.`,
+          )
+        : timeout
         ? t(
             `${operation} could not finish evaluating your answers in time.`,
             `${operation} में आपके उत्तरों का मूल्यांकन समय सीमा के भीतर पूरा नहीं हो सका।`,
@@ -68,9 +76,9 @@ export function explanation(
           );
       const recovery = responsesPreserved
         ? t(
-            "Both answers are saved. Retry evaluation later without entering them again.",
-            "आपके दोनों उत्तर सुरक्षित हैं। थोड़ी देर बाद फिर से प्रयास करें। उत्तर दोबारा लिखने की ज़रूरत नहीं है।",
-            "Dono answers saved hain. Thodi der baad evaluation retry karein. Answers dobara likhne ki zaroorat nahi hai.",
+            "Both answers are saved. When you retry, we’ll check for a result first. Retrying won’t extend your session.",
+            "आपके दोनों उत्तर सुरक्षित हैं। फिर प्रयास करने पर हम पहले देखेंगे कि परिणाम तैयार है या नहीं। सत्र का समय नहीं बढ़ेगा।",
+            "Dono answers saved hain. Retry par hum pehle check karenge ki result ready hai ya nahi. Session ka time nahi badhega.",
           )
         : t(
             "Check your saved progress before retrying.",

@@ -102,3 +102,7 @@ The earlier browser blocker did not reproduce with loopback services and Playwri
 One authorized synthetic Hindi Biology BridgeCheck on 5cfbde8 failed during application assessment. Gemini returned 504, 503 and 503 across three SDK attempts including two automatic retries. FastAPI returned 503 service_unavailable after 26.928 s (26.937 s through Next.js). Both exact responses remained locked at revision 4, TERMINOLOGY_SUBMITTED, with no diagnostic result. BUG-004 remains open and manual acceptance blocked. No manual retry or intervention. The corrected services remain running. The original workspace cannot resume and the isolated verification client has closed. Further live evaluation requires owner approval.
 
 [Attempt timings and recovery limits](BUG004_RELIABILITY_CORRECTIONS.md)
+
+## Dec 23 - BUG-004 recovery mitigation (P1, open)
+
+BridgeCheck and BridgeBack reread saved progress on explicit evaluation retry. Only the same pending assessment with both answers locked can retry. A completed result renders directly. A failed read blocks evaluation. English, Hindi and Hinglish guidance covers timeouts, outages and quota limits. Upstream availability still requires authorized live verification.

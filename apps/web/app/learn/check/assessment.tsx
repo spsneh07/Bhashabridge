@@ -40,7 +40,7 @@ export function Assessment({
   const lock = useRef(false),
     heading = useRef<HTMLHeadingElement>(null);
   const restoreFailure = useCallback(
-    (error: unknown) => {
+    (error: unknown, language?: Snapshot["language"]) => {
       if (
         !transfer &&
         error instanceof WorkflowFailure &&
@@ -50,7 +50,7 @@ export function Assessment({
         window.location.replace("/learn/lesson");
       }
       show(undefined);
-      warn(explanation(error));
+      warn(explanation(error, language));
     },
     [transfer],
   );
@@ -99,6 +99,21 @@ export function Assessment({
     );
     warn("");
     try {
+      if (action === "evaluate" && error) {
+        // A previous evaluation may have committed since the error was shown.
+        const saved = await sendRequest().catch((cause) => restoreFailure(cause, s.language));
+        if (!saved) return;
+        if (saved.id !== s.id || saved.state !== "TERMINOLOGY_SUBMITTED") {
+          write("");
+          ask(false);
+          show(saved);
+          return;
+        }
+        if (!saved.applicationLocked || !saved.termLocked) {
+          restoreFailure(new WorkflowFailure(409, "invalid_transition"), saved.language);
+          return;
+        }
+      }
       const next = await sendRequest({
         action,
         id: s.id,
@@ -126,7 +141,7 @@ export function Assessment({
           ));
         }
       } catch (restoreError) {
-        restoreFailure(restoreError);
+        restoreFailure(restoreError, s.language);
       }
     } finally {
       lock.current = false;

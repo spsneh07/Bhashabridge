@@ -177,3 +177,7 @@ recovery checks remain planned; use deterministic fixtures and no new AI calls.
 BUG-004 remains open. Target a technical MVP freeze on Dec 31; production
 release remains conditional on the outstanding acceptance gates. No code,
 tests, hosted calls or deployment were part of this documentation update.
+
+## Dec 23 - BUG-004 recovery
+
+From 8ff6a62, 13 focused Playwright recovery checks and 4 mocked or in-memory backend checks passed. Covered read-only retry recovery, duplicate evaluation, locked responses, unchanged expiry and revisions on restore, and lease fencing. No automatic demo fallback. Backend and offline demo unchanged. BUG-004 remains open for upstream reliability.

@@ -41,9 +41,43 @@ For the opt-in SQL checks run python -m evaluation.workspace_smoke from apps/api
 
 A temporary local harness also restarted Next.js alone, FastAPI alone and both with the same HTTP client and a synthetic Hindi Biology revision-4 workspace. The authorized GETs restored identical locked snapshots, metadata, revision and expiry. API downtime returned 503. Actual process restarts were exercised at revision 4. Other stages used independent PostgreSQL pools and deterministic fixtures.
 
-## Hosted acceptance procedure · pending approval
+## Hosted lifecycle acceptance · 23 December 2026
 
-1. Use an isolated staging project, synthetic materials and a private API. Verify restricted role and gateway denial, TLS, fixed expiry and scheduled cleanup. Use an approved deterministic test profile for later stages or separately authorize provider calls.
-2. Record redacted stage, revision, expiry and snapshot equality before and after frontend, API and combined restarts. Cover setup, locked answers, clarification, diagnosis, support selection, cached lessons, transfer and complete insights. Require zero generation and zero state changes on every restore.
-3. Race two workers, interrupt an owner, wait for lease expiry and verify that stale commits fail. Revoke during generation and replay the old cookie. Require no resurrection. Verify an unrelated browser cannot read results.
-4. Simulate storage unavailability, recover with the same cookie, then test natural expiry and physical purge. Verify the offline demo never reads the pilot workspace. Record evidence without secrets, identifiers or answers.
+The owner-reported hosted acceptance checks passed using synthetic test
+records. Migration 003 was applied. Restricted `bridge_app` login, verified
+TLS mode (`verify-full`), and API startup passed. An application-schema backup
+and an isolated restore passed. Cron job 1 was scheduled every minute; the
+owner confirmed Cron corroboration for the observed expiry and purge.
+
+Hosted delete acceptance passed at `62ef1c8`. All three restart scenarios
+(Next.js only, API only, and both services) passed. Concurrent submissions
+returned 200/409 as expected; a write using a stale lease returned 409.
+Isolation, deletion and replay protection passed. The natural-expiry test
+passed with the original one-hour TTL preserved:
+
+- Created: `2026-12-23 15:25:45.660137 UTC`.
+- Expired: `2026-12-23 16:25:45.660137 UTC`.
+- Replay returned 404 at `2026-12-23 16:25:47.610269 UTC`, while the workspace
+  and resources still existed (workspace count 1, resource count 2).
+- Subsequent physical purge left workspace count 0 and resource count 0.
+
+**Scoped hosted lifecycle acceptance is complete** for the checks documented
+here. This does not claim normal registration acceptance, browser UI recovery
+acceptance, or production deployment acceptance.
+
+### Evidence boundaries and remaining limitations
+
+- The acceptance used direct synthetic fixtures, not real learner data or
+  educator- or learner-reviewed content.
+- Recovery was verified at the API level. Browser validation covered Chrome
+  contexts only; it does not establish behavior in other browsers.
+- The CA's trust chain/fingerprint was not independently verified outside
+  the configured environment. `verify-full` passed, but independent CA
+  verification remains a limitation.
+- Cron monitoring and alerting remain pending; owner-confirmed corroboration
+  for this purge does not establish ongoing scheduler health.
+- BUG-004 provider availability remains unresolved. These persistence and
+  deletion checks do not qualify Gemini reliability or provider recovery.
+
+No secrets, private connection details, learner records, or payloads are
+included in this report.

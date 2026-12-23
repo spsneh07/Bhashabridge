@@ -1,12 +1,25 @@
 # Phase 4H.1 | Owner database security runbook
 
-22 December 2026 ? prepared locally against 15445d8. No hosted action authorized or performed. This supersedes the older database URL and TLS instructions. Keep hosted activation blocked until the checks below pass.
+23 December 2026 · hosted owner acceptance recorded against 15445d8, with
+delete acceptance at 62ef1c8. Scoped hosted lifecycle acceptance is complete.
+This supersedes the earlier statement that no hosted action had been
+performed. Do not copy secrets or private connection details into this
+report. Normal registration, browser UI recovery, and production deployment
+acceptance are not claimed. Ongoing Cron monitoring remains pending;
+BUG-004 remains unresolved.
 
 ## 1. Establish a recovery point before changes
 
 Confirm the project and isolated staging target in the authenticated operator console. Record server version, backup timestamp in UTC, restore window, recovery time objective and operator. Check [Supabase backup coverage](https://supabase.com/docs/guides/platform/backups) for the actual plan. Require a successful backup and a rehearsal on an isolated restore before changing staging. Block application traffic, outbound provider access and scheduled jobs on the restore. Check private tables, policies, roles, function ownership, expiry indexes and aggregate counts by kind against the backup time. Verify custom login credentials separately after restore. Do not print payloads, connection strings, hashes or passwords. Keep restored expired rows inaccessible and preserve original timestamps. Backup retention is separate from the one-hour application TTL.
 
-4G.5 observed six expired resources, no active rows, migrations 001/002, no 003, no restricted login and no pg_cron. Recheck counts before approval. Both synthetic inserts and the first cleanup job can remove existing expired rows. Obtain explicit disposition approval before either. Do not run local smoke utilities against hosted databases.
+The earlier 4G.5 observation was six expired resources, no active rows,
+migrations 001/002, no 003, no restricted login and no pg_cron. Subsequent
+owner-side acceptance reports migration 003 applied, restricted login and
+startup verified, and an approved backup/isolated restore completed. The
+cleanup schedule is Cron job 1, every minute. The owner confirmed Cron
+corroboration for the successful natural-expiry and purge results below.
+Treat this as scoped acceptance, not proof of continuing scheduler health.
+Do not run local smoke utilities against hosted databases.
 
 ## 2. Establish verified administration access
 
@@ -90,6 +103,42 @@ Drain writers and close all API pools. With owner approval stop only the recorde
 
 Leave additive schema in place where possible. If separately authorized, follow the [003 rollback](PHASE4G.md) after handles expire. Verify the prior invoker function, resource counts, grants, expiry and RLS. Unscheduling cannot undo deletions. For data loss use the rehearsed isolated restore and owner-reviewed reconciliation, never reset expiry or reactivate revoked capabilities.
 
+## Hosted lifecycle acceptance record · 23 December 2026
+
+The owner reported the following hosted checks as passing:
+
+- Migration 003 applied; restricted `bridge_app` login, `verify-full` TLS,
+  and API startup passed.
+- Application-schema backup and isolated restore passed.
+- Cron job 1 was scheduled to run every minute; the owner confirmed Cron
+  corroboration for the observed expiry and purge.
+- Hosted delete acceptance passed at commit `62ef1c8`.
+- All three restart scenarios passed: Next.js only, API only, and both
+  services.
+- Isolation passed. Concurrent submissions returned 200/409 as expected, and
+  a stale lease returned 409.
+- Natural expiry passed with the original one-hour TTL preserved. The record
+  was created at `2026-12-23 15:25:45.660137 UTC` and expired at
+  `2026-12-23 16:25:45.660137 UTC`.
+- Replay returned 404 at `2026-12-23 16:25:47.610269 UTC`, while workspace
+  count was 1 and resource count was 2. Subsequent physical purge left
+  workspace count 0 and resource count 0.
+- Deletion and replay protection passed; there were zero residual test
+  records.
+
+**Scoped hosted lifecycle acceptance is complete** for these checks. This
+does not claim normal registration acceptance, browser UI recovery acceptance,
+or production deployment acceptance.
+
+These results are limited to direct synthetic fixtures and API-level recovery.
+Browser validation used Chrome contexts only. Independent CA trust-chain or
+fingerprint verification was not performed, so that remains a limitation
+despite the successful `verify-full` configuration. Ongoing Cron monitoring
+and alerting remain pending. BUG-004 provider availability is unresolved.
+
+No secrets, connection strings, private endpoint details, learner data, or
+test payloads are recorded here.
+
 ## Local evidence
 
-453 backend tests passed with warnings treated as errors, including configuration rejection, mocked connection authorization, redaction and offline demo isolation. PowerShell syntax passed. No database, TLS handshake, hosted role, scheduler, restore or migration was exercised. Hosted readiness remains pending.
+453 backend tests passed with warnings treated as errors, including configuration rejection, mocked connection authorization, redaction and offline demo isolation. PowerShell syntax passed. These local checks did not exercise a database, TLS handshake, hosted role, scheduler, restore or migration. The separate owner-reported hosted lifecycle results are recorded above; ongoing Cron monitoring remains pending.

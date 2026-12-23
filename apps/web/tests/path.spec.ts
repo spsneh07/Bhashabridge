@@ -90,6 +90,7 @@ test("English desktop BridgePath: workspace warning, evidence disclosure focus, 
   const path = page.locator(".bridge-path");
   await path.scrollIntoViewIfNeeded();
   await expect(path).toBeVisible();
+  await expect(path.locator("#next-step-heading")).toHaveText("BridgePath learning roadmap");
   await expect(path.locator(".bpath-warning")).toContainText(
     "creating a new check there will replace this active session",
   );
@@ -135,6 +136,8 @@ test("Inconclusive BridgePath handles conflicting/null evidence cautiously and p
   const path = page.locator(".bridge-path");
   await path.scrollIntoViewIfNeeded();
   await expect(path).toContainText("conflicting evidence");
+  await expect(path).not.toContainText("recorded evidence below");
+  await expect(path).not.toContainText("reopen those lessons");
   await expect(path).toContainText("Verified strength preserved: English technical term (2/2, correct).");
   await expect(path).toContainText("Clarification was skipped on BridgeBack");
 
@@ -234,7 +237,7 @@ test("Offline demo BridgePath isolates synthetic walkthrough with zero live link
 
   const path = page.locator(".bridge-path");
   await path.scrollIntoViewIfNeeded();
-  await expect(path).toContainText("Synthetic demo roadmap");
+  await expect(path).toContainText("BridgePath synthetic demo roadmap");
   await expect(path).toContainText("OFFLINE SYNTHETIC DEMO — FIXED EXAMPLE");
   await expect(path.locator("a[href='/learn']")).toHaveCount(0);
   await expect(path.locator("a[href='/learn/resume']")).toHaveCount(0);

@@ -494,11 +494,15 @@ export function profileMessages(language: Language) {
 export function pathMessages(language: Language) {
   const { t } = feedback(language);
   return {
-    heading: t("A possible next step", "एक संभावित अगला कदम", "Ek possible next step"),
+    heading: t(
+      "BridgePath learning roadmap",
+      "BridgePath शिक्षण रोडमैप",
+      "BridgePath learning roadmap",
+    ),
     syntheticHeading: t(
-      "Synthetic demo roadmap",
-      "सिंथेटिक डेमो रोडमैप",
-      "Synthetic demo roadmap",
+      "BridgePath synthetic demo roadmap",
+      "BridgePath सिंथेटिक डेमो रोडमैप",
+      "BridgePath synthetic demo roadmap",
     ),
     choiceChip: t(
       "Optional · Learner choice",
@@ -517,9 +521,9 @@ export function pathMessages(language: Language) {
       "Yeh walkthrough fixed hai. Is page se koi naya check start nahi hota.",
     ),
     advisoryNote: t(
-      "TermBridge, PersonaClass, and Extension are named as suggested focus areas for a future check. Completed sessions stay locked and cannot reopen those lessons.",
-      "TermBridge, PersonaClass और Extension भविष्य की जाँच के लिए सुझाए गए अभ्यास विषय हैं। पूरा हुआ सत्र लॉक रहता है और वे पाठ दोबारा नहीं खुलते।",
-      "TermBridge, PersonaClass aur Extension future check ke liye suggested focus areas hain. Complete session lock rehta hai aur wo lessons dubara nahi khulte.",
+      "TermBridge, PersonaClass, and Extension are focus areas for a future check. Completed sessions stay locked.",
+      "TermBridge, PersonaClass और Extension भविष्य की जाँच के अभ्यास विषय हैं। पूरा हुआ सत्र लॉक रहता है।",
+      "TermBridge, PersonaClass aur Extension future check ke focus areas hain. Complete session lock rehta hai.",
     ),
     replaceWarning: t(
       "Opening setup is safe; creating a new check there will replace this active session. Export PDF first if you want to keep a copy.",
@@ -645,9 +649,9 @@ export function pathMessages(language: Language) {
         {
           title: t("Clarify missing or conflicting evidence", "अधूरे या विरोधी प्रमाण स्पष्ट करें", "Missing ya conflicting evidence clear karein"),
           body: t(
-            "Review the recorded evidence below first. Missing, ambiguous, or conflicting answers are not treated as incorrect understanding.",
-            "पहले नीचे दर्ज प्रमाण देखें। अनुपस्थित, अस्पष्ट या विरोधी उत्तरों को गलत समझ नहीं माना जाता।",
-            "Pehle neeche record kiye evidence dekhein. Missing, ambiguous ya conflicting answers ko galat samajh nahi maana jaata.",
+            "Open the recorded evidence panel first using Review recorded evidence. Missing, ambiguous, or conflicting answers are not treated as incorrect understanding.",
+            "पहले “दर्ज प्रमाण देखें” चुनकर प्रमाण पैनल खोलें। अनुपस्थित, अस्पष्ट या विरोधी उत्तरों को गलत समझ नहीं माना जाता।",
+            "Pehle “Record kiye evidence dekhein” se evidence panel kholein. Missing, ambiguous ya conflicting answers ko galat samajh nahi maana jaata.",
           ),
         },
         {

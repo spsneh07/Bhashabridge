@@ -162,6 +162,10 @@ export default function BridgePath({
 
       {!offlineDemo ? (
         <>
+          <p className="bpath-warning" role="note">
+            <ShieldAlert size={16} aria-hidden="true" />
+            <span>{p.replaceWarning}</span>
+          </p>
           <div className="insight-actions bpath-actions">
             <Button asChild>
               <Link href="/learn">
@@ -190,10 +194,6 @@ export default function BridgePath({
                   : "Return to this session"}
             </Link>
           </div>
-          <p className="bpath-warning" role="note">
-            <ShieldAlert size={16} aria-hidden="true" />
-            <span>{p.replaceWarning}</span>
-          </p>
         </>
       ) : (
         <div className="insight-actions bpath-actions">

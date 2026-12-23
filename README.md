@@ -4,6 +4,20 @@
 
 Requires Python 3.12+, Node.js and npm. Copy the ignored example environment files and use private local credentials. Keep hosted database, migration-owner and production gateway credentials out of the web project.
 
+### One-command local startup (in-memory, provider-free)
+
+From the repository root in PowerShell:
+
+```powershell
+.\scripts\start-local.ps1
+```
+
+This generates one ephemeral cryptographically random `BRIDGE_GATEWAY_TOKEN` shared only in memory between FastAPI (`:8001`) and Next.js (`:3000`), sets `BRIDGE_ENV=development`, strips hosted database/DSN/CA/Gemini credentials from child environments, reuses `.venv` (or sibling `../BhashaBridge/.venv` if present), verifies `/health` and authenticated Biology/Math setup & recovery, and cleanly shuts down only the processes it started on `Ctrl+C`. It refuses to start if `:8001` or `:3000` is already occupied and never prints or writes the token.
+
+Open `http://127.0.0.1:3000`, `http://127.0.0.1:3000/learn`, or `http://127.0.0.1:3000/offline-demo`.
+
+### Manual setup
+
 1. Create the API environment from `apps/api/.env.example`. For local offline development set `BRIDGE_ENV=development` and leave `BRIDGE_RUNTIME_DB_URL` unset. The API uses volatile memory and returns safely to an empty state after restart.
 2. Copy the frontend settings template to `apps/web/.env.local`. Set only a random local `BRIDGE_GATEWAY_TOKEN` shared with the API and the required public Supabase URL/publishable key. Public values must never contain database credentials.
 3. Run `scripts/start-check.ps1 -MemoryOnly` for local development. This requires the model key used by the launcher, so use local synthetic fixtures and leave live generation disabled for offline work. For the provider-free synthetic demo, run the API with only the gateway token and open `/offline-demo`. It uses fixed mock evidence and makes no database or Gemini calls.

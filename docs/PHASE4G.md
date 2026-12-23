@@ -62,15 +62,37 @@ passed with the original one-hour TTL preserved:
 - Subsequent physical purge left workspace count 0 and resource count 0.
 
 **Scoped hosted lifecycle acceptance is complete** for the checks documented
-here. This does not claim normal registration acceptance, browser UI recovery
-acceptance, or production deployment acceptance.
+here. The following additional owner-reported hosted UI checks accept the
+specific synthetic registration and recovery paths exercised; they do not
+establish general registration, all-stage browser recovery, or production
+deployment acceptance.
+
+### Hosted UI integration acceptance · 23 December 2026
+
+The owner reported hosted API and web startup passed. Two synthetic UI paths
+were exercised:
+
+- Normal synthetic PDF registration and UI recovery restored revision 0
+  unchanged.
+- UI recovery of a predefined locked assessment restored revision 4
+  unchanged.
+- Authenticated deletion succeeded for each scenario, and storage was empty
+  after each deletion.
+- Provider attempts: 0.
+
+**Scoped hosted Phase 4 integration acceptance is complete** for these two
+synthetic UI scenarios and the lifecycle checks above. This is not full
+registration or recovery acceptance. Live PDF question generation was not
+tested.
 
 ### Evidence boundaries and remaining limitations
 
-- The acceptance used direct synthetic fixtures, not real learner data or
-  educator- or learner-reviewed content.
-- Recovery was verified at the API level. Browser validation covered Chrome
-  contexts only; it does not establish behavior in other browsers.
+- The acceptance used synthetic fixtures, not real learner data or
+  educator- or learner-reviewed content. No educational efficacy validation
+  was performed.
+- Browser validation covered Chrome contexts only; it does not establish
+  behavior in other browsers or full recovery across all workflow stages.
+- Deployed HTTPS cookie security remains pending.
 - The CA's trust chain/fingerprint was not independently verified outside
   the configured environment. `verify-full` passed, but independent CA
   verification remains a limitation.
@@ -78,6 +100,7 @@ acceptance, or production deployment acceptance.
   for this purge does not establish ongoing scheduler health.
 - BUG-004 provider availability remains unresolved. These persistence and
   deletion checks do not qualify Gemini reliability or provider recovery.
+- An earlier intermittent hosted startup failure remains unexplained.
 
 No secrets, private connection details, learner records, or payloads are
 included in this report.

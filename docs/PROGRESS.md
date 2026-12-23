@@ -1,6 +1,6 @@
 ﻿# Progress | 23 December 2026
 
-**Phase 4E and 4F are accepted at technical MVP level. Scoped hosted lifecycle acceptance is complete. Full original-scope acceptance and production release remain conditional:** BUG-004 is open; ordinary registration, cookie/UI recovery, production deployment and educator/learner evaluation are not accepted.
+**Phase 4E and 4F are accepted at technical MVP level. Scoped hosted lifecycle and two synthetic UI integration scenarios are accepted. Full original-scope acceptance and production release remain conditional:** BUG-004 is open; broader registration and multi-stage recovery, deployed HTTPS cookie security, production deployment and educational efficacy are not accepted.
 
 | Area | Status | Evidence or next action |
 |---|---|---|
@@ -9,8 +9,8 @@
 | Content | Synthetic development packs | Osmosis and derivative packs exist; educator approval and bilingual content review remain pending. |
 | Diagnostic engine | Live model verified, calibration risks open | [Protocol](CALIBRATION.md) and [development results](BASELINE.md). |
 | PersonaClass and reassessment | Local API verified | [Phase 3](PHASE3.md), bilingual educator review pending |
-| API, database and UI | Implementation plus scoped hosted lifecycle acceptance | [Phase 4G](PHASE4G.md) and [Phase 4H.1](PHASE4H1.md); ordinary registration and browser UI recovery acceptance remain pending |
-| Hosting | Lifecycle subset accepted | Production deployment acceptance, ongoing Cron monitoring and independent CA verification remain pending |
+| API, database and UI | Scoped hosted lifecycle plus synthetic PDF registration and revision-0/revision-4 UI recovery accepted | [Phase 4G](PHASE4G.md) and [Phase 4H.1](PHASE4H1.md); broader registration, multi-stage recovery and deployed HTTPS cookie security remain pending |
+| Hosting | Lifecycle and scoped UI integration accepted | Production deployment acceptance, ongoing Cron monitoring, independent CA verification and resolution of an earlier unexplained intermittent startup failure remain pending |
 | Evaluation and release | Technical freeze targeted Dec 31 | Production release is conditional on original acceptance criteria and outstanding provider, hosted UI and educator review gates |
 
 ## Update practice
@@ -167,17 +167,36 @@ The owner-reported hosted lifecycle results are complete as scoped in
 [PHASE4G.md](PHASE4G.md) and [PHASE4H1.md](PHASE4H1.md): migration 003,
 restricted login/TLS/startup, backup and isolated restore, Cron expiry/purge
 corroboration, natural expiry, deletion/replay, restarts, isolation,
-concurrency and stale-lease checks. This does not accept normal registration,
-browser UI recovery or production deployment.
+concurrency and stale-lease checks. Subsequent owner-reported hosted UI
+acceptance passed synthetic PDF registration/recovery at revision 0 and locked
+assessment recovery at revision 4, with authenticated deletion and empty
+storage after each. This is scoped integration acceptance, not full
+registration, all-stage recovery or production deployment acceptance.
 
 [A1–A13 crosswalk](MVP_ACCEPTANCE_CROSSWALK.md) separates evidence from
 outstanding checks and records proposed Phases 5–7 separately from the
-original criteria. Registration, cookie-attribute and multi-stage browser
-recovery checks remain planned; use deterministic fixtures and no new AI calls.
-BUG-004 remains open. Target a technical MVP freeze on Dec 31; production
-release remains conditional on the outstanding acceptance gates. No code,
-tests, hosted calls or deployment were part of this documentation update.
+original criteria. Remaining hosted checks include deployed HTTPS cookie
+security and UI recovery at remaining stages. Provider attempts during the
+scoped UI acceptance were zero; live PDF generation remains untested. BUG-004
+remains open. Target a technical MVP freeze on Dec 31; production release
+remains conditional on the outstanding acceptance gates. No code, tests,
+hosted calls or deployment were part of this documentation update.
 
 ## Dec 23 - BUG-004 recovery
 
 From 8ff6a62, 13 focused Playwright recovery checks and 4 mocked or in-memory backend checks passed. Covered read-only retry recovery, duplicate evaluation, locked responses, unchanged expiry and revisions on restore, and lease fencing. No automatic demo fallback. Backend and offline demo unchanged. BUG-004 remains open for upstream reliability.
+
+## Dec 23 — Hosted UI integration acceptance
+
+Owner-reported hosted API/web startup passed. Normal synthetic PDF registration
+and UI recovery preserved revision 0; predefined locked-assessment recovery
+preserved revision 4. Authenticated deletion succeeded and storage was empty
+after each scenario. Provider attempts were zero. This accepts only the scoped
+synthetic integration scenarios, not full registration, all-stage browser
+recovery or production deployment. Live PDF generation was not tested;
+deployed HTTPS cookie security and educational efficacy validation remain
+pending. BUG-004 remains open, and an earlier intermittent startup failure is
+unexplained. See [PHASE4G.md](PHASE4G.md) and
+[MVP_ACCEPTANCE_CROSSWALK.md](MVP_ACCEPTANCE_CROSSWALK.md). No code, tests,
+hosted operations, Gemini calls or deployment were part of this documentation
+update.

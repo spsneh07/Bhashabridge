@@ -27,6 +27,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "apps" / "api"))
 
 from app.content import DEMOS  # noqa: E402
+from app.materials import has_invalid_unicode  # noqa: E402
 from app.questions import (  # noqa: E402
     Gradient,
     Motion,
@@ -138,6 +139,11 @@ def _norm_label(text: str) -> str:
 def verify_independently(pair) -> list[str]:
     """First-principles academic checks independent of Gemini Review."""
     errors: list[str] = []
+    for field_name in ("application", "terminology", "expected_application", "term", "quote"):
+        if has_invalid_unicode(getattr(pair, field_name)):
+            errors.append(f"invalid_unicode:{field_name}")
+    if errors:
+        return errors
     try:
         validate_dynamic_structure(pair)
     except Exception as exc:
@@ -168,7 +174,7 @@ def verify_independently(pair) -> list[str]:
         vel = 2 * m.a * m.seconds + m.b
         if str(vel) != m.prediction():
             errors.append(f"motion_key_mismatch:expected={vel},got={m.prediction()}")
-        if not re.search(rf"(?<![\w.])[+-]?{re.escape(str(vel))}\b", pair.expected_application):
+        if not re.search(rf"(?<![\w.])[+]?{re.escape(str(vel))}\b", pair.expected_application.replace("−", "-")):
             errors.append("motion_expected_answer_missing_velocity")
     else:
         errors.append("missing_typed_scenario")

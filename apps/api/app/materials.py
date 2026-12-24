@@ -111,6 +111,14 @@ def pdf(raw: bytes):
         raise Problem(422, "Unreadable PDF. Paste the source text instead.") from None
 
 
+_INVALID_UNICODE_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\ufffd]")
+
+
+def has_invalid_unicode(text: str) -> bool:
+    """Detect C0/C1 control characters (excluding tab/CR/LF) or U+FFFD replacement chars."""
+    return bool(_INVALID_UNICODE_RE.search(text))
+
+
 # Conservative triage for obvious instruction overrides. Never a semantic guarantee.
 def suspicious(text):
     return bool(re.search(

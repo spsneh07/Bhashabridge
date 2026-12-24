@@ -13,7 +13,7 @@ from .engine import band, classify
 from .live import Gemini
 from .semantic import observe
 from .languages import clarification_question
-from .materials import FailureKind, Problem, suspicious
+from .materials import FailureKind, Problem, has_invalid_unicode, suspicious
 from .models import (Application, ConceptScore, Evidence, Finding, Observation,
                      TermScore, Thresholds)
 from .questions import Pair
@@ -163,6 +163,8 @@ def unresolved_axis(concept, policy):
 
 def evaluate(session, ai):
     pair = session.pair
+    if any(has_invalid_unicode(v) for v in (pair.application, pair.terminology, pair.expected_application, pair.term, pair.quote)):
+        raise Problem(422, "Persisted question contains invalid or corrupted characters", kind=FailureKind.SCHEMA)
     claims = {}
     for axis in ("application", "terminology"):
         if session.evidence and session.axis != axis:

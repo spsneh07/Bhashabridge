@@ -3,7 +3,7 @@ from typing import Literal
 
 from .adapters import get_adapter
 from .diagrams import draw
-from .materials import FailureKind, Problem, suspicious
+from .materials import FailureKind, Problem, has_invalid_unicode, suspicious
 from .models import Strict
 from .questions import predefined
 
@@ -57,6 +57,8 @@ def verified_pack(s):
         original = predefined(pair.concept)
         if pair.model_dump(exclude={"application"}) != original.model_dump(exclude={"application"}):
             raise Problem(422, "Source or scenario changed")
+    if any(has_invalid_unicode(v) for v in (pair.application, pair.terminology, pair.expected_application, pair.term, pair.quote)):
+        raise Problem(422, "Question contains invalid or corrupted characters", kind=FailureKind.SCHEMA)
     if (s.finding.source_id != pair.excerpt_id or s.evidence.source_quote != pair.quote
             or any(e.source_id != pair.excerpt_id for e in
                    (s.evidence.application, s.evidence.terminology))):
@@ -111,7 +113,11 @@ def excerpts(pair):
 
 
 def safe_quote(value):
-    return value if value and not suspicious(value) and "<" not in value and ">" not in value else None
+    return (
+        value
+        if value and not has_invalid_unicode(value) and not suspicious(value) and "<" not in value and ">" not in value
+        else None
+    )
 
 
 def lesson(s, mode, ai=None):

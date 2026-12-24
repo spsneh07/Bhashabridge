@@ -6,7 +6,7 @@ from typing import Annotated, Iterable, Literal
 from pydantic import Field, create_model
 
 from .content import DEMOS
-from .materials import Document, FailureKind, Problem, suspicious
+from .materials import Document, FailureKind, Problem, has_invalid_unicode, suspicious
 from .models import Strict
 from .synthetic import PACKS
 
@@ -77,6 +77,19 @@ def predefined(key):
 
 def check(pair, page, concept):
     terms = [pair.term, *pair.variants]
+    fields = (
+        pair.application,
+        pair.terminology,
+        pair.expected_application,
+        pair.term,
+        pair.rubric,
+        pair.quote,
+        *pair.variants,
+        *pair.misconceptions.values(),
+    )
+    if any(has_invalid_unicode(v) for v in fields):
+        raise Problem(422, "Question contains invalid or corrupted characters",
+                      kind=FailureKind.SCHEMA)
     if (any(not re.fullmatch(r"[a-zA-Z0-9_-]{1,60}", key)
             for key in pair.misconceptions)
             or re.search(r"(?i)\b(?:correct answer|answer key|answer is)\b|\bsolution\s*[:=]|"
@@ -279,6 +292,19 @@ def validate_dynamic_structure(pair: Pair) -> None:
             raise Problem(422, "Motion scenario has no solvable prediction", kind=FailureKind.SEMANTIC)
         if re.search(rf"(?<![\w.])[+-]?{re.escape(pred)}\s*m\s*/\s*s\b", app, re.I):
             raise Problem(422, "Application prompt leaks predicted velocity", kind=FailureKind.SEMANTIC)
+        if scenario.a != 0 and not re.search(r"t\s*(?:²|\^2)", app):
+            raise Problem(422, "Motion application prompt is missing the quadratic exponent (t²)",
+                          kind=FailureKind.SEMANTIC)
+        if not re.search(rf"(?<!\d){scenario.seconds}(?!\d)", app):
+            raise Problem(422, "Motion application prompt does not match scenario time",
+                          kind=FailureKind.SEMANTIC)
+        norm_exp = expected.replace("−", "-")
+        if not re.search(rf"(?<![\w.])[+]?{re.escape(pred)}\b", norm_exp):
+            raise Problem(422, "Motion expected answer does not match calculated velocity",
+                          kind=FailureKind.SEMANTIC)
+        if not re.search(r"\b(?:m\s*/\s*s|m\s*s(?:⁻¹|\^-1|-1)|metres per second|meters per second)\b", norm_exp, re.I):
+            raise Problem(422, "Motion expected answer is missing velocity units",
+                          kind=FailureKind.SEMANTIC)
 
 
 def _fresh_task(extra_note: str = "") -> str:

@@ -5,7 +5,7 @@ from typing import Literal
 from pydantic import Field
 
 from .adapters import adapter_for_scenario, get_adapter
-from .materials import Problem, suspicious
+from .materials import Problem, has_invalid_unicode, suspicious
 from .models import Strict
 from .questions import Review
 
@@ -67,7 +67,8 @@ def localize(pair, language, ai=None):
             dict(original=pair.application, translated=translated, term=pair.term), Review)
         if not all(review.model_dump().values()):
             raise Problem(422, "Translation needs review")
-    if (suspicious(translated) or re.search(r"<[^>]+>|https?://", translated)
+    if (has_invalid_unicode(translated)
+            or suspicious(translated) or re.search(r"<[^>]+>|https?://", translated)
             or any(re.search(r"(?<!\w)" + re.escape(term) + r"(?!\w)", translated, re.I)
                    for term in (pair.term, *pair.variants))
             or re.findall(r"[0-9]+%?", translated) != re.findall(r"[0-9]+%?", pair.application)):

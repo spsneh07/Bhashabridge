@@ -80,7 +80,8 @@ test("offline synthetic walkthrough covers all stages without production APIs", 
   await expect(
     page.getByText("Let’s explore the idea and its English term together."),
   ).toBeVisible();
-  await expect(page.getByText("POSSIBLE_MIXED_GAP")).toBeVisible();
+  await expect(page.getByText("Possible mixed gap")).toBeVisible();
+  await expect(page.locator("main")).not.toContainText("POSSIBLE_MIXED_GAP");
   await expect(page.locator(".offline-score").nth(0)).toContainText("0 / 2");
   await expect(page.locator(".offline-score").nth(1)).toContainText("0 / 2");
   await expect(
@@ -147,7 +148,10 @@ test("offline synthetic walkthrough covers all stages without production APIs", 
   await expect(
     page.getByText("The synthetic response fits the idea and its English term."),
   ).toBeVisible();
-  await expect(page.getByText("UNDERSTANDING_DEMONSTRATED")).toBeVisible();
+  await expect(
+    page.getByLabel("Synthetic diagnostic outcome").getByText("Understanding demonstrated"),
+  ).toBeVisible();
+  await expect(page.locator("main")).not.toContainText("UNDERSTANDING_DEMONSTRATED");
   await expect(page.locator(".offline-score").nth(0)).toContainText("2 / 2");
   await expect(page.locator(".offline-score").nth(1)).toContainText("2 / 2");
 

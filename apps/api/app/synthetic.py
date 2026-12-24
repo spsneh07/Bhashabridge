@@ -8,8 +8,9 @@ PACKS = {
                 "toward higher impermeant solute concentration at equal pressure.",
         application_prompt="At equal pressure a membrane passes water only. A has "
                            "1% sugar and B 5%. Which way is net water flow and why?",
-        terminology_prompt="Choose osmosis, evaporation or condensation for net water movement across a "
-                           "selectively permeable membrane due to a solute gradient.",
+        terminology_prompt="Which term names the net movement of water across a "
+                           "selectively permeable membrane due to a solute gradient: "
+                           "osmosis, evaporation or condensation?",
         error_ids=("reversed_gradient",)),
     "derivative": Reference(
         concept_id="derivative", source_id="synthetic:rate",

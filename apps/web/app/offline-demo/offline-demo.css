@@ -53,6 +53,8 @@
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
+  height: auto;
+  min-height: 48px;
 }
 
 .offline-stage-button,

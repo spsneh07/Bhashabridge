@@ -212,6 +212,23 @@ def attach(data: Selection, x_workspace_key: str = Header()):
         prior_sigs = list(setup.get("seen_signatures") or [])[-16:]
         prior_scens = list(setup.get("seen_scenarios") or [])[-16:]
         has_live_key = bool(os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY"))
+        env = os.getenv("BRIDGE_ENV", "development").strip().lower()
+        deployed = (
+            env in {"staging", "production"}
+            or "RENDER" in os.environ
+            or any(
+                os.getenv(k, "").strip().lower() in {"production", "prod", "staging"}
+                for k in ("NODE_ENV", "APP_ENV", "ENVIRONMENT")
+            )
+        )
+        allow_predefined_offline = (env in {"development", "test"}) and not deployed
+        if data.fresh == "auto" and not has_live_key and not allow_predefined_offline:
+            raise Problem(
+                503,
+                "Gemini credentials unavailable",
+                code="provider_configuration",
+                kind=FailureKind.CONFIG,
+            )
         use_fresh = (
             True
             if data.fresh is True

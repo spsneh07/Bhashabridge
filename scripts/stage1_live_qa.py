@@ -1,0 +1,208 @@
+"""Stage 1 Live QA Runner (PREPARED ONLY — NEVER runs live calls without --execute).
+
+Scope: 4 fresh question pairs (osmosis x 2, derivative x 2, English only).
+Enforces:
+- Hard HTTP-attempt cap across ALL calls including retries (default: 16).
+- Independent first-principles academic verification BEFORE comparing stored keys.
+- Early-stop gates on any scientific error, answer leak, placeholder stem, or >1 validation failure.
+- Clear distinction between generation-only vs full-journey provider call costs.
+
+Usage (dry-run, default — zero network calls):
+    python scripts/stage1_live_qa.py
+
+Usage (explicit owner-approved live execution):
+    python scripts/stage1_live_qa.py --execute --max-http-attempts 16
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "apps" / "api"))
+
+from app.content import DEMOS  # noqa: E402
+from app.questions import Gradient, Motion, generate_fresh, validate_dynamic_structure  # noqa: E402
+
+
+STAGE1_PLAN = (
+    ("osmosis", "en", 2),
+    ("derivative", "en", 2),
+)
+
+COST_ESTIMATE = {
+    "generation_only": {
+        "pairs": 4,
+        "expected_calls_per_pair": "2 (1 generate + 1 Review)",
+        "worst_case_calls_per_pair": "4 (2 attempts x [generate + Review])",
+        "total_expected_http_attempts": 8,
+        "total_worst_case_http_attempts": 16,
+    },
+    "full_journey_en": {
+        "pairs": 4,
+        "baseline_generation_max": 4,
+        "baseline_eval_max": "4 (2 axes x [extract + optional span repair])",
+        "lesson_plan_max": "2 (1 plan + 1 schema repair)",
+        "bridgeback_generation_max": 4,
+        "bridgeback_eval_max": 4,
+        "worst_case_per_learner_journey_en": 18,
+        "worst_case_4_journeys_en": 72,
+    },
+    "full_journey_hi_or_hinglish": {
+        "additional_localization_calls_per_generation": "2 (1 translate + 1 Review)",
+        "worst_case_per_learner_journey_non_en": 22,
+    },
+}
+
+
+class HardCapExceeded(RuntimeError):
+    pass
+
+
+@dataclass
+class BoundedGemini:
+    """Thin wrapper around app.live.Gemini enforcing a hard HTTP-attempt cap."""
+
+    inner: object
+    max_attempts: int
+    attempts: int = 0
+    history: list[dict] = field(default_factory=list)
+
+    @property
+    def calls(self):
+        return self.inner.calls
+
+    @property
+    def model(self):
+        return self.inner.model
+
+    def ask(self, task, data, schema):
+        if self.attempts >= self.max_attempts:
+            raise HardCapExceeded(f"Hard HTTP-attempt cap reached ({self.max_attempts})")
+        self.attempts += 1
+        result = self.inner.ask(task, data, schema)
+        self.history.append({"attempt": self.attempts, "schema": schema.__name__})
+        return result
+
+
+def verify_independently(pair) -> list[str]:
+    """First-principles academic checks independent of Gemini Review."""
+    errors: list[str] = []
+    try:
+        validate_dynamic_structure(pair)
+    except Exception as exc:
+        errors.append(f"structure_validation_failed:{exc}")
+        return errors
+
+    if isinstance(pair.scenario, Gradient):
+        g = pair.scenario
+        if not g.water_passes or g.solute_passes or not g.equal_pressure:
+            errors.append("osmosis_invalid_conditions")
+        low, high = sorted(g.concentrations, key=g.concentrations.get)
+        if g.prediction() != high:
+            errors.append(f"osmosis_key_mismatch:expected={high},got={g.prediction()}")
+        if high.casefold() not in pair.expected_application.casefold():
+            errors.append("osmosis_expected_answer_missing_high_label")
+    elif isinstance(pair.scenario, Motion):
+        m = pair.scenario
+        vel = 2 * m.a * m.seconds + m.b
+        if str(vel) != m.prediction():
+            errors.append(f"motion_key_mismatch:expected={vel},got={m.prediction()}")
+        if not re.search(rf"(?<![\w.])[+-]?{re.escape(str(vel))}\b", pair.expected_application):
+            errors.append("motion_expected_answer_missing_velocity")
+    else:
+        errors.append("missing_typed_scenario")
+
+    if "..." in pair.terminology or "…" in pair.terminology:
+        errors.append("terminology_ellipsis_placeholder")
+    return errors
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Stage 1 BhashaBridge live QA runner")
+    parser.add_argument("--execute", action="store_true", help="Actually invoke live Gemini API")
+    parser.add_argument("--max-http-attempts", type=int, default=16, help="Hard HTTP-attempt cap")
+    args = parser.parse_args()
+
+    if not args.execute:
+        print(json.dumps({
+            "mode": "DRY_RUN (zero network calls)",
+            "plan": STAGE1_PLAN,
+            "hard_http_attempt_cap": args.max_http_attempts,
+            "cost_estimate": COST_ESTIMATE,
+            "early_stop_gates": [
+                "Stop immediately on any independent scientific/math key error",
+                "Stop immediately on any answer or target-term leak",
+                "Stop immediately on any placeholder/truncated terminology stem",
+                "Stop if >1 validation failure occurs across the 4 pairs",
+                "Stop when total HTTP attempts reach --max-http-attempts",
+            ],
+        }, indent=2))
+        return 0
+
+    if not (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")):
+        print("ERROR: GEMINI_API_KEY or GOOGLE_API_KEY required for --execute", file=sys.stderr)
+        return 2
+
+    from app.live import Gemini  # local import so dry-run never touches SDK
+
+    total_attempts = 0
+    validation_failures = 0
+    seen_sigs: list[str] = []
+    seen_scens: list[str] = []
+    report: list[dict] = []
+
+    for concept, language, count in STAGE1_PLAN:
+        doc = DEMOS[concept]
+        for idx in range(count):
+            remaining = args.max_http_attempts - total_attempts
+            if remaining <= 0:
+                print("EARLY STOP: hard HTTP-attempt cap reached", file=sys.stderr)
+                return 3
+            bounded = BoundedGemini(Gemini(), max_attempts=remaining)
+            try:
+                pair = generate_fresh(
+                    doc, concept, 1, bounded,
+                    exclude_signatures=seen_sigs,
+                    exclude_scenarios=seen_scens,
+                )
+            except Exception as exc:
+                total_attempts += bounded.attempts
+                validation_failures += 1
+                report.append({"concept": concept, "idx": idx + 1, "language": language, "error": str(exc)})
+                if validation_failures > 1:
+                    print("EARLY STOP: >1 validation failure", file=sys.stderr)
+                    print(json.dumps({"total_attempts": total_attempts, "report": report}, indent=2))
+                    return 4
+                continue
+            total_attempts += bounded.attempts
+            issues = verify_independently(pair)
+            report.append({
+                "concept": concept,
+                "idx": idx + 1,
+                "language": language,
+                "attempts": bounded.attempts,
+                "issues": issues,
+                "scenario": pair.scenario.model_dump() if pair.scenario else None,
+            })
+            if issues:
+                print("EARLY STOP: independent academic check failed", file=sys.stderr)
+                print(json.dumps({"total_attempts": total_attempts, "report": report}, indent=2))
+                return 5
+
+    print(json.dumps({
+        "status": "STAGE1_PASS_PENDING_EDUCATOR_REVIEW",
+        "total_attempts": total_attempts,
+        "pairs_verified": len(report),
+        "report": report,
+    }, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

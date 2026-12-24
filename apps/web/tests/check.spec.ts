@@ -92,11 +92,13 @@ for (const [width, subject, lang] of [
         ),
       ).toBeVisible();
       for (const status of [429, 502, 503]) {
-        await page.route(
-          "**/api/check",
-          (route) => route.fulfill({ status, json: {} }),
-          { times: 1 },
-        );
+        const handler = (route: import("@playwright/test").Route) => {
+          if (route.request().method() === "POST") {
+            return route.fulfill({ status, json: {} });
+          }
+          return route.continue();
+        };
+        await page.route("**/api/check", handler);
         await page
           .getByRole("button", {
             name: status === 429
@@ -105,6 +107,7 @@ for (const [width, subject, lang] of [
           })
           .click();
         await expect(page.locator("main").getByRole("alert")).toBeVisible();
+        await page.unroute("**/api/check", handler);
         expect((await get()).state).toBe("TERMINOLOGY_SUBMITTED");
       }
       await page.reload();

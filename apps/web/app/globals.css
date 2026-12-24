@@ -43,8 +43,30 @@ footer {
 header {
   border-bottom: 1px solid #dfe9ec;
 }
-nav {
-  height: 80px;
+header nav {
+  min-height: 80px;
+  height: auto;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  padding: 12px 0;
+}
+header nav a,
+header nav button {
+  white-space: nowrap;
+}
+@media (max-width: 960px) {
+  header nav {
+    gap: 10px 14px;
+    font-size: 13px;
+  }
+  header nav .brand {
+    font-size: 20px;
+  }
+  header nav .btn {
+    padding: 0 14px;
+    height: 38px;
+    font-size: 13px;
+  }
 }
 .brand,
 .btn,
@@ -83,7 +105,7 @@ li b {
   font-size: 15px;
   transition: background 0.18s;
 }
-nav .btn {
+header nav .btn {
   height: 43px;
   font-size: 14px;
 }

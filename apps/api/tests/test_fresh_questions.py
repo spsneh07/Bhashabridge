@@ -329,3 +329,63 @@ def test_bug009_retries_malformed_stem_and_fails_explicitly_when_exhausted():
         generate_fresh(DEMOS["derivative"], "derivative", 1, exhausted)
     assert exc.value.status == 422
 
+
+@pytest.mark.parametrize("env_value", ["staging", "production"])
+def test_fresh_auto_fails_closed_without_credentials_in_deployed_envs(monkeypatch, env_value):
+    memory = Memory()
+    monkeypatch.setattr(routes, "store", memory)
+    monkeypatch.setenv("BRIDGE_GATEWAY_TOKEN", "x" * 32)
+    monkeypatch.setenv("BRIDGE_ENV", env_value)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
+
+    client = TestClient(app)
+    hdr = {"x-bridge-gateway": "x" * 32}
+    mat = client.post("/v2/materials/demo/osmosis", headers=hdr).json()
+    ws = client.post(
+        "/v2/workspaces",
+        json={"language": "en", "demo": "osmosis"},
+        headers={**hdr, "x-material-key": mat["material_key"]},
+    ).json()
+    res = client.post(
+        "/v2/workspaces/attach",
+        json={"concept": "osmosis", "page": 1, "fresh": "auto"},
+        headers={**hdr, "x-workspace-key": ws["handle"]},
+    )
+    assert res.status_code == 503
+    assert res.json()["code"] == "provider_configuration"
+    assert res.json()["retryable"] is False
+
+
+def test_fresh_auto_does_not_fallback_when_live_key_present_and_provider_fails(monkeypatch):
+    memory = Memory()
+    monkeypatch.setattr(routes, "store", memory)
+    monkeypatch.setenv("BRIDGE_GATEWAY_TOKEN", "x" * 32)
+    monkeypatch.setenv("BRIDGE_ENV", "development")
+    monkeypatch.setenv("GEMINI_API_KEY", "dummy-key-for-test")
+
+    class FailingAI:
+        calls = []
+        model = "mock-gemini"
+
+        def ask(self, *args, **kwargs):
+            raise Problem(503, "Temporary outage", code="provider_failure", kind=FailureKind.UNAVAILABLE)
+
+    monkeypatch.setattr(routes, "Gemini", FailingAI)
+    client = TestClient(app)
+    hdr = {"x-bridge-gateway": "x" * 32}
+    mat = client.post("/v2/materials/demo/osmosis", headers=hdr).json()
+    ws = client.post(
+        "/v2/workspaces",
+        json={"language": "en", "demo": "osmosis"},
+        headers={**hdr, "x-material-key": mat["material_key"]},
+    ).json()
+    res = client.post(
+        "/v2/workspaces/attach",
+        json={"concept": "osmosis", "page": 1, "fresh": "auto"},
+        headers={**hdr, "x-workspace-key": ws["handle"]},
+    )
+    assert res.status_code == 503
+    assert res.json()["code"] == "provider_failure"
+
+

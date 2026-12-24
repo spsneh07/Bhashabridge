@@ -166,6 +166,16 @@ function AttemptCard({
     attempt.finding.outcome === "UNDERSTANDING_DEMONSTRATED"
       ? "The synthetic response fits the idea and its English term."
       : outcomes[attempt.finding.outcome];
+  const outcomeTitle =
+    attempt.finding.outcome === "UNDERSTANDING_DEMONSTRATED"
+      ? "Understanding demonstrated"
+      : attempt.finding.outcome === "POSSIBLE_MIXED_GAP"
+        ? "Possible mixed gap"
+        : attempt.finding.outcome === "POSSIBLE_CONCEPT_GAP"
+          ? "Possible concept gap"
+          : attempt.finding.outcome === "LIKELY_LANGUAGE_GAP"
+            ? "Likely language gap"
+            : "Inconclusive";
   return (
     <section className="panel space-y-4">
       <h2>{title}</h2>
@@ -190,7 +200,7 @@ function AttemptCard({
       </div>
       <div className="offline-outcome" aria-label="Synthetic diagnostic outcome">
         <span>Diagnostic outcome</span>
-        <code>{attempt.finding.outcome}</code>
+        <strong>{outcomeTitle}</strong>
         <p>{outcomeLabel}</p>
       </div>
       <SourceTrace

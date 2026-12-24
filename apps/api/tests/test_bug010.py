@@ -183,3 +183,71 @@ def test_replay_saved_stage1_derivative_fixtures_offline():
     d2_issues = verify_independently(bad_d2)
     assert "invalid_unicode:application" in d2_issues
     assert "invalid_unicode:expected_application" in d2_issues
+
+
+def test_motion_coefficient_mismatch_rejected():
+    wrong_a = _math_pair(
+        a=2, b=3, c=5, seconds=4,
+        app_text="What is the instantaneous velocity at 4 seconds for x = 1t² + 3t + 5, and why?",
+        expected="Derivative gives 19 m/s at 4 s.",
+    )
+    with pytest.raises(Problem) as exc:
+        validate_dynamic_structure(wrong_a)
+    assert "quadratic coefficient" in exc.value.detail.lower()
+
+    wrong_b = _math_pair(
+        a=1, b=3, c=5, seconds=4,
+        app_text="What is the instantaneous velocity at 4 seconds for x = t² + 2t + 5, and why?",
+        expected="Derivative gives 11 m/s at 4 s.",
+    )
+    with pytest.raises(Problem) as exc:
+        validate_dynamic_structure(wrong_b)
+    assert "linear coefficient" in exc.value.detail.lower()
+
+    wrong_c = _math_pair(
+        a=1, b=3, c=5, seconds=4,
+        app_text="What is the instantaneous velocity at 4 seconds for x = t² + 3t + 2, and why?",
+        expected="Derivative gives 11 m/s at 4 s.",
+    )
+    with pytest.raises(Problem) as exc:
+        validate_dynamic_structure(wrong_c)
+    assert "constant term" in exc.value.detail.lower()
+
+
+def test_corrupted_unicode_blocked_in_transfer_and_teaching():
+    from app.models import Application, ConceptScore, Evidence, Finding, Observation, Outcome, TermScore, Thresholds
+    from app.questions import generate_fresh_transfer
+    from app.teaching import verified_pack
+
+    base = _math_pair(a=1, b=3, c=5, seconds=4)
+    corrupted_transfer = _math_pair(
+        a=2, b=1, c=0, seconds=3,
+        app_text="For x(t) = 2t\ufffd + t, what is velocity at 3 s and why?",
+        expected="Derivative gives 13 m/s.",
+    )
+    ai = ScriptedAI([corrupted_transfer.model_dump(), corrupted_transfer.model_dump()])
+    with pytest.raises(Problem) as exc:
+        generate_fresh_transfer(base, DEMOS["derivative"], 1, ai)
+    assert exc.value.status == 422
+
+    bad_pair = _math_pair(
+        a=1, b=3, c=2, seconds=5,
+        app_text="For x(t) = t\x10 + 3t + 2, what is velocity at 5 s and why?",
+    )
+    s = Session(bad_pair, True, language="en", generated=True, state=State.INTERVENTION_READY)
+    s.seen_signatures = ["sig"]
+    s.finding = Finding(
+        concept_id="derivative", concept=ConceptScore(score=2, misconception=None),
+        terminology=TermScore(score=2), outcome=Outcome.UNDERSTANDING_DEMONSTRATED,
+        intervention="extension", clarification=None, source_id=bad_pair.excerpt_id,
+        policy=Thresholds(), provider="mock-gemini",
+    )
+    s.evidence = Evidence(
+        application=Application(status="correct", quote="ok", source_id=bad_pair.excerpt_id, misconception=None),
+        terminology=Observation(status="correct", quote="derivative", source_id=bad_pair.excerpt_id),
+        source_quote=bad_pair.quote,
+    )
+    with pytest.raises(Problem) as exc:
+        verified_pack(s)
+    assert exc.value.status == 422
+

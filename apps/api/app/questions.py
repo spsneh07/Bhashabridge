@@ -295,6 +295,37 @@ def validate_dynamic_structure(pair: Pair) -> None:
         if scenario.a != 0 and not re.search(r"t\s*(?:²|\^2)", app):
             raise Problem(422, "Motion application prompt is missing the quadratic exponent (t²)",
                           kind=FailureKind.SEMANTIC)
+        norm_app = app.replace("−", "-")
+        # Verify displayed quadratic (a), linear (b) and constant (c) coefficients match scenario.
+        if scenario.a != 0:
+            q_match = re.search(r"(?<![\w.])([+-]?\s*\d*)\s*\*?\s*t\s*(?:²|\^2)", norm_app)
+            if q_match:
+                raw_a = q_match.group(1).replace(" ", "")
+                parsed_a = 1 if raw_a in ("", "+") else -1 if raw_a == "-" else int(raw_a)
+                if parsed_a != scenario.a:
+                    raise Problem(422, "Motion application quadratic coefficient does not match scenario",
+                                  kind=FailureKind.SEMANTIC)
+        if scenario.b != 0:
+            sign_b = r"\+" if scenario.b > 0 else r"-"
+            b_pat = (
+                rf"(?:{sign_b})\s*t(?!\s*(?:²|\^2)|[a-zA-Z0-9])"
+                if abs(scenario.b) == 1
+                else rf"(?:{sign_b})\s*{abs(scenario.b)}\s*\*?\s*t(?!\s*(?:²|\^2)|[a-zA-Z0-9])"
+            )
+            if scenario.b > 0 and scenario.a == 0:
+                b_pat = (
+                    r"(?<![\w.])(?:\+\s*)?t(?!\s*(?:²|\^2)|[a-zA-Z0-9])"
+                    if scenario.b == 1
+                    else rf"(?<![\w.])(?:\+\s*)?{scenario.b}\s*\*?\s*t(?!\s*(?:²|\^2)|[a-zA-Z0-9])"
+                )
+            if not re.search(b_pat, norm_app):
+                raise Problem(422, "Motion application linear coefficient does not match scenario",
+                              kind=FailureKind.SEMANTIC)
+        if scenario.c != 0:
+            sign_c = r"\+" if scenario.c > 0 else r"-"
+            if not re.search(rf"{sign_c}\s*{abs(scenario.c)}(?!\s*(?:\*?\s*t|\d|s\b|sec|second|m\b|metre|meter))", norm_app, re.I):
+                raise Problem(422, "Motion application constant term does not match scenario",
+                              kind=FailureKind.SEMANTIC)
         if not re.search(rf"(?<!\d){scenario.seconds}(?!\d)", app):
             raise Problem(422, "Motion application prompt does not match scenario time",
                           kind=FailureKind.SEMANTIC)

@@ -190,9 +190,15 @@ def main() -> int:
     parser.add_argument("--max-http-attempts", type=int, default=16, help="Hard HTTP-attempt cap")
     parser.add_argument("--only-concept", choices=("osmosis", "derivative"), default=None,
                         help="Execute only one concept from STAGE1_PLAN")
+    parser.add_argument("--count", type=int, default=None,
+                        help="Override pair count per selected concept")
     args = parser.parse_args()
 
-    plan = tuple(item for item in STAGE1_PLAN if args.only_concept is None or item[0] == args.only_concept)
+    plan = tuple(
+        (c, lang, args.count if args.count is not None else n)
+        for c, lang, n in STAGE1_PLAN
+        if args.only_concept is None or c == args.only_concept
+    )
 
     if not args.execute:
         print(json.dumps({

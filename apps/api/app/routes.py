@@ -145,7 +145,7 @@ def evaluation_slot(key, action):
 class Selection(Strict):
     concept: str = Field(min_length=1, max_length=100)
     page: int = Field(default=1, ge=1, le=30)
-    fresh: bool = False
+    fresh: bool | Literal["auto"] = False
 
 
 class Start(Strict):
@@ -211,8 +211,14 @@ def attach(data: Selection, x_workspace_key: str = Header()):
         concept = setup["demo"] or data.concept
         prior_sigs = list(setup.get("seen_signatures") or [])[-16:]
         prior_scens = list(setup.get("seen_scenarios") or [])[-16:]
+        has_live_key = bool(os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY"))
+        use_fresh = (
+            True
+            if data.fresh is True
+            else (data.fresh == "auto" and has_live_key)
+        )
         ai = Gemini()
-        if data.fresh:
+        if use_fresh:
             pair = generate_fresh(
                 doc,
                 concept,
@@ -227,7 +233,7 @@ def attach(data: Selection, x_workspace_key: str = Header()):
             generated = doc != DEMOS.get(concept)
         language = setup["language"]
         translated = localize(pair, language, ai if generated else None)
-        if data.fresh:
+        if use_fresh:
             seen_sigs = append_signature(prior_sigs, scenario_signature(pair))
             seen_scens = append_signature(prior_scens, scenario_fingerprint(pair.scenario))
         else:
@@ -245,8 +251,8 @@ def attach(data: Selection, x_workspace_key: str = Header()):
         pending.attach(
             session,
             data.page,
-            seen_signatures=seen_sigs if data.fresh else None,
-            seen_scenarios=seen_scens if data.fresh else None,
+            seen_signatures=seen_sigs if use_fresh else None,
+            seen_scenarios=seen_scens if use_fresh else None,
         )
     return {"sessionKey": x_workspace_key}
 

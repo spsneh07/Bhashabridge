@@ -35,7 +35,7 @@ async function generate(entry: Setup, data: Command) {
   const result = await api<{sessionKey: string}>(
     "workspaces/attach",
     { "X-Workspace-Key": entry.key },
-    { concept, page, fresh: true },
+    { concept, page, fresh: "auto" },
   );
   entry.session = result.sessionKey;
   entry.page = page;

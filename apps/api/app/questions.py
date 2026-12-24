@@ -283,6 +283,47 @@ def validate_dynamic_structure(pair: Pair) -> None:
         if len(vals) != 2 or vals[0] == vals[1] or scenario.prediction() is None:
             raise Problem(422, "Gradient concentrations must differ with a solvable prediction",
                           kind=FailureKind.SEMANTIC)
+        low, high = sorted(scenario.concentrations, key=scenario.concentrations.get)
+        n_low = " ".join(low.replace("_", " ").casefold().split())
+        n_high = " ".join(high.replace("_", " ").casefold().split())
+        norm_app = " ".join(app.replace("_", " ").casefold().split())
+        norm_exp = " ".join(expected.replace("_", " ").casefold().split())
+        esc_low, esc_high = re.escape(n_low), re.escape(n_high)
+        if (
+            not re.search(rf"(?<!\w){esc_low}(?!\w)", norm_app)
+            or not re.search(rf"(?<!\w){esc_high}(?!\w)", norm_app)
+        ):
+            raise Problem(422, "Gradient application prompt does not match scenario labels",
+                          kind=FailureKind.SEMANTIC)
+        for pct in (scenario.concentrations[low], scenario.concentrations[high]):
+            if not re.search(rf"(?<!\d){pct}(?!\d)", app):
+                raise Problem(422, "Gradient application prompt does not match scenario concentrations",
+                              kind=FailureKind.SEMANTIC)
+        if (
+            "left" not in (n_low, n_high)
+            and "right" not in (n_low, n_high)
+            and re.search(r"\b(?:left|right)\s+side\b|\bleft\s+(?:to|→|->)\s+right\b|\bright\s+(?:to|→|->)\s+left\b", norm_exp)
+        ):
+            raise Problem(422, "Gradient expected answer invents left/right labels not in scenario",
+                          kind=FailureKind.SEMANTIC)
+        forward = re.search(
+            rf"(?<!\w)(?:{esc_low}\s+(?:to|toward|towards|→|->)\s+{esc_high}|(?:to|toward|towards)\s+{esc_high})(?!\w)",
+            norm_exp,
+        )
+        reversed_dir = re.search(
+            rf"(?<!\w){esc_high}\s+(?:to|toward|towards|→|->)\s+{esc_low}(?!\w)",
+            norm_exp,
+        )
+        if reversed_dir or not forward:
+            raise Problem(422, "Gradient expected answer must state the correct scenario label direction",
+                          kind=FailureKind.SEMANTIC)
+        if re.search(
+            r"\b(?:toward|towards|to)\s+(?:the\s+)?(?:lower\s+sugar|less\s+sugary|more\s+dilute|lower\s+concentration)\b"
+            r"|\bsugar\s+(?:crosses|moves\s+across|passes\s+through)\b",
+            norm_exp,
+        ):
+            raise Problem(422, "Gradient expected answer contains a contradictory osmosis explanation",
+                          kind=FailureKind.SEMANTIC)
     elif isinstance(scenario, Motion):
         if (scenario.a == 0 and scenario.b == 0) or not 1 <= scenario.seconds <= 20:
             raise Problem(422, "Motion scenario parameters out of supported range",

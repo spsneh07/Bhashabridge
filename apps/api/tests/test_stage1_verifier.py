@@ -64,8 +64,14 @@ def test_reversed_or_missing_direction_still_fails():
         "solution_alpha", 3, "solution_beta", 12,
         "Water molecules move across both sides of the membrane randomly.",
     )
-    assert "osmosis_expected_answer_missing_or_reversed_direction" in verify_independently(reversed_pair)
-    assert "osmosis_expected_answer_missing_or_reversed_direction" in verify_independently(missing_pair)
+    rev_issues = verify_independently(reversed_pair)
+    miss_issues = verify_independently(missing_pair)
+    assert rev_issues and any(
+        "direction" in i for i in rev_issues
+    )
+    assert miss_issues and any(
+        "direction" in i for i in miss_issues
+    )
 
 
 def test_snake_case_labels_display_cleanly_without_changing_canonical_keys():

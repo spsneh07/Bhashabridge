@@ -53,8 +53,12 @@ class Tangent(Strict):
         return self
 
 
-def label(x, y, text):
-    return f'<text x="{x}" y="{y}" fill="#183550" font-size="19" font-family="Arial, sans-serif">{escape(text)}</text>'
+def label(x, y, text, font_size=19):
+    return f'<text x="{x}" y="{y}" fill="#183550" font-size="{font_size}" font-family="Arial, sans-serif">{escape(text)}</text>'
+
+
+def _display_side(raw: str) -> str:
+    return " ".join(raw.replace("_", " ").split())
 
 
 def _format_quadratic(a: int, b: int, c: int) -> str:
@@ -114,7 +118,9 @@ def draw(spec, language):
         ]
         for side, x in ((left, 65), (right_side, 340)):
             n = spec.scenario.concentrations[side]
-            parts.append(label(x, 65, f"{side} · {n}% " + ("sugar", "चीनी", "sugar")[lang]))
+            heading = f"{_display_side(side)} · {n}% " + ("sugar", "चीनी", "sugar")[lang]
+            fsize = 12 if len(heading) > 22 else 15 if len(heading) > 16 else 19
+            parts.append(label(x, 65, heading, font_size=fsize))
             for i in range(8):
                 parts.append(f'<circle cx="{x+53*(i%4)}" cy="{107+130*(i//4)}" r="7" fill="#087bb7"/>')
             squares = n if n <= 10 else max(1, min(10, round(n / 10)))
@@ -130,7 +136,7 @@ def draw(spec, language):
                 ("● Water    ■ Sugar (blocked)", "● पानी    ■ चीनी (रुकी हुई)", "● Paani    ■ Sugar (blocked)")[lang],
             ),
         ]
-        alt += f" · {source_side} → {spec.destination}"
+        alt += f" · {_display_side(source_side)} → {_display_side(spec.destination)}"
     elif isinstance(spec, Tangent):
         s = spec.scenario
         t = s.seconds

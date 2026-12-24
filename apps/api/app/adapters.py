@@ -294,13 +294,18 @@ def _osmosis_focus_prompts(language: str, scenario: Gradient | None = None) -> d
     }
 
 
+def _display_side(raw: str) -> str:
+    return " ".join(raw.replace("_", " ").split())
+
+
 def _osmosis_reflection(language: str, scenario: Gradient | None = None) -> str:
     low, high, _, _ = _osmosis_sides(scenario)
+    d_low, d_high = _display_side(low), _display_side(high)
     return _local(
         language,
-        f"If {low} and {high} exchanged solutions, which way would you draw the net arrow? Why?",
-        f"अगर {low} और {high} के घोल बदल दें तो शुद्ध बहाव का तीर किस ओर बनाएँगे? क्यों?",
-        f"{low} aur {high} ke solutions swap karein toh net arrow kis taraf banayenge? Kyun?",
+        f"If {d_low} and {d_high} exchanged solutions, which way would you draw the net arrow? Why?",
+        f"अगर {d_low} और {d_high} के घोल बदल दें तो शुद्ध बहाव का तीर किस ओर बनाएँगे? क्यों?",
+        f"{d_low} aur {d_high} ke solutions swap karein toh net arrow kis taraf banayenge? Kyun?",
     )
 
 
@@ -369,15 +374,17 @@ def _osmosis_blocks(
     s1, s2 = sides[0], sides[1]
     c1, c2 = g.concentrations[s1], g.concentrations[s2]
     low, high, c_low, c_high = _osmosis_sides(g)
+    ds1, ds2 = _display_side(s1), _display_side(s2)
+    dlow, dhigh = _display_side(low), _display_side(high)
     if mode == "story":
         return (
             [
                 (
                     setting
                     + tr(
-                        f", Mira must label the water arrow on a poster. {s1} holds {c1}% sugar and {s2} holds {c2}%. Her partner draws two arrows because water crosses both ways. Can both be right?",
-                        f" मीरा को पोस्टर पर पानी की दिशा दिखानी है। {s1} में {c1}% और {s2} में {c2}% चीनी है। उसका साथी दोनों ओर तीर बनाता है क्योंकि पानी दोनों ओर जाता है। क्या दोनों सही हैं?",
-                        f", Mira ko poster par water flow dikhana hai. {s1} mein {c1}% aur {s2} mein {c2}% sugar hai. Uska partner dono taraf arrows banata hai kyunki paani dono taraf jaata hai. Kya dono sahi hain?",
+                        f", Mira must label the water arrow on a poster. {ds1} holds {c1}% sugar and {ds2} holds {c2}%. Her partner draws two arrows because water crosses both ways. Can both be right?",
+                        f" मीरा को पोस्टर पर पानी की दिशा दिखानी है। {ds1} में {c1}% और {ds2} में {c2}% चीनी है। उसका साथी दोनों ओर तीर बनाता है क्योंकि पानी दोनों ओर जाता है। क्या दोनों सही हैं?",
+                        f", Mira ko poster par water flow dikhana hai. {ds1} mein {c1}% aur {ds2} mein {c2}% sugar hai. Uska partner dono taraf arrows banata hai kyunki paani dono taraf jaata hai. Kya dono sahi hain?",
                     ),
                     "rule example",
                     "illustration",
@@ -385,9 +392,9 @@ def _osmosis_blocks(
                 ),
                 (
                     tr(
-                        f"Mira checks the membrane. Sugar stays put. At equal pressure and temperature, more water initially crosses toward {high}, the more concentrated solution.",
-                        f"मीरा झिल्ली जाँचती है। चीनी पार नहीं होती। समान दबाव और तापमान पर शुरू में अधिक पानी गाढ़े घोल {high} की ओर जाता है।",
-                        f"Mira membrane check karti hai. Sugar paar nahi hoti. Same pressure aur temperature par shuru mein zyada paani concentrated solution {high} ki taraf jaata hai.",
+                        f"Mira checks the membrane. Sugar stays put. At equal pressure and temperature, more water initially crosses toward {dhigh}, the more concentrated solution.",
+                        f"मीरा झिल्ली जाँचती है। चीनी पार नहीं होती। समान दबाव और तापमान पर शुरू में अधिक पानी गाढ़े घोल {dhigh} की ओर जाता है।",
+                        f"Mira membrane check karti hai. Sugar paar nahi hoti. Same pressure aur temperature par shuru mein zyada paani concentrated solution {dhigh} ki taraf jaata hai.",
                     ),
                     "rule example",
                     "fact",
@@ -395,9 +402,9 @@ def _osmosis_blocks(
                 ),
                 (
                     tr(
-                        f"She keeps both arrows for individual crossings and draws one bold arrow {low} → {high} for the difference. That net movement is osmosis.",
-                        f"वह अलग-अलग अणुओं के लिए दोनों तीर रखती है और अंतर दिखाने के लिए मोटा तीर {low} → {high} बनाती है। यही शुद्ध बहाव osmosis है।",
-                        f"Woh individual crossings ke dono arrows rakhti hai aur difference ke liye bold arrow {low} → {high} banati hai. Ye net movement osmosis hai.",
+                        f"She keeps both arrows for individual crossings and draws one bold arrow {dlow} → {dhigh} for the difference. That net movement is osmosis.",
+                        f"वह अलग-अलग अणुओं के लिए दोनों तीर रखती है और अंतर दिखाने के लिए मोटा तीर {dlow} → {dhigh} बनाती है। यही शुद्ध बहाव osmosis है।",
+                        f"Woh individual crossings ke dono arrows rakhti hai aur difference ke liye bold arrow {dlow} → {dhigh} banati hai. Ye net movement osmosis hai.",
                     ),
                     "rule example",
                     "worked",
@@ -421,9 +428,9 @@ def _osmosis_blocks(
                 ),
                 (
                     tr(
-                        f"Read the percentages above the chambers. {high} has {c_high}% sugar compared with {c_low}% in {low}.",
-                        f"ऊपर के प्रतिशत देखें। {high} में {c_high}% और {low} में {c_low}% चीनी है।",
-                        f"Upar percentages dekhein. {high} mein {c_high}% aur {low} mein {c_low}% sugar hai.",
+                        f"Read the percentages above the chambers. {dhigh} has {c_high}% sugar compared with {c_low}% in {dlow}.",
+                        f"ऊपर के प्रतिशत देखें। {dhigh} में {c_high}% और {dlow} में {c_low}% चीनी है।",
+                        f"Upar percentages dekhein. {dhigh} mein {c_high}% aur {dlow} mein {c_low}% sugar hai.",
                     ),
                     "example",
                     "fact",
@@ -431,9 +438,9 @@ def _osmosis_blocks(
                 ),
                 (
                     tr(
-                        f"The arrow shows osmosis toward {high} at equal pressure. Some water still moves back toward {low}.",
-                        f"समान दबाव पर तीर {high} की ओर osmosis दिखाता है। कुछ पानी {low} की ओर भी जाता है।",
-                        f"Equal pressure par arrow {high} ki taraf osmosis dikhata hai. Kuch paani {low} ki taraf bhi jaata hai.",
+                        f"The arrow shows osmosis toward {dhigh} at equal pressure. Some water still moves back toward {dlow}.",
+                        f"समान दबाव पर तीर {dhigh} की ओर osmosis दिखाता है। कुछ पानी {dlow} की ओर भी जाता है।",
+                        f"Equal pressure par arrow {dhigh} ki taraf osmosis dikhata hai. Kuch paani {dlow} ki taraf bhi jaata hai.",
                     ),
                     "rule example",
                     "fact",
@@ -462,9 +469,9 @@ def _osmosis_blocks(
             ),
             (
                 tr(
-                    f"Compare the sugar concentrations. {s1} has {c1}% and {s2} has {c2}%.",
-                    f"चीनी की मात्रा की तुलना करें। {s1} में {c1}% और {s2} में {c2}% है।",
-                    f"Sugar concentration compare karo. {s1} mein {c1}% aur {s2} mein {c2}% hai.",
+                    f"Compare the sugar concentrations. {ds1} has {c1}% and {ds2} has {c2}%.",
+                    f"चीनी की मात्रा की तुलना करें। {ds1} में {c1}% और {ds2} में {c2}% है।",
+                    f"Sugar concentration compare karo. {ds1} mein {c1}% aur {ds2} mein {c2}% hai.",
                 ),
                 "example",
                 "fact",
@@ -482,9 +489,9 @@ def _osmosis_blocks(
             ),
             (
                 tr(
-                    f"More water crosses toward the higher concentration in {high}, so net flow is {low} → {high}.",
-                    f"{high} में अधिक चीनी है, इसलिए शुद्ध बहाव {low} → {high} है।",
-                    f"{high} mein zyada sugar hai, isliye net flow {low} → {high} hai.",
+                    f"More water crosses toward the higher concentration in {dhigh}, so net flow is {dlow} → {dhigh}.",
+                    f"{dhigh} में अधिक चीनी है, इसलिए शुद्ध बहाव {dlow} → {dhigh} है।",
+                    f"{dhigh} mein zyada sugar hai, isliye net flow {dlow} → {dhigh} hai.",
                 ),
                 "rule example",
                 "worked",

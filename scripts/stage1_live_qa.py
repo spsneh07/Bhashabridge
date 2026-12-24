@@ -27,7 +27,15 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "apps" / "api"))
 
 from app.content import DEMOS  # noqa: E402
-from app.questions import Gradient, Motion, generate_fresh, validate_dynamic_structure  # noqa: E402
+from app.questions import (  # noqa: E402
+    Gradient,
+    Motion,
+    append_signature,
+    generate_fresh,
+    scenario_fingerprint,
+    scenario_signature,
+    validate_dynamic_structure,
+)
 
 
 STAGE1_PLAN = (
@@ -66,12 +74,37 @@ class HardCapExceeded(RuntimeError):
 
 @dataclass
 class BoundedGemini:
-    """Thin wrapper around app.live.Gemini enforcing a hard HTTP-attempt cap."""
+    """Thin wrapper around app.live.Gemini enforcing a hard HTTP-attempt cap.
+
+    Wraps BOTH ``ask()`` and ``inner.generate()`` so internal transient retries
+    inside ``Gemini.generate()`` are counted and strictly capped.
+    """
 
     inner: object
     max_attempts: int
     attempts: int = 0
     history: list[dict] = field(default_factory=list)
+
+    def __post_init__(self):
+        orig_generate = self.inner.generate
+        orig_request = getattr(self.inner, "_request", None)
+
+        def capped_generate(client, **kwargs):
+            if client is not None:
+                if self.attempts >= self.max_attempts:
+                    raise HardCapExceeded(f"Hard HTTP-attempt cap reached ({self.max_attempts})")
+                self.attempts += 1
+            return orig_generate(client, **kwargs)
+
+        async def capped_request(**kwargs):
+            if self.attempts >= self.max_attempts:
+                raise HardCapExceeded(f"Hard HTTP-attempt cap reached ({self.max_attempts})")
+            self.attempts += 1
+            return await orig_request(**kwargs)
+
+        self.inner.generate = capped_generate
+        if orig_request is not None:
+            self.inner._request = capped_request
 
     @property
     def calls(self):
@@ -84,10 +117,22 @@ class BoundedGemini:
     def ask(self, task, data, schema):
         if self.attempts >= self.max_attempts:
             raise HardCapExceeded(f"Hard HTTP-attempt cap reached ({self.max_attempts})")
-        self.attempts += 1
+        before = self.attempts
         result = self.inner.ask(task, data, schema)
-        self.history.append({"attempt": self.attempts, "schema": schema.__name__})
+        call_meta = self.inner.calls[-1] if self.inner.calls else {}
+        self.history.append({
+            "http_attempts_delta": self.attempts - before,
+            "total_in_pair": self.attempts,
+            "schema": schema.__name__,
+            "latency_ms": call_meta.get("latency_ms"),
+            "tokens": call_meta.get("tokens"),
+            "model": call_meta.get("model"),
+        })
         return result
+
+
+def _norm_label(text: str) -> str:
+    return " ".join(text.replace("_", " ").casefold().split())
 
 
 def verify_independently(pair) -> list[str]:
@@ -106,8 +151,18 @@ def verify_independently(pair) -> list[str]:
         low, high = sorted(g.concentrations, key=g.concentrations.get)
         if g.prediction() != high:
             errors.append(f"osmosis_key_mismatch:expected={high},got={g.prediction()}")
-        if high.casefold() not in pair.expected_application.casefold():
-            errors.append("osmosis_expected_answer_missing_high_label")
+        norm_expected = _norm_label(pair.expected_application)
+        n_low, n_high = re.escape(_norm_label(low)), re.escape(_norm_label(high))
+        forward = re.search(
+            rf"(?<!\w)(?:{n_low}\s+(?:to|toward|towards|→|->)\s+{n_high}|(?:to|toward|towards)\s+{n_high})(?!\w)",
+            norm_expected,
+        )
+        reversed_dir = re.search(
+            rf"(?<!\w){n_high}\s+(?:to|toward|towards|→|->)\s+{n_low}(?!\w)",
+            norm_expected,
+        )
+        if reversed_dir or not forward:
+            errors.append("osmosis_expected_answer_missing_or_reversed_direction")
     elif isinstance(pair.scenario, Motion):
         m = pair.scenario
         vel = 2 * m.a * m.seconds + m.b
@@ -127,12 +182,16 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Stage 1 BhashaBridge live QA runner")
     parser.add_argument("--execute", action="store_true", help="Actually invoke live Gemini API")
     parser.add_argument("--max-http-attempts", type=int, default=16, help="Hard HTTP-attempt cap")
+    parser.add_argument("--only-concept", choices=("osmosis", "derivative"), default=None,
+                        help="Execute only one concept from STAGE1_PLAN")
     args = parser.parse_args()
+
+    plan = tuple(item for item in STAGE1_PLAN if args.only_concept is None or item[0] == args.only_concept)
 
     if not args.execute:
         print(json.dumps({
             "mode": "DRY_RUN (zero network calls)",
-            "plan": STAGE1_PLAN,
+            "plan": plan,
             "hard_http_attempt_cap": args.max_http_attempts,
             "cost_estimate": COST_ESTIMATE,
             "early_stop_gates": [
@@ -157,7 +216,7 @@ def main() -> int:
     seen_scens: list[str] = []
     report: list[dict] = []
 
-    for concept, language, count in STAGE1_PLAN:
+    for concept, language, count in plan:
         doc = DEMOS[concept]
         for idx in range(count):
             remaining = args.max_http_attempts - total_attempts
@@ -174,21 +233,46 @@ def main() -> int:
             except Exception as exc:
                 total_attempts += bounded.attempts
                 validation_failures += 1
-                report.append({"concept": concept, "idx": idx + 1, "language": language, "error": str(exc)})
+                report.append({
+                    "concept": concept,
+                    "idx": idx + 1,
+                    "language": language,
+                    "http_attempts": bounded.attempts,
+                    "calls": bounded.history,
+                    "model": bounded.model,
+                    "error_type": type(exc).__name__,
+                    "error": getattr(exc, "detail", str(exc)),
+                })
+                if isinstance(exc, HardCapExceeded):
+                    print("EARLY STOP: hard HTTP-attempt cap reached", file=sys.stderr)
+                    print(json.dumps({"total_attempts": total_attempts, "report": report}, indent=2))
+                    return 3
                 if validation_failures > 1:
                     print("EARLY STOP: >1 validation failure", file=sys.stderr)
                     print(json.dumps({"total_attempts": total_attempts, "report": report}, indent=2))
                     return 4
                 continue
             total_attempts += bounded.attempts
+            seen_sigs = append_signature(seen_sigs, scenario_signature(pair))
+            seen_scens = append_signature(seen_scens, scenario_fingerprint(pair.scenario))
             issues = verify_independently(pair)
             report.append({
                 "concept": concept,
                 "idx": idx + 1,
                 "language": language,
-                "attempts": bounded.attempts,
+                "http_attempts": bounded.attempts,
+                "calls": bounded.history,
+                "model": bounded.model,
                 "issues": issues,
                 "scenario": pair.scenario.model_dump() if pair.scenario else None,
+                "application": pair.application,
+                "terminology": pair.terminology,
+                "expected_application": pair.expected_application,
+                "term": pair.term,
+                "variants": pair.variants,
+                "misconceptions": pair.misconceptions,
+                "excerpt_id": pair.excerpt_id,
+                "quote": pair.quote,
             })
             if issues:
                 print("EARLY STOP: independent academic check failed", file=sys.stderr)

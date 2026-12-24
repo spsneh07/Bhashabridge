@@ -103,6 +103,9 @@ def test_canonical_key_solvers_for_gradient_and_motion():
 
 
 def test_generate_fresh_canonicalizes_before_review_and_does_not_mask_hallucinations():
+    # Reset module cursor check via fresh sample matching the exact call
+    import app.adapters as _adapters
+    _adapters._OSMOSIS_CURSOR = 0
     g = get_adapter("osmosis").sample_scenario(())
     (l1, c1), (l2, c2) = list(g.concentrations.items())
     low, high = sorted(g.concentrations, key=g.concentrations.get)
@@ -116,6 +119,7 @@ def test_generate_fresh_canonicalizes_before_review_and_does_not_mask_hallucinat
     assert review_payload["expected_application"] == pair.expected_application
 
     # Saved failed Stage 2A fixture (hallucinated left/right) is STILL rejected BEFORE canonicalization
+    _adapters._OSMOSIS_CURSOR = 0
     bad = _bio_raw(
         l1, c1, l2, c2,
         expected=f"Net water movement will occur from the left side containing the {c_low}% sugar solution "

@@ -141,6 +141,7 @@ def generate(doc: Document, concept, page_number, ai):
             "three options in this same string, formatted 'Which ...? A) ... B) ... C) ...'. "
             "Use three terms found in source.text, including the exact target term. "
             "expected_application: worked answer with reasoning to application ONLY. "
+        "For Motion, always include explicit velocity units in m/s (e.g., '11 m/s'). "
             "term: correct English option without letter. variants: include term itself, "
             "no distractors. misconceptions: map short snake_case IDs to errors. "
             "rubric: criteria for both dimensions. Copy concept and excerpt_id exactly. "
@@ -224,7 +225,7 @@ def is_duplicate(
     return fp is not None and fp in set(seen_scenarios)
 
 
-def validate_dynamic_structure(pair: Pair) -> None:
+def validate_dynamic_structure(pair: Pair, *, require_raw_units: bool = True) -> None:
     """Strict structural, anti-leakage and scientific validation for freshly generated pairs."""
     app = pair.application.strip()
     if len(app) < 15 or not app.endswith("?"):
@@ -383,7 +384,10 @@ def validate_dynamic_structure(pair: Pair) -> None:
         if not re.search(rf"(?<![\w.])[+]?{re.escape(pred)}\b", norm_exp):
             raise Problem(422, "Motion expected answer does not match calculated velocity",
                           kind=FailureKind.SEMANTIC)
-        if not re.search(r"\b(?:m\s*/\s*s|m\s*s(?:⁻¹|\^-1|-1)|metres per second|meters per second)\b", norm_exp, re.I):
+        if re.search(r"\b(?:km\s*/\s*h|mph|cm\s*/\s*s|m\s*/\s*s\s*(?:²|\^2))\b", norm_exp, re.I):
+            raise Problem(422, "Motion expected answer has incorrect velocity units",
+                          kind=FailureKind.SEMANTIC)
+        if require_raw_units and not re.search(r"\b(?:m\s*/\s*s|m\s*s(?:⁻¹|\^-1|-1)|metres per second|meters per second)\b", norm_exp, re.I):
             raise Problem(422, "Motion expected answer is missing velocity units",
                           kind=FailureKind.SEMANTIC)
 
@@ -406,6 +410,7 @@ def _fresh_task(extra_note: str = "") -> str:
         "target term inside the question stem. Use three terms found in source.text, with the "
         "exact target term appearing once among the three options and two clear distractors. "
         "expected_application: worked answer with reasoning to application ONLY. "
+        "For Motion, always include explicit velocity units in m/s (e.g., '11 m/s'). "
         "term: correct English option without letter. variants: include term itself, "
         "no distractors. misconceptions: map short snake_case IDs to errors. "
         "rubric: criteria for both dimensions. Copy concept and excerpt_id exactly. "
@@ -449,7 +454,11 @@ def generate_fresh(
     seen_scens = set(exclude_scenarios)
     from .adapters import adapter_for_scenario, get_adapter
     concept_adapter = get_adapter(concept)
-    required_scenario = concept_adapter.sample_scenario(seen_scens) if concept_adapter is not None else None
+    required_scenario = (
+        concept_adapter.sample_scenario(seen_scens, advance=True)
+        if concept_adapter is not None
+        else None
+    )
     authoritative_answer = (
         concept_adapter.canonical_expected_application(required_scenario)
         if concept_adapter is not None and required_scenario is not None
@@ -508,7 +517,15 @@ def generate_fresh(
                     kind=FailureKind.SEMANTIC,
                 )
             check(pair, page, concept)
-            validate_dynamic_structure(pair)
+            # When an adapter supplies an authoritative canonical key with exact m/s units,
+            # allow omitting units in the redundant raw key while STILL strictly rejecting
+            # incorrect units (km/h, m/s², etc.), wrong values, wrong signs or mutations.
+            raw_adapter = adapter_for_scenario(pair.scenario)
+            has_canonical = (
+                raw_adapter is not None
+                and raw_adapter.canonical_expected_application(pair.scenario) is not None
+            )
+            validate_dynamic_structure(pair, require_raw_units=not has_canonical)
             if is_duplicate(pair, seen_sigs, seen_scens):
                 raise Problem(
                     422,

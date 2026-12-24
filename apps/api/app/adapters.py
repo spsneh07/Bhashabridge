@@ -554,12 +554,17 @@ def _scenario_fp(payload: dict) -> str:
     return hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()).hexdigest()[:20]
 
 
-def _osmosis_sample_scenario(exclude_fingerprints: Iterable[str] = ()) -> Gradient:
+_OSMOSIS_CURSOR = 0
+
+
+def _osmosis_sample_scenario(exclude_fingerprints: Iterable[str] = (), *, advance: bool = False) -> Gradient:
+    global _OSMOSIS_CURSOR
     excluded = set(exclude_fingerprints)
-    offset = len(excluded)
-    for i in range(len(_OSMOSIS_LABEL_PAIRS) * len(_OSMOSIS_CONC_PAIRS)):
-        idx = (offset + i) % len(_OSMOSIS_LABEL_PAIRS)
-        cidx = (offset * 3 + i) % len(_OSMOSIS_CONC_PAIRS)
+    total = len(_OSMOSIS_LABEL_PAIRS) * len(_OSMOSIS_CONC_PAIRS)
+    start = _OSMOSIS_CURSOR
+    for i in range(total):
+        idx = (start + i) % len(_OSMOSIS_LABEL_PAIRS)
+        cidx = (start * 3 + i) % len(_OSMOSIS_CONC_PAIRS)
         l1, l2 = _OSMOSIS_LABEL_PAIRS[idx]
         c1, c2 = _OSMOSIS_CONC_PAIRS[cidx]
         conc = {l1: c1, l2: c2}
@@ -571,6 +576,8 @@ def _osmosis_sample_scenario(exclude_fingerprints: Iterable[str] = ()) -> Gradie
             "equal_pressure": True,
         })
         if fp not in excluded:
+            if advance:
+                _OSMOSIS_CURSOR = (start + i + 1) % total
             return Gradient(concentrations=conc, water_passes=True, solute_passes=False, equal_pressure=True)
     l1, l2 = _OSMOSIS_LABEL_PAIRS[0]
     return Gradient(concentrations={l1: 2, l2: 9}, water_passes=True, solute_passes=False, equal_pressure=True)
@@ -985,13 +992,20 @@ _MOTION_TUPLES = (
 )
 
 
-def _derivative_sample_scenario(exclude_fingerprints: Iterable[str] = ()) -> Motion:
+_MOTION_CURSOR = 0
+
+
+def _derivative_sample_scenario(exclude_fingerprints: Iterable[str] = (), *, advance: bool = False) -> Motion:
+    global _MOTION_CURSOR
     excluded = set(exclude_fingerprints)
-    offset = len(excluded)
-    for i in range(len(_MOTION_TUPLES)):
-        a, b, c, seconds = _MOTION_TUPLES[(offset + i) % len(_MOTION_TUPLES)]
+    total = len(_MOTION_TUPLES)
+    start = _MOTION_CURSOR
+    for i in range(total):
+        a, b, c, seconds = _MOTION_TUPLES[(start + i) % total]
         fp = _scenario_fp({"kind": "motion", "a": a, "b": b, "c": c, "seconds": seconds})
         if fp not in excluded:
+            if advance:
+                _MOTION_CURSOR = (start + i + 1) % total
             return Motion(a=a, b=b, c=c, seconds=seconds)
     return Motion(a=1, b=2, c=1, seconds=4)
 

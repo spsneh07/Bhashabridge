@@ -1,0 +1,953 @@
+"""Typed ConceptAdapter registry for subject-specific assessment and teaching logic.
+
+Active adapters migrate the verified osmosis (Biology) and derivative (Mathematics)
+flows with zero behavior change. Future Phase 5D subjects are registered as
+typed extension-point descriptors in ``PLANNED_CONCEPTS`` only.
+"""
+from dataclasses import dataclass
+import re
+from fractions import Fraction
+from typing import Any, Callable, Literal
+
+from .content import BIO, DEMOS, MATH
+from .diagrams import Membrane, Tangent
+from .materials import Document
+from .questions import Gradient, Motion, Pair, RUBRIC
+from .synthetic import PACKS
+
+SubjectArea = Literal[
+    "biology",
+    "mathematics",
+    "physics",
+    "chemistry",
+    "computer_science",
+    "economics",
+]
+
+_NUMBER = r"[+-]?\d{1,12}(?:\.\d{1,8})?"
+_SPEED = r"m\s*(?:/\s*s|s(?:⁻¹|\^-1|-1))"
+_CORRECTION = re.compile(
+    r"(?:\b(?:correction|i meant|i mean|actually|sudhar)\b|सुधार|मेरा मतलब)\s*[:,]?\s*",
+    re.I,
+)
+
+
+def _local(language: str, en: Any, hi: Any, hinglish: Any) -> Any:
+    return (en, hi, hinglish)[("en", "hi", "hinglish").index(language)]
+
+
+def _destination(raw: str, labels: list[str]) -> str | None:
+    """Match a complete destination or route, never a substring of a claim."""
+    value = " ".join(raw.strip(" .।!").split()).casefold()
+    if value == "none":
+        return "none"
+    for end in labels:
+        name = end.casefold()
+        if value in {
+            name,
+            f"to {name}",
+            f"toward {name}",
+            f"towards {name}",
+            f"{name} की ओर",
+            f"{name} की तरफ",
+            f"{name} में",
+            f"{name} ki taraf",
+            f"{name} ki or",
+            f"{name} ki aur",
+        }:
+            return end
+        for start in labels:
+            if start != end and re.fullmatch(
+                re.escape(start.casefold()) + r"(?:\s+(?:to|से|se)\s+|\s*(?:→|->)\s*)" + re.escape(name),
+                value,
+            ):
+                return end
+    return None
+
+
+def _number(raw: str) -> Fraction | None:
+    """Bounded signed decimal or a single exact numeric ratio."""
+    match = re.fullmatch(rf"({_NUMBER})(?:\s*/\s*({_NUMBER}))?", raw.strip())
+    if match:
+        denominator = Fraction(match[2] or "1")
+        if denominator:
+            return Fraction(match[1]) / denominator
+    return None
+
+
+def _velocity(raw: str) -> Fraction | None:
+    literal = raw.replace("−", "-").strip().rstrip(".।!")
+    literal = re.sub(rf"\s*{_SPEED}$", "", literal)
+    parts = literal.split("=")
+    if parts[0].strip().casefold() in {"v", "velocity", "वेग", "veg"}:
+        parts = parts[1:]
+    if not 1 <= len(parts) <= 3:
+        return None
+    result = _number(parts[-1])
+    if result is not None and all(_number(part) == result for part in parts[:-1]):
+        return result
+    return None
+
+
+def _motion_conflict(text: str, span: str, literal: Fraction) -> bool:
+    active = _CORRECTION.split(text)[-1].replace("−", "-")
+    if not active.strip() or span.replace("−", "-") not in active:
+        return True
+    denied = r"(?:not|never|nahin?|नहीं|नही)"
+    quantity = rf"{_NUMBER}(?:\s*/\s*{_NUMBER})?"
+    for match in re.finditer(rf"(?<![\w./])({quantity})\s*({_SPEED})?(?![\d/])", active):
+        if not match[2] and _number(match[1]) != literal:
+            continue
+        if (
+            re.search(rf"(?<!\w){denied}\s+$", active[: match.start()], re.I)
+            or re.match(rf"\s*{denied}(?!\w)", active[match.end() :], re.I)
+        ):
+            return True
+    if re.search(rf"{_NUMBER}\s*(?:km/h|mph|m/s(?:²|\^?2)|cm/s)\b", active):
+        return True
+    values = re.findall(rf"(?<![\d./])({_NUMBER}(?:\s*/\s*{_NUMBER})?)\s*{_SPEED}(?![\w/])", active)
+    values.extend(
+        re.findall(
+            rf"\b(?:v|velocity|veg|वेग)\s*(?:is|=|:)\s*({_NUMBER})(?=\s*(?:$|[,;।!]|[.](?:$|\s)|or\b|but\b))",
+            active,
+            re.I,
+        )
+    )
+    return any(_number(v) != literal for v in values)
+
+
+@dataclass(frozen=True)
+class ScenarioVerdict:
+    """Outcome of adapter-specific scenario verification."""
+
+    override: Literal["ambiguous", "contradictory"] | None = None
+    correct: bool | None = None
+
+
+@dataclass(frozen=True)
+class PlannedConcept:
+    """Typed extension-point descriptor for future Phase 5D subject adapters."""
+
+    concept_id: str
+    subject: SubjectArea
+    title: str
+    scenario_model: str
+    diagram_kind: str
+    core_misconceptions: tuple[str, ...]
+    status: Literal["planned"] = "planned"
+
+
+@dataclass(frozen=True)
+class ConceptAdapter:
+    """Complete subject-specific contract for a verified diagnostic concept."""
+
+    concept_id: str
+    subject: SubjectArea
+    title: str
+    document: Document
+    scenario_type: type[Gradient] | type[Motion]
+    misconception_ids: tuple[str, ...]
+    diagram_kind: str | None
+    build_predefined_pair: Callable[[], Pair]
+    localized_application: Callable[[str], str]
+    clarification_terminology: Callable[[str, Any], str]
+    clarification_application: Callable[[str, str], str]
+    passage_excerpt: Callable[[str, bool], str | None]
+    rule_context: Callable[[str], str | None]
+    verify_verdict: Callable[[Any, Any, str | None], ScenarioVerdict]
+    lesson_excerpts: Callable[[str], dict[str, str]]
+    focus_prompts: Callable[[str], dict[str, str]]
+    reflection_prompt: Callable[[str], str]
+    term_lesson_text: Callable[[str], str]
+    term_contrasts: Callable[[str], dict[str, str]]
+    rule_summary: Callable[[str], str]
+    extension_exercise: Callable[[str], str]
+    build_diagram: Callable[[Any], Membrane | Tangent]
+    build_lesson_blocks: Callable[[str, str, str], tuple[list[tuple[str, str, str, str | None]], dict[str, Any]]]
+    build_transfer_pair: Callable[[Pair, str], Pair]
+    offline_transfer_verdict: Callable[[Any, str], tuple[str, str | None] | None]
+
+
+# --- Osmosis (Biology) ---
+
+
+def _osmosis_pair() -> Pair:
+    pack = PACKS["osmosis"]
+    page = DEMOS["osmosis"].pages[0]
+    return Pair(
+        scenario=Gradient(
+            concentrations={"A": 1, "B": 5},
+            water_passes=True,
+            solute_passes=False,
+            equal_pressure=True,
+        ),
+        concept="osmosis",
+        application=pack.application_prompt,
+        terminology=pack.terminology_prompt.replace("condensation", "filtration"),
+        expected_application="A to B because B has more sugar.",
+        term="osmosis",
+        variants=["osmosis", "osmozis", "ऑस्मोसिस"],
+        misconceptions={
+            "reversed_gradient": "Water moves to lower sugar",
+            "solute_crosses": "Sugar crosses the membrane",
+        },
+        rubric=RUBRIC,
+        excerpt_id=page.excerpt_id,
+        quote=page.text,
+    )
+
+
+def _osmosis_localized_application(language: str) -> str:
+    return {
+        "hi": "समान दबाव पर एक झिल्ली से केवल पानी गुजर सकता है। A में 1% और B में 5% चीनी है। पानी का शुद्ध बहाव किस दिशा में होगा और क्यों?",
+        "hinglish": "Equal pressure par membrane se sirf paani guzar sakta hai. A mein 1% aur B mein 5% sugar hai. Paani ka net flow kis taraf hoga aur kyun?",
+    }[language]
+
+
+def _osmosis_clarification_terminology(language: str, evidence: Any) -> str:
+    return {
+        "hi": "इस स्थिति में पानी की गति को अंग्रेज़ी में क्या कहते हैं?",
+        "hinglish": "Is situation mein paani ki movement ka English term kya hai?",
+    }.get(language, "What English term names the water movement in this scenario?")
+
+
+def _osmosis_clarification_application(language: str, status: str) -> str:
+    if status == "contradictory":
+        return {
+            "hi": "पानी के शुद्ध बहाव के बारे में आपका अंतिम अनुमान क्या है? कारण बताएं।",
+            "hinglish": "Net water flow ke liye aapki final prediction kya hai? Reason batayein.",
+        }.get(language, "What is your final prediction for net water flow? Explain your choice.")
+    return {
+        "hi": "पानी के शुद्ध बहाव के बारे में आपका अनुमान क्या है और क्यों?",
+        "hinglish": "Net water flow ke baare mein aapki prediction kya hai aur kyun?",
+    }.get(language, "What do you predict for net water flow, and why?")
+
+
+def _osmosis_passage(quote: str, applied: bool) -> str | None:
+    if quote == BIO:
+        return BIO[BIO.index("A selectively") : BIO.index("For example")].strip()
+    return None
+
+
+def _osmosis_verify(scenario: Gradient, obs: Any, text: str | None) -> ScenarioVerdict:
+    expected = scenario.prediction()
+    if expected is None:
+        return ScenarioVerdict(override="ambiguous")
+    answer = obs.student_answer_span
+    labels = list(scenario.concentrations)
+    target = _destination(obs.prediction, labels)
+    if target is None:
+        return ScenarioVerdict(override="ambiguous")
+    span = _destination(answer, labels)
+    if span is not None and span != target:
+        return ScenarioVerdict(override="contradictory")
+    if re.search(r"\b(?:not|never|nahi|nahin|or|either|both)\b|नहीं|(?:^|\s)या\s|दोनों", answer, re.I):
+        return ScenarioVerdict(override="ambiguous")
+    if answer:
+        body = text or answer
+        names = "|".join(map(re.escape, labels))
+        if re.search(rf"\b(?:{names})\s+(?:or|and|या|और|aur)\s+(?:{names})\b", answer, re.I):
+            return ScenarioVerdict(override="ambiguous")
+        if re.search(
+            rf"\b(?:not|never)\s+(?:flow\s+)?(?:to|towards?)\s+(?:{names})\b|(?:{names})\s+(?:में |की ओर |ki taraf )?(?:नहीं|nahi[n]?)",
+            body,
+            re.I,
+        ):
+            return ScenarioVerdict(override="ambiguous")
+        routes = re.findall(rf"(?<!\w)({names})\s*(?:to|से|se|→|->)\s*({names})(?!\w)", body, re.I)
+        if any(end.casefold() != target.casefold() for _, end in routes):
+            return ScenarioVerdict(override="contradictory")
+    return ScenarioVerdict(correct=target == expected)
+
+
+def _osmosis_excerpts(text: str) -> dict[str, str]:
+    cuts = ["A selectively", "For example", "Evaporation is"]
+    offsets = [text.index(k) for k in cuts] + [len(text)]
+    return {name: text[a:b].strip() for name, a, b in zip(("rule", "example", "terms"), offsets, offsets[1:])}
+
+
+def _osmosis_focus_prompts(language: str) -> dict[str, str]:
+    return {
+        "reversed_gradient": _local(
+            language,
+            "You chose a direction for the water. A flow toward lower sugar describes only some crossings. The net direction follows the larger flow toward higher sugar.",
+            "आपने पानी की दिशा चुनी। कम चीनी की ओर भी पानी जाता है, लेकिन अधिक पानी ज़्यादा चीनी की ओर जाता है। यही शुद्ध दिशा है।",
+            "Aapne direction chuni. Kam sugar ki taraf bhi paani jaata hai, lekin zyada paani higher sugar ki taraf jaata hai. Wahi net direction hai.",
+        ),
+        "solute_crosses": _local(
+            language,
+            "Check what moves. A difference in sugar concentration cannot make sugar pass a barrier that blocks it.",
+            "देखें क्या चलता है। सांद्रता का अंतर चीनी को रोकने वाली झिल्ली से पार नहीं करा सकता।",
+            "Kya move karta hai? Concentration alag hone se sugar blocking membrane paar nahi kar sakti.",
+        ),
+    }
+
+
+def _osmosis_reflection(language: str) -> str:
+    return _local(
+        language,
+        "If A and B exchanged solutions, which way would you draw the net arrow? Why?",
+        "अगर A और B के घोल बदल दें तो शुद्ध बहाव का तीर किस ओर बनाएँगे? क्यों?",
+        "A aur B ke solutions swap karein toh net arrow kis taraf banayenge? Kyun?",
+    )
+
+
+def _osmosis_term_text(language: str) -> str:
+    return _local(
+        language,
+        "Here, the English term for net water movement toward the higher-concentration solution is osmosis.",
+        "यहाँ अधिक सांद्र घोल की ओर पानी के शुद्ध बहाव का अंग्रेज़ी शब्द osmosis है।",
+        "Yahan zyada concentrated solution ki taraf net water flow ka English term osmosis hai.",
+    )
+
+
+def _osmosis_contrasts(language: str) -> dict[str, str]:
+    return {
+        "evaporation": _local(
+            language,
+            "Evaporation changes liquid into gas.",
+            "Evaporation में तरल गैस बनता है।",
+            "Evaporation mein liquid gas banta hai.",
+        ),
+        "filtration": _local(
+            language,
+            "Filtration uses a pressure difference to separate material.",
+            "Filtration में दबाव के अंतर से पदार्थ अलग होते हैं।",
+            "Filtration mein pressure difference se material alag hota hai.",
+        ),
+    }
+
+
+def _osmosis_rule(language: str) -> str:
+    return _local(
+        language,
+        "At equal pressure, osmosis here moves water overall through the selective membrane toward the more concentrated solution.",
+        "यहाँ अधिक चीनी वाले घोल की ओर पानी के शुद्ध बहाव को osmosis कहते हैं।",
+        "Yahan zyada sugar wale solution ki taraf net water flow ko osmosis kehte hain.",
+    )
+
+
+def _osmosis_extension(language: str) -> str:
+    return _local(
+        language,
+        "Swap the two sugar solutions. What reverses and why?",
+        "दोनों घोल बदलें। क्या उलटेगा और क्यों?",
+        "Solutions swap karo. Kya reverse hoga aur kyun?",
+    )
+
+
+def _osmosis_diagram(scenario: Gradient) -> Membrane:
+    return Membrane(scenario=scenario, destination="B")
+
+
+def _osmosis_blocks(
+    mode: str, language: str, setting: str
+) -> tuple[list[tuple[str, str, str, str | None]], dict[str, Any]]:
+    tr = lambda *args: _local(language, *args)
+    if mode == "story":
+        return (
+            [
+                (
+                    setting
+                    + tr(
+                        ", Mira must label the water arrow on a poster. A holds 1% sugar and B holds 5%. Her partner draws two arrows because water crosses both ways. Can both be right?",
+                        " मीरा को पोस्टर पर पानी की दिशा दिखानी है। A में 1% और B में 5% चीनी है। उसका साथी दोनों ओर तीर बनाता है क्योंकि पानी दोनों ओर जाता है। क्या दोनों सही हैं?",
+                        ", Mira ko poster par water flow dikhana hai. A mein 1% aur B mein 5% sugar hai. Uska partner dono taraf arrows banata hai kyunki paani dono taraf jaata hai. Kya dono sahi hain?",
+                    ),
+                    "rule example",
+                    "illustration",
+                    None,
+                ),
+                (
+                    tr(
+                        "Mira checks the membrane. Sugar stays put. At equal pressure and temperature, more water initially crosses toward B, the more concentrated solution.",
+                        "मीरा झिल्ली जाँचती है। चीनी पार नहीं होती। समान दबाव और तापमान पर शुरू में अधिक पानी गाढ़े घोल B की ओर जाता है।",
+                        "Mira membrane check karti hai. Sugar paar nahi hoti. Same pressure aur temperature par shuru mein zyada paani concentrated solution B ki taraf jaata hai.",
+                    ),
+                    "rule example",
+                    "fact",
+                    None,
+                ),
+                (
+                    tr(
+                        "She keeps both arrows for individual crossings and draws one bold arrow A → B for the difference. That net movement is osmosis.",
+                        "वह अलग-अलग अणुओं के लिए दोनों तीर रखती है और अंतर दिखाने के लिए मोटा तीर A → B बनाती है। यही शुद्ध बहाव osmosis है।",
+                        "Woh individual crossings ke dono arrows rakhti hai aur difference ke liye bold arrow A → B banati hai. Ye net movement osmosis hai.",
+                    ),
+                    "rule example",
+                    "worked",
+                    None,
+                ),
+            ],
+            {},
+        )
+    if mode == "visual":
+        return (
+            [
+                (
+                    tr(
+                        "Trace the dashed barrier. Blue water molecules can cross it. The sugar squares stay on their own side.",
+                        "टूटी रेखा झिल्ली है। नीले पानी के अणु पार जाते हैं। चीनी के चौकोर चिह्न अपनी ओर रहते हैं।",
+                        "Dashed line membrane hai. Blue water molecules paar jaate hain. Sugar squares apni side rehte hain.",
+                    ),
+                    "rule example",
+                    "fact",
+                    None,
+                ),
+                (
+                    tr(
+                        "Read the percentages above the chambers. B has 5% sugar compared with 1% in A.",
+                        "ऊपर के प्रतिशत देखें। B में 5% और A में 1% चीनी है।",
+                        "Upar percentages dekhein. B mein 5% aur A mein 1% sugar hai.",
+                    ),
+                    "example",
+                    "fact",
+                    None,
+                ),
+                (
+                    tr(
+                        "The arrow shows osmosis toward B at equal pressure. Some water still moves back toward A.",
+                        "समान दबाव पर तीर B की ओर osmosis दिखाता है। कुछ पानी A की ओर भी जाता है।",
+                        "Equal pressure par arrow B ki taraf osmosis dikhata hai. Kuch paani A ki taraf bhi jaata hai.",
+                    ),
+                    "rule example",
+                    "fact",
+                    None,
+                ),
+            ],
+            {
+                "labels": tr(
+                    ["Membrane", "Sugar levels", "Net arrow"],
+                    ["झिल्ली", "चीनी की सांद्रता", "बहाव की दिशा"],
+                    ["Membrane", "Sugar levels", "Net arrow"],
+                )
+            },
+        )
+    return (
+        [
+            (
+                tr(
+                    "At equal pressure, this membrane lets only water through.",
+                    "दबाव समान है। इस झिल्ली से केवल पानी पार होता है।",
+                    "Pressure same hai. Is membrane se sirf paani cross karta hai.",
+                ),
+                "rule",
+                "fact",
+                None,
+            ),
+            (
+                tr(
+                    "Compare the sugar concentrations. A has 1% and B has 5%.",
+                    "चीनी की मात्रा की तुलना करें। A में 1% और B में 5% है।",
+                    "Sugar concentration compare karo. A mein 1% aur B mein 5% hai.",
+                ),
+                "example",
+                "fact",
+                None,
+            ),
+            (
+                tr(
+                    "Water moves both ways. Compare how much crosses each way to find the net direction.",
+                    "पानी दोनों ओर जाता है। शुद्ध दिशा के लिए दोनों तरफ जाने वाली मात्रा की तुलना करें।",
+                    "Paani dono taraf jaata hai. Net direction ke liye dono taraf ka flow compare karein.",
+                ),
+                "rule",
+                "fact",
+                None,
+            ),
+            (
+                tr(
+                    "More water crosses toward the higher concentration in B, so net flow is A → B.",
+                    "B में अधिक चीनी है, इसलिए शुद्ध बहाव A → B है।",
+                    "B mein zyada sugar hai, isliye net flow A → B hai.",
+                ),
+                "rule example",
+                "worked",
+                None,
+            ),
+        ],
+        {},
+    )
+
+
+def _osmosis_transfer(pair: Pair, language: str) -> Pair:
+    prompt = _local(
+        language,
+        "At equal pressure and temperature, jar X has 4% sugar and jar Y 2%. Only water crosses. Predict net flow and explain.",
+        "समान दबाव और तापमान पर X में 4% और Y में 2% चीनी है। सिर्फ पानी पार होता है। शुद्ध बहाव किस ओर होगा और क्यों?",
+        "Same pressure aur temperature par X mein 4% aur Y mein 2% sugar hai. Sirf paani cross karta hai. Net flow kidhar aur kyun?",
+    )
+    scenario = Gradient(
+        concentrations={"X": 4, "Y": 2},
+        equal_pressure=True,
+        water_passes=True,
+        solute_passes=False,
+    )
+    recognition = (
+        "Which term names the net movement of water through a selective membrane due to "
+        "concentration differences? Filtration, evaporation or osmosis?"
+    )
+    expected = f"Toward {scenario.prediction()} due to higher impermeant sugar."
+    return pair.model_copy(
+        update=dict(
+            application=prompt,
+            terminology=recognition,
+            scenario=scenario,
+            expected_application=expected,
+        )
+    )
+
+
+def _osmosis_offline_transfer(scenario: Gradient, candidate: str) -> tuple[str, str | None] | None:
+    if "X" in scenario.concentrations:
+        return {
+            "Y to X because X has more sugar.": ("correct", None),
+            "X to Y because water goes to less sugar.": ("incorrect", "reversed_gradient"),
+            "Y to X": ("partial", None),
+        }.get(candidate, ("ambiguous", None))
+    return None
+
+
+# --- Derivative (Mathematics) ---
+
+
+def _derivative_pair() -> Pair:
+    pack = PACKS["derivative"]
+    page = DEMOS["derivative"].pages[0]
+    return Pair(
+        scenario=Motion(a=1, b=0, c=0, seconds=3),
+        concept="derivative",
+        application=(
+            "Position x=t² metres at time t seconds. How fast and in which "
+            "direction is the object moving at 3 seconds? Explain."
+        ),
+        terminology=pack.terminology_prompt.replace("condensation", "filtration"),
+        expected_application="Slope 2t at 3 gives +6 m/s.",
+        term="derivative",
+        variants=["derivative", "first derivative", "डेरिवेटिव"],
+        misconceptions={
+            "distance_as_speed": "Position equals velocity",
+            "average": "Use x/t for instantaneous velocity",
+        },
+        rubric=RUBRIC,
+        excerpt_id=page.excerpt_id,
+        quote=page.text,
+    )
+
+
+def _derivative_localized_application(language: str) -> str:
+    return {
+        "hi": "समय t सेकंड पर वस्तु की स्थिति x=t² मीटर है। 3 सेकंड पर वस्तु कितनी तेज़ और किस दिशा में चल रही है? कारण बताइए।",
+        "hinglish": "Time t seconds par object ki position x=t² metres hai. 3 seconds par object kitni tez aur kis direction mein chal raha hai? Reason batao.",
+    }[language]
+
+
+def _derivative_clarification_terminology(language: str, evidence: Any) -> str:
+    return {
+        "hi": "उस क्षण का वेग निकालने के लिए इस्तेमाल की गई गणितीय क्रिया का अंग्रेज़ी नाम क्या है?",
+        "hinglish": "Us pal ki velocity nikaalne ke liye use kiye gaye operation ka English term kya hai?",
+    }.get(language, "Which English term names the operation used to find the velocity at that instant?")
+
+
+def _derivative_clarification_application(language: str, status: str) -> str:
+    if status == "contradictory":
+        return {
+            "hi": "आपका अंतिम वेग दिशा और इकाई सहित क्या है? कारण बताएं।",
+            "hinglish": "Aapki final velocity direction aur units ke saath kya hai? Reason batayein.",
+        }.get(language, "Which signed velocity is your final answer? Include units and explain why.")
+    return {
+        "hi": "दिए गए समय पर वेग क्या होगा? दिशा, इकाई और अपना तर्क बताएं।",
+        "hinglish": "Diye gaye time par velocity kya hogi? Direction, units aur reason batayein.",
+    }.get(language, "What velocity do you predict at the stated time? Include direction, units and your reasoning.")
+
+
+def _derivative_passage(quote: str, applied: bool) -> str | None:
+    if quote == MATH:
+        end = "At 2 seconds" if applied else "For x(t)"
+        return MATH[MATH.index("The derivative") : MATH.index(end)].strip()
+    return None
+
+
+def _derivative_rule_context(quote: str) -> str | None:
+    if quote == MATH:
+        return MATH[MATH.index("Position itself") : MATH.index("An integral")].strip()
+    return None
+
+
+def _derivative_verify(scenario: Motion, obs: Any, text: str | None) -> ScenarioVerdict:
+    expected = scenario.prediction()
+    if expected is None:
+        return ScenarioVerdict(override="ambiguous")
+    answer = obs.student_answer_span
+    value = _velocity(obs.prediction)
+    literal = _velocity(answer)
+    if value is None or literal is None:
+        return ScenarioVerdict(override="ambiguous")
+    if _motion_conflict(text or answer, answer, literal):
+        return ScenarioVerdict(override="contradictory")
+    if text and obs.reasoning_quote and _CORRECTION.search(text):
+        active = _CORRECTION.split(text)[-1]
+        if obs.reasoning_quote in text and obs.reasoning_quote not in active:
+            return ScenarioVerdict(override="ambiguous")
+    if value != literal:
+        return ScenarioVerdict(override="ambiguous" if value == -literal else "contradictory")
+    if obs.reasoning_quote and "=" in obs.reasoning_quote:
+        equation = obs.reasoning_quote.strip(" .।!")
+        if re.fullmatch(r"[+0-9./ =−-]+", equation) and _velocity(equation) != value:
+            return ScenarioVerdict(override="ambiguous")
+    correct = value == int(expected)
+    if obs.misconception == "distance_as_speed":
+        t = scenario.seconds
+        if value != scenario.a * t * t + scenario.b * t + scenario.c:
+            return ScenarioVerdict(override="ambiguous")
+    return ScenarioVerdict(correct=correct)
+
+
+def _derivative_excerpts(text: str) -> dict[str, str]:
+    cuts = ["The derivative", "For x(t)", "An integral", "Position graph"]
+    offsets = [text.index(k) for k in cuts]
+    return {name: text[a:b].strip() for name, a, b in zip(("rule", "example", "terms"), offsets, offsets[1:])}
+
+
+def _derivative_focus_prompts(language: str) -> dict[str, str]:
+    return {
+        "distance_as_speed": _local(
+            language,
+            "The position at 3 s is 9 m. Metres locate the cart. Velocity needs a change in position per second.",
+            "3 s पर स्थिति 9 m है। मीटर जगह बताते हैं। वेग के लिए प्रति सेकंड स्थिति का बदलाव देखें।",
+            "3 s par position 9 m hai. Metres jagah batate hain. Velocity ke liye per second position ka change dekhein.",
+        ),
+        "average": _local(
+            language,
+            "Dividing 9 m by 3 s gives an average from the start. The slope changes, so this average cannot give the final instant’s slope.",
+            "9 m को 3 s से भाग देने पर शुरू से औसत मिलता है। ढाल बदलती है, इसलिए यह औसत आखिरी क्षण की ढाल नहीं देता।",
+            "9 m ko 3 s se divide karne par start se average milta hai. Slope badalti hai, isliye yeh last instant ki slope nahi hai.",
+        ),
+    }
+
+
+def _derivative_reflection(language: str) -> str:
+    return _local(
+        language,
+        "Pause at 2 s instead. Which slope would you use, and in what units?",
+        "अब 2 s पर रोकें। कौन सी ढाल लेंगे और किस इकाई में?",
+        "Ab 2 s par pause karein. Kaunsi slope lenge aur kis unit mein?",
+    )
+
+
+def _derivative_term_text(language: str) -> str:
+    return _local(
+        language,
+        "The English term for instantaneous rate of change is derivative.",
+        "तात्कालिक परिवर्तन दर का अंग्रेज़ी शब्द derivative है।",
+        "Instantaneous rate of change ka English term derivative hai.",
+    )
+
+
+def _derivative_contrasts(language: str) -> dict[str, str]:
+    return {
+        "integral": _local(
+            language,
+            "An integral accumulates changes.",
+            "Integral बदलावों को जोड़ता है।",
+            "Integral changes ko jodta hai.",
+        ),
+        "mean": _local(
+            language,
+            "A mean averages values.",
+            "Mean मानों का औसत है।",
+            "Mean values ka average hai.",
+        ),
+    }
+
+
+def _derivative_rule(language: str) -> str:
+    return _local(
+        language,
+        "The derivative of position with respect to time gives instantaneous velocity.",
+        "समय के सापेक्ष स्थिति का derivative उस क्षण का वेग देता है।",
+        "Time ke respect mein position ka derivative us pal ki velocity deta hai.",
+    )
+
+
+def _derivative_extension(language: str) -> str:
+    return _local(
+        language,
+        "For x=t², when is the tangent slope 8 m/s? Explain.",
+        "x=t² में स्पर्शरेखा की ढाल 8 m/s कब होगी और क्यों?",
+        "x=t² ke liye tangent slope 8 m/s kab hogi aur kyun?",
+    )
+
+
+def _derivative_diagram(scenario: Motion) -> Tangent:
+    return Tangent(scenario=scenario, position=9, velocity=6)
+
+
+def _derivative_blocks(
+    mode: str, language: str, setting: str
+) -> tuple[list[tuple[str, str, str, str | None]], dict[str, Any]]:
+    tr = lambda *args: _local(language, *args)
+    if mode == "story":
+        return (
+            [
+                (
+                    setting
+                    + tr(
+                        ", Arun freezes a cart video at 3 s. The marker reads 9 m. His partner needs a velocity caption for that frame. Would dividing by the clip length work?",
+                        " अरुण गाड़ी का वीडियो 3 s पर रोकता है। निशान 9 m दिखाता है। उसके साथी को इस फ़्रेम पर वेग लिखना है। क्या दूरी को वीडियो के समय से भाग देना सही होगा?",
+                        ", Arun cart ka video 3 s par rokta hai. Marker 9 m dikhata hai. Partner ko us frame ki velocity likhni hai. Kya clip ki duration se divide karna sahi hoga?",
+                    ),
+                    "example",
+                    "illustration",
+                    None,
+                ),
+                (
+                    tr(
+                        "He plots x = t². The line from the start gives 9/3 = 3 m/s for the whole clip. The curve gets steeper, so he draws a tangent just at the paused frame.",
+                        "वह x = t² बनाता है। आरंभ से खींची रेखा पूरे वीडियो का औसत 9/3 = 3 m/s देती है। वक्र की ढाल बढ़ती है, इसलिए वह उस क्षण पर स्पर्शरेखा बनाता है।",
+                        "Woh x = t² plot karta hai. Start se line ka slope 9/3 = 3 m/s poori clip ka average hai. Curve steeper hota hai, toh woh paused frame par tangent banata hai.",
+                    ),
+                    "rule example",
+                    "fact",
+                    None,
+                ),
+                (
+                    tr(
+                        "Arun labels the frame +6 m/s. The derivative 2t gives the tangent slope at 3 s. He keeps 9 m as the position label.",
+                        "अरुण फ़्रेम पर +6 m/s लिखता है। derivative 2t से 3 s पर स्पर्शरेखा की ढाल मिलती है। 9 m स्थिति का लेबल रहता है।",
+                        "Arun frame par +6 m/s likhta hai. Derivative 2t se 3 s par tangent ki slope milti hai. 9 m position ka label rehta hai.",
+                    ),
+                    "rule example",
+                    "worked",
+                    None,
+                ),
+            ],
+            {},
+        )
+    if mode == "visual":
+        return (
+            [
+                (
+                    tr(
+                        "Follow the blue curve from left to right. Its height gives position in metres as time increases.",
+                        "नीले वक्र को बाएँ से दाएँ देखें। ऊँचाई समय के साथ स्थिति मीटर में दिखाती है।",
+                        "Blue curve left se right dekhein. Height time ke saath position metres mein dikhati hai.",
+                    ),
+                    "example",
+                    "fact",
+                    None,
+                ),
+                (
+                    tr(
+                        "At the dot, read 3 s horizontally and 9 m vertically. Neither coordinate measures a rate.",
+                        "बिंदु पर क्षैतिज मान 3 s और ऊर्ध्वाधर मान 9 m है। दोनों में से कोई भी दर नहीं है।",
+                        "Dot par horizontal value 3 s aur vertical 9 m hai. Dono mein se koi bhi rate nahi hai.",
+                    ),
+                    "example",
+                    "fact",
+                    None,
+                ),
+                (
+                    tr(
+                        "Follow the orange tangent. Its slope is the derivative at the dot, measured in metres per second.",
+                        "नारंगी स्पर्शरेखा देखें। इसकी ढाल उस बिंदु पर derivative है, मीटर प्रति सेकंड में।",
+                        "Orange tangent dekhein. Uski slope dot par derivative hai, metres per second mein.",
+                    ),
+                    "rule example",
+                    "worked",
+                    r"v(3)=2(3)=+6\,\mathrm{m/s}",
+                ),
+            ],
+            {
+                "labels": tr(
+                    ["Position curve", "Point at 3 s", "Tangent slope"],
+                    ["स्थिति वक्र", "3 s पर बिंदु", "स्पर्शरेखा की ढाल"],
+                    ["Position curve", "3 s ka point", "Tangent ki slope"],
+                )
+            },
+        )
+    return (
+        [
+            (
+                tr(
+                    "Given x = t², find velocity at 3 s. We need the slope at a point because the rate varies with time.",
+                    "x = t² के लिए 3 s पर वेग निकालें। दर समय के साथ बदलती है इसलिए उस बिंदु की ढाल चाहिए।",
+                    "x = t² ke liye 3 s par velocity nikalein. Rate time ke saath badalta hai isliye us point ki slope chahiye.",
+                ),
+                "rule example",
+                "fact",
+                None,
+            ),
+            (
+                tr(
+                    "Find the tangent slope using the power rule.",
+                    "घात नियम से स्पर्शरेखा की ढाल निकालें।",
+                    "Power rule se tangent ki slope nikalo.",
+                ),
+                "rule example",
+                "worked",
+                r"x(t)=t^2,\quad \frac{dx}{dt}=2t",
+            ),
+            (
+                tr(
+                    "Substitute 3 seconds for t. The positive slope gives a positive velocity.",
+                    "t की जगह 3 सेकंड रखें। धनात्मक ढाल से धनात्मक वेग मिलता है।",
+                    "t ki jagah 3 seconds rakhein. Positive slope se positive velocity milti hai.",
+                ),
+                "rule example",
+                "worked",
+                r"v(3)=2(3)=+6\,\mathrm{m/s}",
+            ),
+        ],
+        {},
+    )
+
+
+def _derivative_transfer(pair: Pair, language: str) -> Pair:
+    prompt = _local(
+        language,
+        "A trolley has position x=t² metres. At 6 seconds find its signed velocity and explain.",
+        "एक ट्रॉली की स्थिति x=t² मीटर है। 6 सेकंड पर दिशा सहित वेग निकालें और कारण बताएं।",
+        "Trolley ki position x=t² metres hai. 6 seconds par signed velocity kya hai aur kyun?",
+    )
+    scenario = Motion(a=1, b=0, c=0, seconds=6)
+    recognition = "Which operation gives instantaneous velocity from position versus time? Mean, derivative or integral?"
+    expected = f"Evaluate slope 2t to get +{scenario.prediction()} m/s."
+    return pair.model_copy(
+        update=dict(
+            application=prompt,
+            terminology=recognition,
+            scenario=scenario,
+            expected_application=expected,
+        )
+    )
+
+
+def _derivative_offline_transfer(scenario: Motion, candidate: str) -> tuple[str, str | None] | None:
+    if scenario.seconds == 6:
+        return {
+            "2t at 6 gives +12 m/s": ("correct", None),
+            "Position is velocity so 36 m/s": ("incorrect", "distance_as_speed"),
+            "+12 m/s": ("partial", None),
+        }.get(candidate, ("ambiguous", None))
+    return None
+
+
+# --- Registry & extension points ---
+
+ADAPTERS: dict[str, ConceptAdapter] = {
+    "osmosis": ConceptAdapter(
+        concept_id="osmosis",
+        subject="biology",
+        title="Biology",
+        document=DEMOS["osmosis"],
+        scenario_type=Gradient,
+        misconception_ids=("reversed_gradient", "solute_crosses"),
+        diagram_kind="membrane",
+        build_predefined_pair=_osmosis_pair,
+        localized_application=_osmosis_localized_application,
+        clarification_terminology=_osmosis_clarification_terminology,
+        clarification_application=_osmosis_clarification_application,
+        passage_excerpt=_osmosis_passage,
+        rule_context=lambda _quote: None,
+        verify_verdict=_osmosis_verify,
+        lesson_excerpts=_osmosis_excerpts,
+        focus_prompts=_osmosis_focus_prompts,
+        reflection_prompt=_osmosis_reflection,
+        term_lesson_text=_osmosis_term_text,
+        term_contrasts=_osmosis_contrasts,
+        rule_summary=_osmosis_rule,
+        extension_exercise=_osmosis_extension,
+        build_diagram=_osmosis_diagram,
+        build_lesson_blocks=_osmosis_blocks,
+        build_transfer_pair=_osmosis_transfer,
+        offline_transfer_verdict=_osmosis_offline_transfer,
+    ),
+    "derivative": ConceptAdapter(
+        concept_id="derivative",
+        subject="mathematics",
+        title="Mathematics",
+        document=DEMOS["derivative"],
+        scenario_type=Motion,
+        misconception_ids=("distance_as_speed", "average"),
+        diagram_kind="tangent",
+        build_predefined_pair=_derivative_pair,
+        localized_application=_derivative_localized_application,
+        clarification_terminology=_derivative_clarification_terminology,
+        clarification_application=_derivative_clarification_application,
+        passage_excerpt=_derivative_passage,
+        rule_context=_derivative_rule_context,
+        verify_verdict=_derivative_verify,
+        lesson_excerpts=_derivative_excerpts,
+        focus_prompts=_derivative_focus_prompts,
+        reflection_prompt=_derivative_reflection,
+        term_lesson_text=_derivative_term_text,
+        term_contrasts=_derivative_contrasts,
+        rule_summary=_derivative_rule,
+        extension_exercise=_derivative_extension,
+        build_diagram=_derivative_diagram,
+        build_lesson_blocks=_derivative_blocks,
+        build_transfer_pair=_derivative_transfer,
+        offline_transfer_verdict=_derivative_offline_transfer,
+    ),
+}
+
+# Prepared extension points for Phase 5D multi-subject expansion (not active yet).
+PLANNED_CONCEPTS: dict[str, PlannedConcept] = {
+    "ohms_law": PlannedConcept(
+        concept_id="ohms_law",
+        subject="physics",
+        title="Physics",
+        scenario_model="Circuit",
+        diagram_kind="circuit",
+        core_misconceptions=("voltage_as_current", "inverse_resistance_error"),
+    ),
+    "limiting_reactant": PlannedConcept(
+        concept_id="limiting_reactant",
+        subject="chemistry",
+        title="Chemistry",
+        scenario_model="Stoichiometry",
+        diagram_kind="reaction_bars",
+        core_misconceptions=("mass_not_moles", "larger_amount_excess_only"),
+    ),
+    "binary_search": PlannedConcept(
+        concept_id="binary_search",
+        subject="computer_science",
+        title="Computer Science",
+        scenario_model="SortedSearch",
+        diagram_kind="search_trace",
+        core_misconceptions=("linear_scan_steps", "unsorted_array_assumption"),
+    ),
+    "price_elasticity": PlannedConcept(
+        concept_id="price_elasticity",
+        subject="economics",
+        title="Economics",
+        scenario_model="DemandElasticity",
+        diagram_kind="demand_curve",
+        core_misconceptions=("slope_as_elasticity", "ignore_percentage_change"),
+    ),
+}
+
+
+def register_adapter(adapter: ConceptAdapter) -> None:
+    """Register a typed ConceptAdapter by concept_id."""
+    if not adapter.concept_id or not adapter.concept_id.strip():
+        raise ValueError("Adapter concept_id must be non-empty")
+    ADAPTERS[adapter.concept_id] = adapter
+
+
+def get_adapter(concept_id: str) -> ConceptAdapter | None:
+    return ADAPTERS.get(concept_id)
+
+
+def adapter_for_scenario(scenario: Any) -> ConceptAdapter | None:
+    if scenario is None:
+        return None
+    for adapter in ADAPTERS.values():
+        if isinstance(scenario, adapter.scenario_type):
+            return adapter
+    return None
+
+
+def list_active_concepts() -> tuple[str, ...]:
+    return tuple(ADAPTERS)

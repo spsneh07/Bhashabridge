@@ -2,10 +2,10 @@
 from time import time
 from typing import get_args
 
+from .adapters import get_adapter
 from .live import Gemini
 from .materials import Problem
-from .questions import Gradient, Motion
-from .teaching import Choice, Format, lesson, local, verified_pack
+from .teaching import Choice, Format, lesson, verified_pack
 from .workflow import Session, State, transition, view
 
 
@@ -114,25 +114,10 @@ def teach(s, mode):
 
 def transfer_pair(s):
     p = verified_pack(s)
-    if p.concept == "osmosis":
-        prompt = local(s.language,
-                       "At equal pressure and temperature, jar X has 4% sugar and jar Y 2%. Only water crosses. Predict net flow and explain.",
-                       "समान दबाव और तापमान पर X में 4% और Y में 2% चीनी है। सिर्फ पानी पार होता है। शुद्ध बहाव किस ओर होगा और क्यों?",
-                       "Same pressure aur temperature par X mein 4% aur Y mein 2% sugar hai. Sirf paani cross karta hai. Net flow kidhar aur kyun?")
-        scenario = Gradient(concentrations={"X": 4, "Y": 2}, equal_pressure=True,
-                            water_passes=True, solute_passes=False)
-        recognition = "Which term names the net movement of water through a selective membrane due to concentration differences? Filtration, evaporation or osmosis?"
-        expected = f"Toward {scenario.prediction()} due to higher impermeant sugar."
-    else:
-        prompt = local(s.language,
-                       "A trolley has position x=t² metres. At 6 seconds find its signed velocity and explain.",
-                       "एक ट्रॉली की स्थिति x=t² मीटर है। 6 सेकंड पर दिशा सहित वेग निकालें और कारण बताएं।",
-                       "Trolley ki position x=t² metres hai. 6 seconds par signed velocity kya hai aur kyun?")
-        scenario = Motion(a=1, b=0, c=0, seconds=6)
-        recognition = "Which operation gives instantaneous velocity from position versus time? Mean, derivative or integral?"
-        expected = f"Evaluate slope 2t to get +{scenario.prediction()} m/s."
-    return p.model_copy(update=dict(application=prompt, terminology=recognition,
-                                    scenario=scenario, expected_application=expected))
+    adapter = get_adapter(p.concept)
+    if adapter is None:
+        raise Problem(422, "No verified lesson or transfer template for this source")
+    return adapter.build_transfer_pair(p, s.language)
 
 
 def can_start(s):

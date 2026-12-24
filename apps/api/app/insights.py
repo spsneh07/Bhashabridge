@@ -3,7 +3,7 @@ from typing import Annotated, Literal
 
 from pydantic import Field
 
-from .content import DEMOS
+from .adapters import get_adapter
 from .languages import Language
 from .learning import recommendation
 from .models import Outcome, Point, Strict
@@ -189,7 +189,8 @@ def insights(s: Session) -> Insights:
     comparison = Comparison(concept=concept, terminology=term, pattern=pattern(concept, term, after.outcome),
                             misconception=misconception(before, after))
     # Never attach a newer demo's metadata to an archived source.
-    demo = DEMOS.get(s.pair.concept)
+    adapter = get_adapter(s.pair.concept)
+    demo = adapter.document if adapter else None
     page = next((p for p in demo.pages if p.excerpt_id == s.pair.excerpt_id
                  and p.text == s.pair.quote), None) if demo else None
     return Complete(language=s.language, topic=s.pair.concept, sourceId=s.pair.excerpt_id,

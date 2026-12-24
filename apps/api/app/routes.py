@@ -12,6 +12,7 @@ from fastapi.responses import JSONResponse
 from pydantic import Field
 
 from . import learning, workspaces
+from .adapters import get_adapter
 from .content import DEMOS
 from .insights import Insights, insights
 from .live import Gemini, GenerationTrace, current_trace
@@ -175,7 +176,8 @@ def bind(data: Registration, x_material_key: str = Header()):
     doc = store.get("material", x_material_key)
     if data.demo and doc != DEMOS[data.demo]:
         raise Problem(422, "Invalid demonstration")
-    title = {"osmosis": "Biology", "derivative": "Mathematics"}.get(data.demo, doc.title)
+    adapter = get_adapter(data.demo) if data.demo else None
+    title = adapter.title if adapter else doc.title
     metadata = dict(id=secrets.token_hex(16), title=title, documentTitle=doc.title,
                     language=data.language, pages=len(doc.pages), page=1, demo=data.demo)
     return dict(handle=workspaces.register(store, x_material_key, metadata), id=metadata["id"])

@@ -63,25 +63,11 @@ RUBRIC = ("Application: correct prediction with reason, partial for a correct re
 
 
 def predefined(key):
-    pack = PACKS[key]
-    page = DEMOS[key].pages[0]
-    bio = key == "osmosis"
-    scenario = (Gradient(concentrations={"A": 1, "B": 5}, water_passes=True,
-                         solute_passes=False, equal_pressure=True) if bio else
-                Motion(a=1, b=0, c=0, seconds=3))
-    return Pair(scenario=scenario, concept=key, application=pack.application_prompt if bio else
-                "Position x=t² metres at time t seconds. How fast and in which "
-                "direction is the object moving at 3 seconds? Explain.",
-                terminology=pack.terminology_prompt.replace("condensation", "filtration"),
-                expected_application=("A to B because B has more sugar." if bio else
-                                      "Slope 2t at 3 gives +6 m/s."),
-                term=key, variants=["osmosis", "osmozis", "ऑस्मोसिस"] if bio else
-                ["derivative", "first derivative", "डेरिवेटिव"],
-                misconceptions=({"reversed_gradient": "Water moves to lower sugar",
-                                 "solute_crosses": "Sugar crosses the membrane"} if bio else
-                                {"distance_as_speed": "Position equals velocity",
-                                 "average": "Use x/t for instantaneous velocity"}),
-                rubric=RUBRIC, excerpt_id=page.excerpt_id, quote=page.text)
+    from .adapters import get_adapter
+    adapter = get_adapter(key)
+    if adapter is None:
+        raise KeyError(key)
+    return adapter.build_predefined_pair()
 
 
 def check(pair, page, concept):

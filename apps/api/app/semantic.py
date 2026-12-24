@@ -5,10 +5,9 @@ from typing import Literal
 
 from pydantic import create_model
 
-from .content import BIO, MATH
+from .adapters import adapter_for_scenario, get_adapter
 from .materials import FailureKind, Problem
 from .models import Application, Observation, Strict
-from .questions import Gradient, Motion
 
 
 class Support(Strict):
@@ -47,11 +46,11 @@ class TermEvidence(Observation):
 
 def passage(pair, applied):
     # Contiguous definition and context. Avoid unrelated worked results.
-    if pair.quote == BIO and pair.term == "osmosis":
-        return BIO[BIO.index("A selectively"):BIO.index("For example")].strip()
-    if pair.quote == MATH and pair.term == "derivative":
-        end = "At 2 seconds" if applied else "For x(t)"
-        return MATH[MATH.index("The derivative"):MATH.index(end)].strip()
+    adapter = get_adapter(pair.term)
+    if adapter:
+        scoped = adapter.passage_excerpt(pair.quote, applied)
+        if scoped is not None:
+            return scoped
     body = pair.quote.strip()
     if len(body.split()) < 8 or not re.search(r"[.!?।]", body):
         raise Problem(502, "Source requires definition review", kind=FailureKind.EVIDENCE)
@@ -142,54 +141,16 @@ def verdict(pair, obs, text=None):
     correct = obs.prediction_correct
     scenario = pair.scenario
     if scenario:
-        expected = scenario.prediction()
-        if expected is None:
-            return "ambiguous"
-        if isinstance(scenario, Motion):
-            value = velocity(obs.prediction)
-            literal = velocity(answer)
-            if value is None or literal is None:
+        adapter = adapter_for_scenario(scenario)
+        if adapter:
+            check_result = adapter.verify_verdict(scenario, obs, text)
+            if check_result.override is not None:
+                return check_result.override
+            correct = check_result.correct
+        else:
+            expected = scenario.prediction()
+            if expected is None:
                 return "ambiguous"
-            if motion_conflict(text or answer, answer, literal):
-                return "contradictory"
-            if text and obs.reasoning_quote and _CORRECTION.search(text):
-                # A superseded explanation cannot justify the revised prediction.
-                active = _CORRECTION.split(text)[-1]
-                if obs.reasoning_quote in text and obs.reasoning_quote not in active:
-                    return "ambiguous"
-            if value != literal:
-                # A lone sign transcription error is uncertain, never a misconception.
-                return "ambiguous" if value == -literal else "contradictory"
-            if obs.reasoning_quote and "=" in obs.reasoning_quote:
-                equation = obs.reasoning_quote.strip(" .।!")
-                if re.fullmatch(r"[+0-9./ =−-]+", equation) and velocity(equation) != value:
-                    return "ambiguous"
-            correct = value == int(expected)
-            if obs.misconception == "distance_as_speed":
-                t = scenario.seconds
-                if value != scenario.a*t*t + scenario.b*t + scenario.c:
-                    return "ambiguous"
-        elif isinstance(scenario, Gradient):
-            labels = list(scenario.concentrations)
-            target = destination(obs.prediction, labels)
-            if target is None:
-                return "ambiguous"
-            span = destination(answer, labels)
-            if span is not None and span != target:
-                return "contradictory"
-            if re.search(r"\b(?:not|never|nahi|nahin|or|either|both)\b|नहीं|(?:^|\s)या\s|दोनों", answer, re.I):
-                return "ambiguous"
-            if answer:
-                text = text or answer
-                names = "|".join(map(re.escape, labels))
-                if re.search(rf"\b(?:{names})\s+(?:or|and|या|और|aur)\s+(?:{names})\b", answer, re.I):
-                    return "ambiguous"
-                if re.search(rf"\b(?:not|never)\s+(?:flow\s+)?(?:to|towards?)\s+(?:{names})\b|(?:{names})\s+(?:में |की ओर |ki taraf )?(?:नहीं|nahi[n]?)", text, re.I):
-                    return "ambiguous"
-                routes = re.findall(rf"(?<!\w)({names})\s*(?:to|से|se|→|->)\s*({names})(?!\w)", text, re.I)
-                if any(end.casefold() != target.casefold() for _, end in routes):
-                    return "contradictory"
-            correct = target == expected
         if correct != obs.prediction_correct:
             return "ambiguous"
     method = obs.reasoning_quote
@@ -283,9 +244,11 @@ def observe(pair, text, extra, ai, applied):
     data = dict(axis=axis, prompt=getattr(pair, axis), answer=text, clarification=extra,
                 sources={"S1": source})
     if applied:
-        if pair.quote == MATH and pair.term == "derivative":
+        adapter = get_adapter(pair.term)
+        ctx = adapter.rule_context(pair.quote) if adapter else None
+        if ctx:
             # Include the explicit distinction without leaking the worked predictions.
-            data["rule_context"] = MATH[MATH.index("Position itself"):MATH.index("An integral")].strip()
+            data["rule_context"] = ctx
         data.update(scenario=pair.scenario.model_dump() if pair.scenario else None,
                     expected=pair.expected_application, misconceptions=pair.misconceptions)
     else:

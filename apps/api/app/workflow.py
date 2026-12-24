@@ -8,6 +8,7 @@ from time import monotonic, time
 from contextlib import contextmanager
 from typing import Protocol
 
+from .adapters import adapter_for_scenario
 from .engine import band, classify
 from .live import Gemini
 from .semantic import observe
@@ -15,7 +16,7 @@ from .languages import clarification_question
 from .materials import FailureKind, Problem, suspicious
 from .models import (Application, ConceptScore, Evidence, Finding, Observation,
                      TermScore, Thresholds)
-from .questions import Pair, Gradient, Motion
+from .questions import Pair
 from .service import POINTS
 from .synthetic import OBSERVATIONS
 
@@ -134,18 +135,11 @@ def extract_axis(pair, axis, text, extra, ai):
         status, error = OBSERVATIONS.get((pair.concept, axis, candidate),
                                          ("ambiguous", None))
         # Separate offline fixtures so memorized baseline answers cannot score on transfer.
-        if applied and isinstance(pair.scenario, Gradient) and "X" in pair.scenario.concentrations:
-            status, error = {
-                "Y to X because X has more sugar.": ("correct", None),
-                "X to Y because water goes to less sugar.": ("incorrect", "reversed_gradient"),
-                "Y to X": ("partial", None)
-            }.get(candidate, ("ambiguous", None))
-        if applied and isinstance(pair.scenario, Motion) and pair.scenario.seconds == 6:
-            status, error = {
-                "2t at 6 gives +12 m/s": ("correct", None),
-                "Position is velocity so 36 m/s": ("incorrect", "distance_as_speed"),
-                "+12 m/s": ("partial", None)
-            }.get(candidate, ("ambiguous", None))
+        adapter = adapter_for_scenario(pair.scenario)
+        if applied and adapter:
+            transfer_result = adapter.offline_transfer_verdict(pair.scenario, candidate)
+            if transfer_result is not None:
+                status, error = transfer_result
         if not applied and candidate.casefold() in [v.casefold() for v in pair.variants]:
             status = "correct"
         fields = dict(status=status, quote=candidate or None, source_id=source)

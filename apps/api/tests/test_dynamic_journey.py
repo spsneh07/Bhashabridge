@@ -187,7 +187,10 @@ def test_dynamic_bridgeback_and_insights_complete_journey(monkeypatch):
     s.lessons = {"steps": {"mode": "steps"}, "term_only": {"mode": "term_only"}}
     s.finished_lessons = ["concept", "term_only"]
 
-    transfer_pair = _bio_pair(c_a=9, c_b=4, l1="M", l2="N")
+    from app.adapters import get_adapter
+    g = get_adapter("osmosis").sample_scenario(set(s.seen_scenarios))
+    (l1, c1), (l2, c2) = list(g.concentrations.items())
+    transfer_pair = _bio_pair(c_a=c1, c_b=c2, l1=l1, l2=l2)
     fake_ai = ScriptedAI([transfer_pair.model_dump(), _OK_REVIEW])
     monkeypatch.setattr(learning, "Gemini", lambda: fake_ai)
 
@@ -229,7 +232,10 @@ def test_workspace_duplicate_history_survives_and_does_not_extend_retention(monk
     memory = Memory()
     monkeypatch.setattr(routes, "store", memory)
     monkeypatch.setenv("BRIDGE_GATEWAY_TOKEN", "x" * 32)
-    pair1 = _bio_pair(c_a=2, c_b=7, l1="C", l2="D")
+    from app.adapters import get_adapter
+    g = get_adapter("osmosis").sample_scenario(())
+    (l1, c1), (l2, c2) = list(g.concentrations.items())
+    pair1 = _bio_pair(c_a=c1, c_b=c2, l1=l1, l2=l2)
     fake_ai = ScriptedAI([pair1.model_dump(), _OK_REVIEW])
     monkeypatch.setattr(routes, "Gemini", lambda: fake_ai)
 
@@ -320,7 +326,10 @@ def test_bug008_dynamic_substring_quote_inconclusive_full_journey(monkeypatch):
     learning.finish(s, "visual")
 
     # Start fresh independent BridgeBack with a DIFFERENT valid substring span
-    transfer_pair = _bio_pair(c_a=10, c_b=2, l1="J", l2="K").model_copy(update={"quote": transfer_substring})
+    from app.adapters import get_adapter
+    g = get_adapter("osmosis").sample_scenario(set(s.seen_scenarios))
+    (l1, c1), (l2, c2) = list(g.concentrations.items())
+    transfer_pair = _bio_pair(c_a=c1, c_b=c2, l1=l1, l2=l2).model_copy(update={"quote": transfer_substring})
     transfer_ai = ScriptedAI([transfer_pair.model_dump(), _OK_REVIEW])
     monkeypatch.setattr(learning, "Gemini", lambda: transfer_ai)
     learning.bridge(s, "start")

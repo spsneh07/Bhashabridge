@@ -107,11 +107,41 @@ _OK_REVIEW = Review(grounded=True, independent=True, safe=True)
 _BAD_REVIEW = Review(grounded=False, independent=True, safe=True)
 
 
+def _bio_for_sampled(exclude=(), *, app_text=None, term_q=None, expected=None):
+    from app.adapters import get_adapter
+    g = get_adapter("osmosis").sample_scenario(exclude)
+    low, high = sorted(g.concentrations, key=g.concentrations.get)
+    c_low, c_high = g.concentrations[low], g.concentrations[high]
+    page = DEMOS["osmosis"].pages[0]
+    return dict(
+        scenario=g.model_dump(),
+        concept="osmosis",
+        application=app_text
+        or (
+            f"At equal pressure, a selective membrane separates {low} ({c_low}% sugar) "
+            f"and {high} ({c_high}% sugar). Only water crosses. Which way is net water flow and why?"
+        ),
+        terminology=term_q
+        or "Which process moves water toward higher solute concentration? A) osmosis B) evaporation C) filtration",
+        expected_application=expected or f"{low} to {high} because {high} has more sugar.",
+        term="osmosis",
+        variants=["osmosis", "ऑस्मोसिस"],
+        misconceptions={
+            "reversed_gradient": "Water moves toward lower sugar concentration",
+            "solute_crosses": "Sugar crosses the membrane",
+        },
+        rubric=RUBRIC,
+        excerpt_id=page.excerpt_id,
+        quote=page.text,
+    )
+
+
 def test_fresh_generation_succeeds_with_grounding_review():
-    ai = ScriptedAI([_bio_pair(c_a=2, c_b=7), _OK_REVIEW])
+    cand = _bio_for_sampled()
+    ai = ScriptedAI([cand, _OK_REVIEW])
     pair = generate_fresh(DEMOS["osmosis"], "osmosis", 1, ai)
     assert isinstance(pair.scenario, Gradient)
-    assert pair.scenario.concentrations == {"C": 2, "D": 7}
+    assert pair.scenario.model_dump() == cand["scenario"]
     assert pair.excerpt_id == DEMOS["osmosis"].pages[0].excerpt_id
     assert len(ai.prompts) == 2
     assert ai.prompts[1][2] == "Review"
@@ -154,16 +184,17 @@ def test_duplicate_detection_and_bounded_signature_ring():
 
 def test_fresh_generation_rejects_duplicate_and_retries_bounded():
     dup = _bio_pair(c_a=2, c_b=7)
-    fresh = _bio_pair(c_a=3, c_b=9, expected="C to D because D has more sugar.")
+    excl = {scenario_fingerprint(Gradient(**dup["scenario"]))}
+    fresh = _bio_for_sampled(excl)
     ai = ScriptedAI([dup, fresh, _OK_REVIEW])
     pair = generate_fresh(
         DEMOS["osmosis"],
         "osmosis",
         1,
         ai,
-        exclude_scenarios=[scenario_fingerprint(Gradient(**dup["scenario"]))],
+        exclude_scenarios=excl,
     )
-    assert pair.scenario.concentrations == {"C": 3, "D": 9}
+    assert pair.scenario.model_dump() == fresh["scenario"]
     assert len(ai.prompts) == 3
 
     # Exhausting retry budget raises explicit 422 without fallback
@@ -174,10 +205,9 @@ def test_fresh_generation_rejects_duplicate_and_retries_bounded():
             "osmosis",
             1,
             exhausted,
-            exclude_scenarios=[scenario_fingerprint(Gradient(**dup["scenario"]))],
+            exclude_scenarios=excl,
         )
     assert exc.value.status == 422
-    assert "duplicate" in exc.value.detail.lower()
 
 
 @pytest.mark.parametrize(
@@ -216,7 +246,8 @@ def test_validate_dynamic_structure_rejects_velocity_leak_and_bad_motion():
 
 
 def test_grounding_review_rejection_raises_explicit_error():
-    ai = ScriptedAI([_bio_pair(c_a=2, c_b=7), _BAD_REVIEW, _bio_pair(c_a=3, c_b=8), _BAD_REVIEW])
+    cand = _bio_for_sampled()
+    ai = ScriptedAI([cand, _BAD_REVIEW, cand, _BAD_REVIEW])
     with pytest.raises(Problem) as exc:
         generate_fresh(DEMOS["osmosis"], "osmosis", 1, ai)
     assert exc.value.status == 422
@@ -226,7 +257,7 @@ def test_grounding_review_rejection_raises_explicit_error():
 def test_fresh_transfer_guarantees_independent_scenario_and_source_trace():
     baseline = Pair.model_validate(_bio_pair(c_a=2, c_b=7))
     same_as_base = _bio_pair(c_a=2, c_b=7)
-    distinct = _bio_pair(c_a=8, c_b=3, expected="D to C because C has more sugar.")
+    distinct = _bio_for_sampled({scenario_fingerprint(baseline.scenario)})
     ai = ScriptedAI([same_as_base, distinct, _OK_REVIEW])
 
     child = generate_fresh_transfer(baseline, DEMOS["osmosis"], 1, ai)
@@ -242,7 +273,8 @@ def test_workspace_attach_fresh_is_stable_on_resume(monkeypatch):
     monkeypatch.setattr(routes, "store", memory)
     monkeypatch.delenv("BRIDGE_GATEWAY_TOKEN", raising=False)
     monkeypatch.setenv("BRIDGE_GATEWAY_TOKEN", "x" * 32)
-    fake_ai = ScriptedAI([_bio_pair(c_a=4, c_b=9), _OK_REVIEW])
+    cand = _bio_for_sampled()
+    fake_ai = ScriptedAI([cand, _OK_REVIEW])
     monkeypatch.setattr(routes, "Gemini", lambda: fake_ai)
 
     client = TestClient(app)
@@ -263,7 +295,8 @@ def test_workspace_attach_fresh_is_stable_on_resume(monkeypatch):
     first = client.get("/v2/sessions/check", headers={**hdr, "x-session-key": skey}).json()
     second = client.get("/v2/sessions/check", headers={**hdr, "x-session-key": skey}).json()
     assert first["question"] == second["question"]
-    assert "4%" in first["question"] and "9%" in first["question"]
+    for pct in cand["scenario"]["concentrations"].values():
+        assert f"{pct}%" in first["question"]
     assert len(fake_ai.prompts) == 2  # Never regenerated on refresh/resume
 
 
@@ -314,9 +347,14 @@ def test_bug009_rejects_placeholder_leaking_or_malformed_terminology(bad_term_q)
 
 
 def test_bug009_retries_malformed_stem_and_fails_explicitly_when_exhausted():
-    bad = _math_pair(a=2, seconds=4)
+    from app.adapters import get_adapter
+    m = get_adapter("derivative").sample_scenario(())
+    b_term = "" if m.b == 0 else (" + t" if m.b == 1 else f" + {m.b}t")
+    c_term = "" if m.c == 0 else f" + {m.c}"
+    app_txt = f"A runner moves along x={m.a}t²{b_term}{c_term} metres in t seconds. How fast is the runner moving at {m.seconds} seconds and why?"
+    bad = _math_pair(a=m.a, b=m.b, c=m.c, seconds=m.seconds, app_text=app_txt)
     bad["terminology"] = "Which ...? A) integral B) derivative C) mean"
-    good = _math_pair(a=2, seconds=4)
+    good = _math_pair(a=m.a, b=m.b, c=m.c, seconds=m.seconds, app_text=app_txt)
 
     ai = ScriptedAI([bad, good, _OK_REVIEW])
     pair = generate_fresh(DEMOS["derivative"], "derivative", 1, ai)

@@ -1,7 +1,10 @@
 import json
+import logging
 import re
 from hashlib import sha256
 from typing import Annotated, Iterable, Literal
+
+logger = logging.getLogger(__name__)
 
 from pydantic import Field, create_model
 
@@ -289,16 +292,22 @@ def validate_dynamic_structure(pair: Pair) -> None:
         norm_app = " ".join(app.replace("_", " ").casefold().split())
         norm_exp = " ".join(expected.replace("_", " ").casefold().split())
         esc_low, esc_high = re.escape(n_low), re.escape(n_high)
-        if (
-            not re.search(rf"(?<!\w){esc_low}(?!\w)", norm_app)
-            or not re.search(rf"(?<!\w){esc_high}(?!\w)", norm_app)
-        ):
-            raise Problem(422, "Gradient application prompt does not match scenario labels",
-                          kind=FailureKind.SEMANTIC)
-        for pct in (scenario.concentrations[low], scenario.concentrations[high]):
-            if not re.search(rf"(?<!\d){pct}(?!\d)", app):
-                raise Problem(422, "Gradient application prompt does not match scenario concentrations",
-                              kind=FailureKind.SEMANTIC)
+        missing_labels = [
+            lbl for lbl, esc in ((low, esc_low), (high, esc_high))
+            if not re.search(rf"(?<!\w){esc}(?!\w)", norm_app)
+        ]
+        if missing_labels:
+            detail = f"Gradient application prompt does not match scenario labels (missing: {', '.join(missing_labels)})"
+            logger.warning("dynamic_validation_rejection concept=%s reason=label_mismatch missing=%s", pair.concept, missing_labels)
+            raise Problem(422, detail, kind=FailureKind.SEMANTIC)
+        missing_pcts = [
+            str(pct) for pct in (scenario.concentrations[low], scenario.concentrations[high])
+            if not re.search(rf"(?<!\d){pct}(?!\d)", app)
+        ]
+        if missing_pcts:
+            detail = f"Gradient application prompt does not match scenario concentrations (missing: {', '.join(missing_pcts)})"
+            logger.warning("dynamic_validation_rejection concept=%s reason=concentration_mismatch missing=%s", pair.concept, missing_pcts)
+            raise Problem(422, detail, kind=FailureKind.SEMANTIC)
         if (
             "left" not in (n_low, n_high)
             and "right" not in (n_low, n_high)
@@ -364,7 +373,7 @@ def validate_dynamic_structure(pair: Pair) -> None:
                               kind=FailureKind.SEMANTIC)
         if scenario.c != 0:
             sign_c = r"\+" if scenario.c > 0 else r"-"
-            if not re.search(rf"{sign_c}\s*{abs(scenario.c)}(?!\s*(?:\*?\s*t|\d|s\b|sec|second|m\b|metre|meter))", norm_app, re.I):
+            if not re.search(rf"{sign_c}\s*{abs(scenario.c)}(?!\s*(?:\*?\s*t|\d|s\b|sec|second))", norm_app, re.I):
                 raise Problem(422, "Motion application constant term does not match scenario",
                               kind=FailureKind.SEMANTIC)
         if not re.search(rf"(?<!\d){scenario.seconds}(?!\d)", app):
@@ -438,6 +447,14 @@ def generate_fresh(
 
     seen_sigs = set(exclude_signatures)
     seen_scens = set(exclude_scenarios)
+    from .adapters import adapter_for_scenario, get_adapter
+    concept_adapter = get_adapter(concept)
+    required_scenario = concept_adapter.sample_scenario(seen_scens) if concept_adapter is not None else None
+    authoritative_answer = (
+        concept_adapter.canonical_expected_application(required_scenario)
+        if concept_adapter is not None and required_scenario is not None
+        else None
+    )
     scoped_pair = create_model(
         "SelectedPair",
         __base__=Pair,
@@ -453,12 +470,24 @@ def generate_fresh(
             "attempt": attempt + 1,
         }
         note_parts = []
+        if required_scenario is not None:
+            data["required_scenario"] = required_scenario.model_dump()
+            if authoritative_answer is not None:
+                data["authoritative_answer"] = authoritative_answer
+            note_parts.append(
+                "CRITICAL: Copy `required_scenario` EXACTLY into `scenario` without changing any "
+                "label, concentration, coefficient, condition, or time. "
+                "For Gradient, use BOTH exact labels from `required_scenario.concentrations` verbatim "
+                "in `application` and `expected_application` (never substitute left/right). "
+                "For Motion, write the exact equation coefficients and `seconds` using proper Unicode "
+                "superscript ² (never control characters)."
+            )
         if extra_instruction:
             note_parts.append(extra_instruction)
         if seen_sigs or seen_scens:
             note_parts.append(
                 f"Avoid repeating any of the {len(seen_sigs) + len(seen_scens)} previously used "
-                "scenario fingerprints; choose genuinely different labels, quantities, or context."
+                "scenario fingerprints; choose genuinely different phrasing and context."
             )
         if last_error is not None:
             data["retry_reason"] = last_error.detail
@@ -466,6 +495,18 @@ def generate_fresh(
 
         pair = ai.ask(_fresh_task(" ".join(note_parts)), data, scoped_pair)
         try:
+            if required_scenario is not None and pair.scenario != required_scenario:
+                logger.warning(
+                    "dynamic_validation_rejection concept=%s reason=scenario_mutation expected=%s got=%s",
+                    concept,
+                    scenario_fingerprint(required_scenario),
+                    scenario_fingerprint(pair.scenario),
+                )
+                raise Problem(
+                    422,
+                    "Generated scenario mutated required_scenario labels or values",
+                    kind=FailureKind.SEMANTIC,
+                )
             check(pair, page, concept)
             validate_dynamic_structure(pair)
             if is_duplicate(pair, seen_sigs, seen_scens):
@@ -480,7 +521,6 @@ def generate_fresh(
 
         # Canonicalize expected_application strictly AFTER validating the raw generated
         # question and answer key against the typed scenario (never mask bad outputs).
-        from .adapters import adapter_for_scenario
         adapter = adapter_for_scenario(pair.scenario)
         if adapter is not None:
             canonical = adapter.canonical_expected_application(pair.scenario)

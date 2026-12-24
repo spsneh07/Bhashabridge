@@ -103,17 +103,23 @@ def test_canonical_key_solvers_for_gradient_and_motion():
 
 
 def test_generate_fresh_canonicalizes_before_review_and_does_not_mask_hallucinations():
+    g = get_adapter("osmosis").sample_scenario(())
+    (l1, c1), (l2, c2) = list(g.concentrations.items())
+    low, high = sorted(g.concentrations, key=g.concentrations.get)
+    c_low, c_high = g.concentrations[low], g.concentrations[high]
+
     # Valid raw pair with valid "from the more dilute solution" phrasing passes BUG-011 regex
-    ai = RecordingAI([_bio_raw(), _OK_REVIEW])
+    ai = RecordingAI([_bio_raw(l1, c1, l2, c2), _OK_REVIEW])
     pair = generate_fresh(DEMOS["osmosis"], "osmosis", 1, ai)
-    assert "solution alpha (2% sugar) to solution beta (8% sugar)" in pair.expected_application
+    assert f"{low} ({c_low}% sugar) to {high} ({c_high}% sugar)" in pair.expected_application
     review_payload = ai.prompts[1][1]["candidate"]
     assert review_payload["expected_application"] == pair.expected_application
 
     # Saved failed Stage 2A fixture (hallucinated left/right) is STILL rejected BEFORE canonicalization
     bad = _bio_raw(
-        expected="Net water movement will occur from the left side containing the 2% sugar solution "
-                 "to the right side containing the 8% sugar solution."
+        l1, c1, l2, c2,
+        expected=f"Net water movement will occur from the left side containing the {c_low}% sugar solution "
+                 f"to the right side containing the {c_high}% sugar solution."
     )
     ai_bad = RecordingAI([bad, bad])
     with pytest.raises(Problem) as exc:
@@ -124,14 +130,16 @@ def test_generate_fresh_canonicalizes_before_review_and_does_not_mask_hallucinat
 
 
 def test_generate_fresh_transfer_uses_canonical_authoritative_key():
+    from app.questions import scenario_fingerprint
     base = Pair.model_validate(_math_raw(a=1, b=3, c=2, seconds=4))
+    m = get_adapter("derivative").sample_scenario({scenario_fingerprint(base.scenario)})
+    b_term = "" if m.b == 0 else (" + t" if m.b == 1 else f" + {m.b}t")
+    c_term = "" if m.c == 0 else f" + {m.c}"
     transfer_raw = _math_raw(
-        a=-1, b=2, c=0, seconds=4,
-        app_text="A cart moves along x = −t² + 2t metres. What is its signed velocity at 4 seconds and why?",
-        expected="dx/dt = −2t + 2 gives −6 m/s at 4 s.",
+        a=m.a, b=m.b, c=m.c, seconds=m.seconds,
+        app_text=f"Given x(t) = {m.a}t²{b_term}{c_term}, what is instantaneous velocity at {m.seconds} seconds and why?",
     )
     ai = RecordingAI([transfer_raw, _OK_REVIEW])
     child = generate_fresh_transfer(base, DEMOS["derivative"], 1, ai)
     assert child.scenario != base.scenario
-    assert "-6 m/s" in child.expected_application
-    assert "dx/dt = -2t + 2" in child.expected_application
+    assert f"{2 * m.a * m.seconds + m.b} m/s" in child.expected_application

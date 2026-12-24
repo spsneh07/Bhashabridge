@@ -152,12 +152,14 @@ def test_corrupted_persisted_question_cannot_be_scored_silently():
 
 
 def test_bounded_retry_on_u0010_and_explicit_failure_on_exhaustion():
+    from app.adapters import get_adapter
+    m = get_adapter("derivative").sample_scenario(())
     bad = _math_pair(
-        a=1, b=3, c=2, seconds=5,
-        app_text="For x(t) = 1*t\x10 + 3*t + 2, what is the velocity at 5 seconds and why?",
-        expected="2(5) + 3 = 13 m/s",
+        a=m.a, b=m.b, c=m.c, seconds=m.seconds,
+        app_text=f"For x(t) = {m.a}t\x10 + {m.b}t + {m.c}, what is the velocity at {m.seconds} seconds and why?",
+        expected=f"Velocity is {2 * m.a * m.seconds + m.b} m/s",
     )
-    good = _math_pair(a=1, b=3, c=2, seconds=5)
+    good = _math_pair(a=m.a, b=m.b, c=m.c, seconds=m.seconds)
     ai = ScriptedAI([bad.model_dump(), good.model_dump(), _OK_REVIEW])
     result = generate_fresh(DEMOS["derivative"], "derivative", 1, ai)
     assert "\x10" not in result.application and "t²" in result.application

@@ -5,9 +5,11 @@ flows with zero behavior change. Future Phase 5D subjects are registered as
 typed extension-point descriptors in ``PLANNED_CONCEPTS`` only.
 """
 from dataclasses import dataclass
+import hashlib
+import json
 import re
 from fractions import Fraction
-from typing import Any, Callable, Literal
+from typing import Any, Callable, Iterable, Literal
 
 from .content import BIO, DEMOS, MATH
 from .diagrams import Membrane, Tangent
@@ -167,6 +169,7 @@ class ConceptAdapter:
     build_transfer_pair: Callable[[Pair, str], Pair]
     offline_transfer_verdict: Callable[[Any, str], tuple[str, str | None] | None]
     canonical_expected_application: Callable[[Any], str | None]
+    sample_scenario: Callable[[Iterable[str]], Any]
 
 
 # --- Osmosis (Biology) ---
@@ -529,6 +532,48 @@ def _osmosis_transfer(pair: Pair, language: str) -> Pair:
             expected_application=expected,
         )
     )
+
+
+_OSMOSIS_LABEL_PAIRS = (
+    ("Beaker P", "Beaker Q"),
+    ("Jar X", "Jar Y"),
+    ("Chamber M", "Chamber N"),
+    ("Flask R", "Flask S"),
+    ("Tank C", "Tank D"),
+    ("Tube U", "Tube V"),
+    ("Cup J", "Cup K"),
+    ("Vessel E", "Vessel F"),
+)
+_OSMOSIS_CONC_PAIRS = (
+    (2, 9), (3, 12), (4, 15), (7, 2), (10, 3), (14, 5), (1, 8), (6, 18),
+    (11, 4), (5, 16), (8, 2), (13, 6), (3, 11), (15, 7), (4, 12), (9, 1),
+)
+
+
+def _scenario_fp(payload: dict) -> str:
+    return hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()).hexdigest()[:20]
+
+
+def _osmosis_sample_scenario(exclude_fingerprints: Iterable[str] = ()) -> Gradient:
+    excluded = set(exclude_fingerprints)
+    offset = len(excluded)
+    for i in range(len(_OSMOSIS_LABEL_PAIRS) * len(_OSMOSIS_CONC_PAIRS)):
+        idx = (offset + i) % len(_OSMOSIS_LABEL_PAIRS)
+        cidx = (offset * 3 + i) % len(_OSMOSIS_CONC_PAIRS)
+        l1, l2 = _OSMOSIS_LABEL_PAIRS[idx]
+        c1, c2 = _OSMOSIS_CONC_PAIRS[cidx]
+        conc = {l1: c1, l2: c2}
+        fp = _scenario_fp({
+            "kind": "gradient",
+            "concentrations": sorted(conc.items()),
+            "water_passes": True,
+            "solute_passes": False,
+            "equal_pressure": True,
+        })
+        if fp not in excluded:
+            return Gradient(concentrations=conc, water_passes=True, solute_passes=False, equal_pressure=True)
+    l1, l2 = _OSMOSIS_LABEL_PAIRS[0]
+    return Gradient(concentrations={l1: 2, l2: 9}, water_passes=True, solute_passes=False, equal_pressure=True)
 
 
 def _osmosis_canonical_expected(scenario: Gradient) -> str | None:
@@ -932,6 +977,25 @@ def _derivative_transfer(pair: Pair, language: str) -> Pair:
     )
 
 
+_MOTION_TUPLES = (
+    (1, 2, 1, 4), (1, 3, 2, 4), (2, 1, 0, 3), (1, 4, 0, 2), (2, 0, 3, 3),
+    (1, 1, 5, 5), (-1, 6, 2, 2), (1, 2, 3, 5), (2, 3, 1, 2), (1, 0, 4, 5),
+    (-1, 8, 0, 3), (2, 2, 0, 4), (1, 3, 0, 6), (2, 0, 1, 5), (1, 4, 2, 3),
+    (-1, 10, 1, 4),
+)
+
+
+def _derivative_sample_scenario(exclude_fingerprints: Iterable[str] = ()) -> Motion:
+    excluded = set(exclude_fingerprints)
+    offset = len(excluded)
+    for i in range(len(_MOTION_TUPLES)):
+        a, b, c, seconds = _MOTION_TUPLES[(offset + i) % len(_MOTION_TUPLES)]
+        fp = _scenario_fp({"kind": "motion", "a": a, "b": b, "c": c, "seconds": seconds})
+        if fp not in excluded:
+            return Motion(a=a, b=b, c=c, seconds=seconds)
+    return Motion(a=1, b=2, c=1, seconds=4)
+
+
 def _derivative_canonical_expected(scenario: Motion) -> str | None:
     if scenario.a == 0 and scenario.b == 0:
         return None
@@ -984,6 +1048,7 @@ ADAPTERS: dict[str, ConceptAdapter] = {
         build_transfer_pair=_osmosis_transfer,
         offline_transfer_verdict=_osmosis_offline_transfer,
         canonical_expected_application=_osmosis_canonical_expected,
+        sample_scenario=_osmosis_sample_scenario,
     ),
     "derivative": ConceptAdapter(
         concept_id="derivative",
@@ -1012,6 +1077,7 @@ ADAPTERS: dict[str, ConceptAdapter] = {
         build_transfer_pair=_derivative_transfer,
         offline_transfer_verdict=_derivative_offline_transfer,
         canonical_expected_application=_derivative_canonical_expected,
+        sample_scenario=_derivative_sample_scenario,
     ),
 }
 

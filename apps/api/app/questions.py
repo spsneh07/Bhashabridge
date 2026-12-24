@@ -478,6 +478,15 @@ def generate_fresh(
             last_error = exc
             continue
 
+        # Canonicalize expected_application strictly AFTER validating the raw generated
+        # question and answer key against the typed scenario (never mask bad outputs).
+        from .adapters import adapter_for_scenario
+        adapter = adapter_for_scenario(pair.scenario)
+        if adapter is not None:
+            canonical = adapter.canonical_expected_application(pair.scenario)
+            if canonical is not None:
+                pair = pair.model_copy(update={"expected_application": canonical})
+
         review = ai.ask(
             "Independently verify every claim and expected answer against the quote "
             "in context. Verify scenario labels, conditions and coefficients match the prompt. "

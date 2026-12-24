@@ -166,6 +166,7 @@ class ConceptAdapter:
     build_lesson_blocks: Callable[..., tuple[list[tuple[str, str, str, str | None]], dict[str, Any]]]
     build_transfer_pair: Callable[[Pair, str], Pair]
     offline_transfer_verdict: Callable[[Any, str], tuple[str, str | None] | None]
+    canonical_expected_application: Callable[[Any], str | None]
 
 
 # --- Osmosis (Biology) ---
@@ -527,6 +528,21 @@ def _osmosis_transfer(pair: Pair, language: str) -> Pair:
             scenario=scenario,
             expected_application=expected,
         )
+    )
+
+
+def _osmosis_canonical_expected(scenario: Gradient) -> str | None:
+    if not scenario.water_passes:
+        return "No net water movement because water cannot cross the membrane."
+    if scenario.solute_passes or not scenario.equal_pressure:
+        return None
+    low, high, c_low, c_high = _osmosis_sides(scenario)
+    if c_low == c_high:
+        return "No net water movement because both solutions have equal sugar concentration."
+    d_low, d_high = _display_side(low), _display_side(high)
+    return (
+        f"Net water movement is from {d_low} ({c_low}% sugar) to {d_high} ({c_high}% sugar) "
+        "because at equal pressure only water crosses toward the higher sugar concentration."
     )
 
 
@@ -916,6 +932,18 @@ def _derivative_transfer(pair: Pair, language: str) -> Pair:
     )
 
 
+def _derivative_canonical_expected(scenario: Motion) -> str | None:
+    if scenario.a == 0 and scenario.b == 0:
+        return None
+    _, t, pos, vel, _, eq_plain, deriv_plain, _, _ = _motion_metrics(scenario)
+    vel_sign = f"+{vel}" if vel > 0 else str(vel)
+    return (
+        f"For {eq_plain}, the derivative is dx/dt = {deriv_plain}. "
+        f"At t = {t} s, instantaneous velocity is {vel_sign} m/s "
+        f"(tangent slope, not position {pos} m or average velocity)."
+    )
+
+
 def _derivative_offline_transfer(scenario: Motion, candidate: str) -> tuple[str, str | None] | None:
     if scenario.seconds == 6:
         return {
@@ -955,6 +983,7 @@ ADAPTERS: dict[str, ConceptAdapter] = {
         build_lesson_blocks=_osmosis_blocks,
         build_transfer_pair=_osmosis_transfer,
         offline_transfer_verdict=_osmosis_offline_transfer,
+        canonical_expected_application=_osmosis_canonical_expected,
     ),
     "derivative": ConceptAdapter(
         concept_id="derivative",
@@ -982,6 +1011,7 @@ ADAPTERS: dict[str, ConceptAdapter] = {
         build_lesson_blocks=_derivative_blocks,
         build_transfer_pair=_derivative_transfer,
         offline_transfer_verdict=_derivative_offline_transfer,
+        canonical_expected_application=_derivative_canonical_expected,
     ),
 }
 

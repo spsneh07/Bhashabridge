@@ -156,14 +156,14 @@ class ConceptAdapter:
     rule_context: Callable[[str], str | None]
     verify_verdict: Callable[[Any, Any, str | None], ScenarioVerdict]
     lesson_excerpts: Callable[[str], dict[str, str]]
-    focus_prompts: Callable[[str], dict[str, str]]
-    reflection_prompt: Callable[[str], str]
+    focus_prompts: Callable[..., dict[str, str]]
+    reflection_prompt: Callable[..., str]
     term_lesson_text: Callable[[str], str]
     term_contrasts: Callable[[str], dict[str, str]]
     rule_summary: Callable[[str], str]
-    extension_exercise: Callable[[str], str]
+    extension_exercise: Callable[..., str]
     build_diagram: Callable[[Any], Membrane | Tangent]
-    build_lesson_blocks: Callable[[str, str, str], tuple[list[tuple[str, str, str, str | None]], dict[str, Any]]]
+    build_lesson_blocks: Callable[..., tuple[list[tuple[str, str, str, str | None]], dict[str, Any]]]
     build_transfer_pair: Callable[[Pair, str], Pair]
     offline_transfer_verdict: Callable[[Any, str], tuple[str, str | None] | None]
 
@@ -266,7 +266,18 @@ def _osmosis_excerpts(text: str) -> dict[str, str]:
     return {name: text[a:b].strip() for name, a, b in zip(("rule", "example", "terms"), offsets, offsets[1:])}
 
 
-def _osmosis_focus_prompts(language: str) -> dict[str, str]:
+def _osmosis_sides(scenario: Gradient | None) -> tuple[str, str, int, int]:
+    g = scenario or Gradient(
+        concentrations={"A": 1, "B": 5},
+        water_passes=True,
+        solute_passes=False,
+        equal_pressure=True,
+    )
+    low, high = sorted(g.concentrations, key=g.concentrations.get)
+    return low, high, g.concentrations[low], g.concentrations[high]
+
+
+def _osmosis_focus_prompts(language: str, scenario: Gradient | None = None) -> dict[str, str]:
     return {
         "reversed_gradient": _local(
             language,
@@ -283,12 +294,13 @@ def _osmosis_focus_prompts(language: str) -> dict[str, str]:
     }
 
 
-def _osmosis_reflection(language: str) -> str:
+def _osmosis_reflection(language: str, scenario: Gradient | None = None) -> str:
+    low, high, _, _ = _osmosis_sides(scenario)
     return _local(
         language,
-        "If A and B exchanged solutions, which way would you draw the net arrow? Why?",
-        "अगर A और B के घोल बदल दें तो शुद्ध बहाव का तीर किस ओर बनाएँगे? क्यों?",
-        "A aur B ke solutions swap karein toh net arrow kis taraf banayenge? Kyun?",
+        f"If {low} and {high} exchanged solutions, which way would you draw the net arrow? Why?",
+        f"अगर {low} और {high} के घोल बदल दें तो शुद्ध बहाव का तीर किस ओर बनाएँगे? क्यों?",
+        f"{low} aur {high} ke solutions swap karein toh net arrow kis taraf banayenge? Kyun?",
     )
 
 
@@ -327,7 +339,7 @@ def _osmosis_rule(language: str) -> str:
     )
 
 
-def _osmosis_extension(language: str) -> str:
+def _osmosis_extension(language: str, scenario: Gradient | None = None) -> str:
     return _local(
         language,
         "Swap the two sugar solutions. What reverses and why?",
@@ -337,22 +349,35 @@ def _osmosis_extension(language: str) -> str:
 
 
 def _osmosis_diagram(scenario: Gradient) -> Membrane:
-    return Membrane(scenario=scenario, destination="B")
+    dest = scenario.prediction()
+    if dest is None or dest == "none":
+        raise ValueError("Osmosis diagram requires an unequal permeable gradient")
+    return Membrane(scenario=scenario, destination=dest)
 
 
 def _osmosis_blocks(
-    mode: str, language: str, setting: str
+    mode: str, language: str, setting: str, scenario: Gradient | None = None
 ) -> tuple[list[tuple[str, str, str, str | None]], dict[str, Any]]:
     tr = lambda *args: _local(language, *args)
+    g = scenario or Gradient(
+        concentrations={"A": 1, "B": 5},
+        water_passes=True,
+        solute_passes=False,
+        equal_pressure=True,
+    )
+    sides = list(g.concentrations.keys())
+    s1, s2 = sides[0], sides[1]
+    c1, c2 = g.concentrations[s1], g.concentrations[s2]
+    low, high, c_low, c_high = _osmosis_sides(g)
     if mode == "story":
         return (
             [
                 (
                     setting
                     + tr(
-                        ", Mira must label the water arrow on a poster. A holds 1% sugar and B holds 5%. Her partner draws two arrows because water crosses both ways. Can both be right?",
-                        " मीरा को पोस्टर पर पानी की दिशा दिखानी है। A में 1% और B में 5% चीनी है। उसका साथी दोनों ओर तीर बनाता है क्योंकि पानी दोनों ओर जाता है। क्या दोनों सही हैं?",
-                        ", Mira ko poster par water flow dikhana hai. A mein 1% aur B mein 5% sugar hai. Uska partner dono taraf arrows banata hai kyunki paani dono taraf jaata hai. Kya dono sahi hain?",
+                        f", Mira must label the water arrow on a poster. {s1} holds {c1}% sugar and {s2} holds {c2}%. Her partner draws two arrows because water crosses both ways. Can both be right?",
+                        f" मीरा को पोस्टर पर पानी की दिशा दिखानी है। {s1} में {c1}% और {s2} में {c2}% चीनी है। उसका साथी दोनों ओर तीर बनाता है क्योंकि पानी दोनों ओर जाता है। क्या दोनों सही हैं?",
+                        f", Mira ko poster par water flow dikhana hai. {s1} mein {c1}% aur {s2} mein {c2}% sugar hai. Uska partner dono taraf arrows banata hai kyunki paani dono taraf jaata hai. Kya dono sahi hain?",
                     ),
                     "rule example",
                     "illustration",
@@ -360,9 +385,9 @@ def _osmosis_blocks(
                 ),
                 (
                     tr(
-                        "Mira checks the membrane. Sugar stays put. At equal pressure and temperature, more water initially crosses toward B, the more concentrated solution.",
-                        "मीरा झिल्ली जाँचती है। चीनी पार नहीं होती। समान दबाव और तापमान पर शुरू में अधिक पानी गाढ़े घोल B की ओर जाता है।",
-                        "Mira membrane check karti hai. Sugar paar nahi hoti. Same pressure aur temperature par shuru mein zyada paani concentrated solution B ki taraf jaata hai.",
+                        f"Mira checks the membrane. Sugar stays put. At equal pressure and temperature, more water initially crosses toward {high}, the more concentrated solution.",
+                        f"मीरा झिल्ली जाँचती है। चीनी पार नहीं होती। समान दबाव और तापमान पर शुरू में अधिक पानी गाढ़े घोल {high} की ओर जाता है।",
+                        f"Mira membrane check karti hai. Sugar paar nahi hoti. Same pressure aur temperature par shuru mein zyada paani concentrated solution {high} ki taraf jaata hai.",
                     ),
                     "rule example",
                     "fact",
@@ -370,9 +395,9 @@ def _osmosis_blocks(
                 ),
                 (
                     tr(
-                        "She keeps both arrows for individual crossings and draws one bold arrow A → B for the difference. That net movement is osmosis.",
-                        "वह अलग-अलग अणुओं के लिए दोनों तीर रखती है और अंतर दिखाने के लिए मोटा तीर A → B बनाती है। यही शुद्ध बहाव osmosis है।",
-                        "Woh individual crossings ke dono arrows rakhti hai aur difference ke liye bold arrow A → B banati hai. Ye net movement osmosis hai.",
+                        f"She keeps both arrows for individual crossings and draws one bold arrow {low} → {high} for the difference. That net movement is osmosis.",
+                        f"वह अलग-अलग अणुओं के लिए दोनों तीर रखती है और अंतर दिखाने के लिए मोटा तीर {low} → {high} बनाती है। यही शुद्ध बहाव osmosis है।",
+                        f"Woh individual crossings ke dono arrows rakhti hai aur difference ke liye bold arrow {low} → {high} banati hai. Ye net movement osmosis hai.",
                     ),
                     "rule example",
                     "worked",
@@ -396,9 +421,9 @@ def _osmosis_blocks(
                 ),
                 (
                     tr(
-                        "Read the percentages above the chambers. B has 5% sugar compared with 1% in A.",
-                        "ऊपर के प्रतिशत देखें। B में 5% और A में 1% चीनी है।",
-                        "Upar percentages dekhein. B mein 5% aur A mein 1% sugar hai.",
+                        f"Read the percentages above the chambers. {high} has {c_high}% sugar compared with {c_low}% in {low}.",
+                        f"ऊपर के प्रतिशत देखें। {high} में {c_high}% और {low} में {c_low}% चीनी है।",
+                        f"Upar percentages dekhein. {high} mein {c_high}% aur {low} mein {c_low}% sugar hai.",
                     ),
                     "example",
                     "fact",
@@ -406,9 +431,9 @@ def _osmosis_blocks(
                 ),
                 (
                     tr(
-                        "The arrow shows osmosis toward B at equal pressure. Some water still moves back toward A.",
-                        "समान दबाव पर तीर B की ओर osmosis दिखाता है। कुछ पानी A की ओर भी जाता है।",
-                        "Equal pressure par arrow B ki taraf osmosis dikhata hai. Kuch paani A ki taraf bhi jaata hai.",
+                        f"The arrow shows osmosis toward {high} at equal pressure. Some water still moves back toward {low}.",
+                        f"समान दबाव पर तीर {high} की ओर osmosis दिखाता है। कुछ पानी {low} की ओर भी जाता है।",
+                        f"Equal pressure par arrow {high} ki taraf osmosis dikhata hai. Kuch paani {low} ki taraf bhi jaata hai.",
                     ),
                     "rule example",
                     "fact",
@@ -437,9 +462,9 @@ def _osmosis_blocks(
             ),
             (
                 tr(
-                    "Compare the sugar concentrations. A has 1% and B has 5%.",
-                    "चीनी की मात्रा की तुलना करें। A में 1% और B में 5% है।",
-                    "Sugar concentration compare karo. A mein 1% aur B mein 5% hai.",
+                    f"Compare the sugar concentrations. {s1} has {c1}% and {s2} has {c2}%.",
+                    f"चीनी की मात्रा की तुलना करें। {s1} में {c1}% और {s2} में {c2}% है।",
+                    f"Sugar concentration compare karo. {s1} mein {c1}% aur {s2} mein {c2}% hai.",
                 ),
                 "example",
                 "fact",
@@ -457,9 +482,9 @@ def _osmosis_blocks(
             ),
             (
                 tr(
-                    "More water crosses toward the higher concentration in B, so net flow is A → B.",
-                    "B में अधिक चीनी है, इसलिए शुद्ध बहाव A → B है।",
-                    "B mein zyada sugar hai, isliye net flow A → B hai.",
+                    f"More water crosses toward the higher concentration in {high}, so net flow is {low} → {high}.",
+                    f"{high} में अधिक चीनी है, इसलिए शुद्ध बहाव {low} → {high} है।",
+                    f"{high} mein zyada sugar hai, isliye net flow {low} → {high} hai.",
                 ),
                 "rule example",
                 "worked",
@@ -609,29 +634,75 @@ def _derivative_excerpts(text: str) -> dict[str, str]:
     return {name: text[a:b].strip() for name, a, b in zip(("rule", "example", "terms"), offsets, offsets[1:])}
 
 
-def _derivative_focus_prompts(language: str) -> dict[str, str]:
+def _motion_metrics(scenario: Motion | None) -> tuple[Motion, int, int, int, int, str, str, str, str]:
+    s = scenario or Motion(a=1, b=0, c=0, seconds=3)
+    t = s.seconds
+    pos = s.a * t * t + s.b * t + s.c
+    vel = 2 * s.a * t + s.b
+    avg_str = f"{pos}/{t} = {pos // t}" if pos % t == 0 else f"{pos}/{t} ≈ {pos / t:.1f}"
+    vel_sign = f"+{vel}" if vel > 0 else str(vel)
+    if (s.a, s.b, s.c) == (1, 0, 0):
+        eq_plain = "x = t²"
+        deriv_plain = "2t"
+        latex_eq = r"x(t)=t^2,\quad \frac{dx}{dt}=2t"
+        latex_eval = rf"v({t})=2({t})={vel_sign}\,\mathrm{{m/s}}"
+    else:
+        terms = []
+        if s.a == 1:
+            terms.append("t²")
+        elif s.a == -1:
+            terms.append("-t²")
+        elif s.a != 0:
+            terms.append(f"{s.a}t²")
+        if s.b != 0:
+            mag = abs(s.b)
+            bt = "t" if mag == 1 else f"{mag}t"
+            terms.append((" + " if s.b > 0 else " - ") + bt if terms else ("" if s.b > 0 else "-") + bt)
+        if s.c != 0 or not terms:
+            terms.append((" + " if s.c > 0 else " - ") + str(abs(s.c)) if terms else str(s.c))
+        eq_plain = "x = " + "".join(terms)
+        dterms = []
+        if 2 * s.a == 1:
+            dterms.append("t")
+        elif 2 * s.a == -1:
+            dterms.append("-t")
+        elif s.a != 0:
+            dterms.append(f"{2 * s.a}t")
+        if s.b != 0 or not dterms:
+            dterms.append((" + " if s.b > 0 else " - ") + str(abs(s.b)) if dterms else str(s.b))
+        deriv_plain = "".join(dterms)
+        eq_tex = eq_plain.replace("t²", "t^2").replace("x = ", "x(t)=")
+        latex_eq = rf"{eq_tex},\quad \frac{{dx}}{{dt}}={deriv_plain}"
+        latex_eval = rf"v({t})={vel_sign}\,\mathrm{{m/s}}"
+    return s, t, pos, vel, int(vel > 0), eq_plain, deriv_plain, latex_eq, latex_eval
+
+
+def _derivative_focus_prompts(language: str, scenario: Motion | None = None) -> dict[str, str]:
+    _, t, pos, _, _, _, _, _, _ = _motion_metrics(scenario)
     return {
         "distance_as_speed": _local(
             language,
-            "The position at 3 s is 9 m. Metres locate the cart. Velocity needs a change in position per second.",
-            "3 s पर स्थिति 9 m है। मीटर जगह बताते हैं। वेग के लिए प्रति सेकंड स्थिति का बदलाव देखें।",
-            "3 s par position 9 m hai. Metres jagah batate hain. Velocity ke liye per second position ka change dekhein.",
+            f"The position at {t} s is {pos} m. Metres locate the cart. Velocity needs a change in position per second.",
+            f"{t} s पर स्थिति {pos} m है। मीटर जगह बताते हैं। वेग के लिए प्रति सेकंड स्थिति का बदलाव देखें।",
+            f"{t} s par position {pos} m hai. Metres jagah batate hain. Velocity ke liye per second position ka change dekhein.",
         ),
         "average": _local(
             language,
-            "Dividing 9 m by 3 s gives an average from the start. The slope changes, so this average cannot give the final instant’s slope.",
-            "9 m को 3 s से भाग देने पर शुरू से औसत मिलता है। ढाल बदलती है, इसलिए यह औसत आखिरी क्षण की ढाल नहीं देता।",
-            "9 m ko 3 s se divide karne par start se average milta hai. Slope badalti hai, isliye yeh last instant ki slope nahi hai.",
+            f"Dividing {pos} m by {t} s gives an average from the start. The slope changes, so this average cannot give the final instant’s slope.",
+            f"{pos} m को {t} s से भाग देने पर शुरू से औसत मिलता है। ढाल बदलती है, इसलिए यह औसत आखिरी क्षण की ढाल नहीं देता।",
+            f"{pos} m ko {t} s se divide karne par start se average milta hai. Slope badalti hai, isliye yeh last instant ki slope nahi hai.",
         ),
     }
 
 
-def _derivative_reflection(language: str) -> str:
+def _derivative_reflection(language: str, scenario: Motion | None = None) -> str:
+    _, t, _, _, _, _, _, _, _ = _motion_metrics(scenario)
+    alt_t = max(1, t - 1) if t > 1 else t + 1
     return _local(
         language,
-        "Pause at 2 s instead. Which slope would you use, and in what units?",
-        "अब 2 s पर रोकें। कौन सी ढाल लेंगे और किस इकाई में?",
-        "Ab 2 s par pause karein. Kaunsi slope lenge aur kis unit mein?",
+        f"Pause at {alt_t} s instead. Which slope would you use, and in what units?",
+        f"अब {alt_t} s पर रोकें। कौन सी ढाल लेंगे और किस इकाई में?",
+        f"Ab {alt_t} s par pause karein. Kaunsi slope lenge aur kis unit mein?",
     )
 
 
@@ -670,32 +741,47 @@ def _derivative_rule(language: str) -> str:
     )
 
 
-def _derivative_extension(language: str) -> str:
+def _derivative_extension(language: str, scenario: Motion | None = None) -> str:
+    s, t, _, _, _, eq_plain, _, _, _ = _motion_metrics(scenario)
+    target_t = t + 1
+    target_v = 2 * s.a * target_t + s.b
+    eq_compact = eq_plain.replace(" ", "")
     return _local(
         language,
-        "For x=t², when is the tangent slope 8 m/s? Explain.",
-        "x=t² में स्पर्शरेखा की ढाल 8 m/s कब होगी और क्यों?",
-        "x=t² ke liye tangent slope 8 m/s kab hogi aur kyun?",
+        f"For {eq_compact}, when is the tangent slope {target_v} m/s? Explain.",
+        f"{eq_compact} में स्पर्शरेखा की ढाल {target_v} m/s कब होगी और क्यों?",
+        f"{eq_compact} ke liye tangent slope {target_v} m/s kab hogi aur kyun?",
     )
 
 
 def _derivative_diagram(scenario: Motion) -> Tangent:
-    return Tangent(scenario=scenario, position=9, velocity=6)
+    t = scenario.seconds
+    position = scenario.a * t * t + scenario.b * t + scenario.c
+    velocity = int(scenario.prediction())
+    return Tangent(scenario=scenario, position=position, velocity=velocity)
 
 
 def _derivative_blocks(
-    mode: str, language: str, setting: str
+    mode: str, language: str, setting: str, scenario: Motion | None = None
 ) -> tuple[list[tuple[str, str, str, str | None]], dict[str, Any]]:
     tr = lambda *args: _local(language, *args)
+    s, t, pos, vel, is_pos, eq_plain, deriv_plain, latex_eq, latex_eval = _motion_metrics(scenario)
+    vel_sign = f"+{vel}" if vel > 0 else str(vel)
+    avg_str = f"{pos}/{t} = {pos // t}" if pos % t == 0 else f"{pos}/{t} ≈ {pos / t:.1f}"
+    sign_word = tr(
+        "positive" if is_pos else "negative" if vel < 0 else "zero",
+        "धनात्मक" if is_pos else "ऋणात्मक" if vel < 0 else "शून्य",
+        "positive" if is_pos else "negative" if vel < 0 else "zero",
+    )
     if mode == "story":
         return (
             [
                 (
                     setting
                     + tr(
-                        ", Arun freezes a cart video at 3 s. The marker reads 9 m. His partner needs a velocity caption for that frame. Would dividing by the clip length work?",
-                        " अरुण गाड़ी का वीडियो 3 s पर रोकता है। निशान 9 m दिखाता है। उसके साथी को इस फ़्रेम पर वेग लिखना है। क्या दूरी को वीडियो के समय से भाग देना सही होगा?",
-                        ", Arun cart ka video 3 s par rokta hai. Marker 9 m dikhata hai. Partner ko us frame ki velocity likhni hai. Kya clip ki duration se divide karna sahi hoga?",
+                        f", Arun freezes a cart video at {t} s. The marker reads {pos} m. His partner needs a velocity caption for that frame. Would dividing by the clip length work?",
+                        f" अरुण गाड़ी का वीडियो {t} s पर रोकता है। निशान {pos} m दिखाता है। उसके साथी को इस फ़्रेम पर वेग लिखना है। क्या दूरी को वीडियो के समय से भाग देना सही होगा?",
+                        f", Arun cart ka video {t} s par rokta hai. Marker {pos} m dikhata hai. Partner ko us frame ki velocity likhni hai. Kya clip ki duration se divide karna sahi hoga?",
                     ),
                     "example",
                     "illustration",
@@ -703,9 +789,9 @@ def _derivative_blocks(
                 ),
                 (
                     tr(
-                        "He plots x = t². The line from the start gives 9/3 = 3 m/s for the whole clip. The curve gets steeper, so he draws a tangent just at the paused frame.",
-                        "वह x = t² बनाता है। आरंभ से खींची रेखा पूरे वीडियो का औसत 9/3 = 3 m/s देती है। वक्र की ढाल बढ़ती है, इसलिए वह उस क्षण पर स्पर्शरेखा बनाता है।",
-                        "Woh x = t² plot karta hai. Start se line ka slope 9/3 = 3 m/s poori clip ka average hai. Curve steeper hota hai, toh woh paused frame par tangent banata hai.",
+                        f"He plots {eq_plain}. The line from the start gives {avg_str} m/s for the whole clip. The curve gets steeper, so he draws a tangent just at the paused frame.",
+                        f"वह {eq_plain} बनाता है। आरंभ से खींची रेखा पूरे वीडियो का औसत {avg_str} m/s देती है। वक्र की ढाल बढ़ती है, इसलिए वह उस क्षण पर स्पर्शरेखा बनाता है।",
+                        f"Woh {eq_plain} plot karta hai. Start se line ka slope {avg_str} m/s poori clip ka average hai. Curve steeper hota hai, toh woh paused frame par tangent banata hai.",
                     ),
                     "rule example",
                     "fact",
@@ -713,9 +799,9 @@ def _derivative_blocks(
                 ),
                 (
                     tr(
-                        "Arun labels the frame +6 m/s. The derivative 2t gives the tangent slope at 3 s. He keeps 9 m as the position label.",
-                        "अरुण फ़्रेम पर +6 m/s लिखता है। derivative 2t से 3 s पर स्पर्शरेखा की ढाल मिलती है। 9 m स्थिति का लेबल रहता है।",
-                        "Arun frame par +6 m/s likhta hai. Derivative 2t se 3 s par tangent ki slope milti hai. 9 m position ka label rehta hai.",
+                        f"Arun labels the frame {vel_sign} m/s. The derivative {deriv_plain} gives the tangent slope at {t} s. He keeps {pos} m as the position label.",
+                        f"अरुण फ़्रेम पर {vel_sign} m/s लिखता है। derivative {deriv_plain} से {t} s पर स्पर्शरेखा की ढाल मिलती है। {pos} m स्थिति का लेबल रहता है।",
+                        f"Arun frame par {vel_sign} m/s likhta hai. Derivative {deriv_plain} se {t} s par tangent ki slope milti hai. {pos} m position ka label rehta hai.",
                     ),
                     "rule example",
                     "worked",
@@ -739,9 +825,9 @@ def _derivative_blocks(
                 ),
                 (
                     tr(
-                        "At the dot, read 3 s horizontally and 9 m vertically. Neither coordinate measures a rate.",
-                        "बिंदु पर क्षैतिज मान 3 s और ऊर्ध्वाधर मान 9 m है। दोनों में से कोई भी दर नहीं है।",
-                        "Dot par horizontal value 3 s aur vertical 9 m hai. Dono mein se koi bhi rate nahi hai.",
+                        f"At the dot, read {t} s horizontally and {pos} m vertically. Neither coordinate measures a rate.",
+                        f"बिंदु पर क्षैतिज मान {t} s और ऊर्ध्वाधर मान {pos} m है। दोनों में से कोई भी दर नहीं है।",
+                        f"Dot par horizontal value {t} s aur vertical {pos} m hai. Dono mein se koi bhi rate nahi hai.",
                     ),
                     "example",
                     "fact",
@@ -755,14 +841,14 @@ def _derivative_blocks(
                     ),
                     "rule example",
                     "worked",
-                    r"v(3)=2(3)=+6\,\mathrm{m/s}",
+                    latex_eval,
                 ),
             ],
             {
                 "labels": tr(
-                    ["Position curve", "Point at 3 s", "Tangent slope"],
-                    ["स्थिति वक्र", "3 s पर बिंदु", "स्पर्शरेखा की ढाल"],
-                    ["Position curve", "3 s ka point", "Tangent ki slope"],
+                    ["Position curve", f"Point at {t} s", "Tangent slope"],
+                    ["स्थिति वक्र", f"{t} s पर बिंदु", "स्पर्शरेखा की ढाल"],
+                    ["Position curve", f"{t} s ka point", "Tangent ki slope"],
                 )
             },
         )
@@ -770,9 +856,9 @@ def _derivative_blocks(
         [
             (
                 tr(
-                    "Given x = t², find velocity at 3 s. We need the slope at a point because the rate varies with time.",
-                    "x = t² के लिए 3 s पर वेग निकालें। दर समय के साथ बदलती है इसलिए उस बिंदु की ढाल चाहिए।",
-                    "x = t² ke liye 3 s par velocity nikalein. Rate time ke saath badalta hai isliye us point ki slope chahiye.",
+                    f"Given {eq_plain}, find velocity at {t} s. We need the slope at a point because the rate varies with time.",
+                    f"{eq_plain} के लिए {t} s पर वेग निकालें। दर समय के साथ बदलती है इसलिए उस बिंदु की ढाल चाहिए।",
+                    f"{eq_plain} ke liye {t} s par velocity nikalein. Rate time ke saath badalta hai isliye us point ki slope chahiye.",
                 ),
                 "rule example",
                 "fact",
@@ -786,17 +872,17 @@ def _derivative_blocks(
                 ),
                 "rule example",
                 "worked",
-                r"x(t)=t^2,\quad \frac{dx}{dt}=2t",
+                latex_eq,
             ),
             (
                 tr(
-                    "Substitute 3 seconds for t. The positive slope gives a positive velocity.",
-                    "t की जगह 3 सेकंड रखें। धनात्मक ढाल से धनात्मक वेग मिलता है।",
-                    "t ki jagah 3 seconds rakhein. Positive slope se positive velocity milti hai.",
+                    f"Substitute {t} seconds for t. The {sign_word} slope gives a {sign_word} velocity.",
+                    f"t की जगह {t} सेकंड रखें। {sign_word} ढाल से {sign_word} वेग मिलता है।",
+                    f"t ki jagah {t} seconds rakhein. {sign_word.capitalize()} slope se {sign_word} velocity milti hai.",
                 ),
                 "rule example",
                 "worked",
-                r"v(3)=2(3)=+6\,\mathrm{m/s}",
+                latex_eval,
             ),
         ],
         {},

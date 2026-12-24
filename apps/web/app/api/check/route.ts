@@ -32,7 +32,11 @@ async function generate(entry: Setup, data: Command) {
     page > entry.pages
   )
     throw new Failure(422, "invalid_transition");
-  const result = await api<{sessionKey: string}>("workspaces/attach", { "X-Workspace-Key": entry.key }, { concept, page });
+  const result = await api<{sessionKey: string}>(
+    "workspaces/attach",
+    { "X-Workspace-Key": entry.key },
+    { concept, page, fresh: true },
+  );
   entry.session = result.sessionKey;
   entry.page = page;
 }

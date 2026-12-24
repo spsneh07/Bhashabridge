@@ -23,13 +23,39 @@ def local(language, en, hi, hinglish):
     return (en, hi, hinglish)[("en", "hi", "hinglish").index(language)]
 
 
+def is_supported_demo(s) -> bool:
+    pair = s.pair
+    adapter = get_adapter(pair.concept)
+    if adapter is None:
+        return False
+    page = adapter.document.pages[0]
+    if not s.generated:
+        return True
+    if not (s.live and s.seen_signatures):
+        return False
+    return (
+        pair.excerpt_id == page.excerpt_id
+        and pair.quote == page.text
+        and pair.scenario is not None
+        and isinstance(pair.scenario, adapter.scenario_type)
+        and pair.scenario.prediction() is not None
+        and pair.scenario.prediction() != "none"
+        and pair.term.casefold() == adapter.concept_id.casefold()
+    )
+
+
 def verified_pack(s):
     pair = s.pair
-    if s.generated or get_adapter(pair.concept) is None:
+    adapter = get_adapter(pair.concept)
+    if adapter is None:
         raise Problem(422, "No verified lesson or transfer template for this source")
-    original = predefined(pair.concept)
-    if pair.model_dump(exclude={"application"}) != original.model_dump(exclude={"application"}):
-        raise Problem(422, "Source or scenario changed")
+    if s.generated:
+        if not is_supported_demo(s):
+            raise Problem(422, "No verified lesson or transfer template for this source")
+    else:
+        original = predefined(pair.concept)
+        if pair.model_dump(exclude={"application"}) != original.model_dump(exclude={"application"}):
+            raise Problem(422, "Source or scenario changed")
     if (s.finding.source_id != pair.excerpt_id or s.evidence.source_quote != pair.quote
             or any(e.source_id != pair.excerpt_id for e in
                    (s.evidence.application, s.evidence.terminology))):
@@ -119,8 +145,8 @@ def lesson(s, mode, ai=None):
                 "अपने तर्क की उदाहरण से तुलना करें। आप कौन सी बात जोड़ेंगे?",
                 "Apne logic ko example se compare karein. Aap kya detail jodenge?")
         else:
-            result["focus_prompt"] = adapter.focus_prompts(s.language)[error]
-        result["reflection"] = adapter.reflection_prompt(s.language)
+            result["focus_prompt"] = adapter.focus_prompts(s.language, p.scenario)[error]
+        result["reflection"] = adapter.reflection_prompt(s.language, p.scenario)
     if mode == "term_only":
         if s.finding.concept.score == 2:
             result["acknowledgement"] = tr(
@@ -136,7 +162,7 @@ def lesson(s, mode, ai=None):
     rule = adapter.rule_summary(s.language)
     plan = plan_for(s, mode, ai, sources)
     if mode == "extension":
-        result["exercise"] = adapter.extension_exercise(s.language)
+        result["exercise"] = adapter.extension_exercise(s.language, p.scenario)
         result["refs"] = ["rule", "example"]
         return result
 
@@ -145,7 +171,7 @@ def lesson(s, mode, ai=None):
     setting = (tr("In a campus lab", "कॉलेज की प्रयोगशाला में", "College lab mein")
                if plan.setting == "lab" else
                tr("For a class project", "कक्षा के प्रोजेक्ट में", "Class project mein"))
-    items, extra = adapter.build_lesson_blocks(mode, s.language, setting)
+    items, extra = adapter.build_lesson_blocks(mode, s.language, setting, p.scenario)
     result.update(extra)
     for text, source, kind, math in items:
         add(text, source, kind, math)

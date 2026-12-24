@@ -166,10 +166,25 @@ def insights(s: Session) -> Insights:
         return pending("baseline")
     child = s.transfer
     if not child:
-        return pending("unavailable" if s.generated else "support")
+        adapter = get_adapter(s.pair.concept)
+        demo_doc = adapter.document if adapter else None
+        is_dynamic_demo = bool(
+            demo_doc and s.live and s.seen_signatures and s.pair.quote == demo_doc.pages[0].text
+        )
+        return pending("support" if (not s.generated or is_dynamic_demo) else "unavailable")
     if child.state != State.INTERVENTION_READY:
         return pending("bridgeback")
-    if (s.generated or child.generated or child is s or not s.pair.scenario or not child.pair.scenario
+    adapter = get_adapter(s.pair.concept)
+    demo_doc = adapter.document if adapter else None
+    demo_match = bool(
+        demo_doc
+        and s.live
+        and s.seen_signatures
+        and s.pair.excerpt_id == demo_doc.pages[0].excerpt_id
+        and s.pair.quote == demo_doc.pages[0].text
+    )
+    if ((s.generated or child.generated) and not demo_match
+            or child is s or not s.pair.scenario or not child.pair.scenario
             or child.pair.scenario == s.pair.scenario
             or child.pair.quote != s.pair.quote or child.language != s.language
             or any(not x.finding or x.pair.concept != s.pair.concept

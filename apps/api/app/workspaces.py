@@ -17,12 +17,23 @@ from .storage import Memory, decode, digest, encode
 class Pending:
     value: Document | Session
     page: int | None = None
+    seen_signatures: list[str] | None = None
+    seen_scenarios: list[str] | None = None
 
-    def attach(self, session: Session, page: int):
+    def attach(
+        self,
+        session: Session,
+        page: int,
+        *,
+        seen_signatures: list[str] | None = None,
+        seen_scenarios: list[str] | None = None,
+    ):
         if not isinstance(self.value, Document):
             conflict()
         self.value = session
         self.page = page
+        self.seen_signatures = seen_signatures
+        self.seen_scenarios = seen_scenarios
 
     def session(self):
         if not isinstance(self.value, Session):
@@ -151,6 +162,15 @@ def lease(store, key, attaching=False, expected=None):
                 session = pending.session()
                 if attaching:
                     current["metadata"]["page"] = pending.page
+                    if pending.seen_signatures is not None:
+                        current["metadata"]["seen_signatures"] = list(pending.seen_signatures[-16:])
+                    if pending.seen_scenarios is not None:
+                        current["metadata"]["seen_scenarios"] = list(pending.seen_scenarios[-16:])
+                else:
+                    if getattr(session, "seen_signatures", None):
+                        current["metadata"]["seen_signatures"] = list(session.seen_signatures[-16:])
+                    if getattr(session, "seen_scenarios", None):
+                        current["metadata"]["seen_scenarios"] = list(session.seen_scenarios[-16:])
                 store.records["session", key] = (until, session)
                 current.update(attached=True, revision=version+1)
         finally:
@@ -200,6 +220,19 @@ def lease(store, key, attaching=False, expected=None):
                     (payload, h, resource[1]))
             if not saved.fetchone():
                 conflict()
+            meta_patch = {}
+            session = pending.session()
+            if attaching:
+                meta_patch["page"] = pending.page
+                if pending.seen_signatures is not None:
+                    meta_patch["seen_signatures"] = list(pending.seen_signatures[-16:])
+                if pending.seen_scenarios is not None:
+                    meta_patch["seen_scenarios"] = list(pending.seen_scenarios[-16:])
+            else:
+                if getattr(session, "seen_signatures", None):
+                    meta_patch["seen_signatures"] = list(session.seen_signatures[-16:])
+                if getattr(session, "seen_scenarios", None):
+                    meta_patch["seen_scenarios"] = list(session.seen_scenarios[-16:])
             # Recheck the deadline after any resource lock wait. Roll back both writes on loss.
             updated = db.execute("""UPDATE bridge_private.workspaces SET attached=true,
                 metadata=metadata || %s,revision=revision+1,lease_id=NULL,lease_until=NULL
@@ -208,7 +241,7 @@ def lease(store, key, attaching=False, expected=None):
                 AND EXISTS (SELECT 1 FROM bridge_private.resources WHERE kind='material'
                     AND key_hash=%s AND expires_at>clock_timestamp())
                 RETURNING revision""",
-                (Jsonb({"page": pending.page} if attaching else {}), h, version, owner, material))
+                (Jsonb(meta_patch), h, version, owner, material))
             if not updated.fetchone():
                 conflict()
         committed = True

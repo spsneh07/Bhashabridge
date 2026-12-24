@@ -209,17 +209,29 @@ def attach(data: Selection, x_workspace_key: str = Header()):
     with workspaces.lease(store, x_workspace_key, attaching=True) as pending:
         doc = pending.value
         concept = setup["demo"] or data.concept
+        prior_sigs = list(setup.get("seen_signatures") or [])[-16:]
+        prior_scens = list(setup.get("seen_scenarios") or [])[-16:]
         ai = Gemini()
         if data.fresh:
-            pair = generate_fresh(doc, concept, data.page, ai)
+            pair = generate_fresh(
+                doc,
+                concept,
+                data.page,
+                ai,
+                exclude_signatures=prior_sigs,
+                exclude_scenarios=prior_scens,
+            )
             generated = True
         else:
             pair = generate(doc, concept, data.page, ai)
             generated = doc != DEMOS.get(concept)
         language = setup["language"]
         translated = localize(pair, language, ai if generated else None)
-        seen_sigs = append_signature([], scenario_signature(pair)) if data.fresh else []
-        seen_scens = append_signature([], scenario_fingerprint(pair.scenario)) if data.fresh else []
+        if data.fresh:
+            seen_sigs = append_signature(prior_sigs, scenario_signature(pair))
+            seen_scens = append_signature(prior_scens, scenario_fingerprint(pair.scenario))
+        else:
+            seen_sigs, seen_scens = prior_sigs, prior_scens
         session = Session(
             translated,
             True,
@@ -230,7 +242,12 @@ def attach(data: Selection, x_workspace_key: str = Header()):
             seen_scenarios=seen_scens,
         )
         transition(session, "start")
-        pending.attach(session, data.page)
+        pending.attach(
+            session,
+            data.page,
+            seen_signatures=seen_sigs if data.fresh else None,
+            seen_scenarios=seen_scens if data.fresh else None,
+        )
     return {"sessionKey": x_workspace_key}
 
 

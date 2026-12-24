@@ -3,9 +3,16 @@ from time import time
 from typing import get_args
 
 from .adapters import get_adapter
+from .languages import localize
 from .live import Gemini
 from .materials import Problem
-from .teaching import Choice, Format, lesson, verified_pack
+from .questions import (
+    append_signature,
+    generate_fresh_transfer,
+    scenario_fingerprint,
+    scenario_signature,
+)
+from .teaching import Choice, Format, is_supported_demo, lesson, verified_pack
 from .workflow import Session, State, transition, view
 
 
@@ -68,7 +75,7 @@ def recommendation(s):
     suggested = s.finding.intervention
     return dict(recommended="learner_choice" if suggested == "abstain" else suggested,
                 choices=get_args(Choice), formats=get_args(Format), enforced=False,
-                provisional=True, available=not s.generated, language=s.language)
+                provisional=True, available=is_supported_demo(s), language=s.language)
 
 
 def select(s, choice, preferred=None):
@@ -77,7 +84,7 @@ def select(s, choice, preferred=None):
         raise Problem(409, "Reassessment already started")
     if choice not in get_args(Choice):
         raise Problem(422, "Unknown support option")
-    if s.generated:
+    if not is_supported_demo(s):
         raise Problem(422, "Lessons unavailable for uploaded material")
     if preferred is not None and (choice not in ("concept", "both") or preferred not in get_args(Format)):
         raise Problem(422, "Choose a PersonaClass format")
@@ -132,7 +139,40 @@ def bridge(s, action, answer=""):
     if action == "start":
         if s.transfer or not finished(s) or not can_start(s):
             raise Problem(409, "Complete selected support once before BridgeBack")
-        child = Session(transfer_pair(s), s.live, language=s.language)
+        if s.live and s.generated:
+            adapter = get_adapter(s.pair.concept)
+            if adapter is None:
+                raise Problem(422, "No verified lesson or transfer template for this source")
+            ai = Gemini()
+            try:
+                fresh_pair = generate_fresh_transfer(
+                    s.pair,
+                    adapter.document,
+                    1,
+                    ai,
+                    exclude_signatures=s.seen_signatures,
+                    exclude_scenarios=s.seen_scenarios,
+                )
+                translated = localize(fresh_pair, s.language, ai)
+            finally:
+                s.calls = (s.calls + ai.calls)[-20:]
+            seen_sigs = append_signature(s.seen_signatures, scenario_signature(s.pair))
+            seen_sigs = append_signature(seen_sigs, scenario_signature(fresh_pair))
+            seen_scens = append_signature(s.seen_scenarios, scenario_fingerprint(s.pair.scenario))
+            seen_scens = append_signature(seen_scens, scenario_fingerprint(fresh_pair.scenario))
+            s.seen_signatures = seen_sigs
+            s.seen_scenarios = seen_scens
+            child = Session(
+                translated,
+                s.live,
+                language=s.language,
+                generated=True,
+                calls=list(ai.calls),
+                seen_signatures=list(seen_sigs),
+                seen_scenarios=list(seen_scens),
+            )
+        else:
+            child = Session(transfer_pair(s), s.live, language=s.language)
         transition(child, "start")
         s.transfer = child
     elif s.transfer:

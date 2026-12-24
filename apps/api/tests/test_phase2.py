@@ -160,7 +160,32 @@ def test_live_failure_preserves_lock(monkeypatch):
     step("reveal")
     step("terminology", "osmosis")
     for _ in range(2):
-        assert step("evaluate", code=503)["retryable"]
+        error = step("evaluate", code=503)
+        assert error["code"] == "provider_configuration"
+        assert error["retryable"] is False
+    assert request("sessions", method="GET", headers=headers)["state"] == "TERMINOLOGY_SUBMITTED"
+    step("application", "change", 409)
+
+
+def test_transient_live_failure_is_retryable(monkeypatch):
+    class TransientAI:
+        calls = []
+        model = "mock-gemini"
+
+        def ask(self, *args, **kwargs):
+            from app.materials import FailureKind
+            raise Problem(503, "Temporary outage", code="provider_failure", kind=FailureKind.UNAVAILABLE)
+
+    import app.workflow as workflow
+    monkeypatch.setattr(workflow, "Gemini", TransientAI)
+    step, headers = session(mode="gemini")
+    step("start")
+    step("application", "A to B")
+    step("reveal")
+    step("terminology", "osmosis")
+    error = step("evaluate", code=503)
+    assert error["code"] == "provider_failure"
+    assert error["retryable"] is True
     assert request("sessions", method="GET", headers=headers)["state"] == "TERMINOLOGY_SUBMITTED"
     step("application", "change", 409)
 

@@ -58,6 +58,11 @@ STAGE2A_RESUME_PLAN = (
     ("osmosis", "hinglish", 1),
 )
 
+STAGE2A_CLOSE_PLAN = (
+    ("derivative", "hi", 1),
+    ("derivative", "hinglish", 1),
+)
+
 COST_ESTIMATE = {
     "generation_only": {
         "pairs": 4,
@@ -201,7 +206,7 @@ def verify_independently(pair) -> list[str]:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Stage 1 / 2A BhashaBridge live QA runner")
     parser.add_argument("--execute", action="store_true", help="Actually invoke live Gemini API")
-    parser.add_argument("--stage", choices=("1", "2a", "2a-resume"), default="1", help="Plan stage to execute")
+    parser.add_argument("--stage", choices=("1", "2a", "2a-resume", "2a-close"), default="1", help="Plan stage to execute")
     parser.add_argument("--max-http-attempts", type=int, default=16, help="Hard HTTP-attempt cap")
     parser.add_argument("--only-concept", choices=("osmosis", "derivative"), default=None,
                         help="Execute only one concept from the selected plan")
@@ -210,7 +215,8 @@ def main() -> int:
     args = parser.parse_args()
 
     base_plan = (
-        STAGE2A_RESUME_PLAN if args.stage == "2a-resume"
+        STAGE2A_CLOSE_PLAN if args.stage == "2a-close"
+        else STAGE2A_RESUME_PLAN if args.stage == "2a-resume"
         else STAGE2A_PLAN if args.stage == "2a"
         else STAGE1_PLAN
     )

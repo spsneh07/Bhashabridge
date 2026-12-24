@@ -52,6 +52,12 @@ STAGE2A_PLAN = (
     ("derivative", "hinglish", 1),
 )
 
+STAGE2A_RESUME_PLAN = (
+    ("osmosis", "hi", 1),
+    ("derivative", "hi", 1),
+    ("osmosis", "hinglish", 1),
+)
+
 COST_ESTIMATE = {
     "generation_only": {
         "pairs": 4,
@@ -195,7 +201,7 @@ def verify_independently(pair) -> list[str]:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Stage 1 / 2A BhashaBridge live QA runner")
     parser.add_argument("--execute", action="store_true", help="Actually invoke live Gemini API")
-    parser.add_argument("--stage", choices=("1", "2a"), default="1", help="Plan stage to execute")
+    parser.add_argument("--stage", choices=("1", "2a", "2a-resume"), default="1", help="Plan stage to execute")
     parser.add_argument("--max-http-attempts", type=int, default=16, help="Hard HTTP-attempt cap")
     parser.add_argument("--only-concept", choices=("osmosis", "derivative"), default=None,
                         help="Execute only one concept from the selected plan")
@@ -203,7 +209,11 @@ def main() -> int:
                         help="Override pair count per selected concept")
     args = parser.parse_args()
 
-    base_plan = STAGE2A_PLAN if args.stage == "2a" else STAGE1_PLAN
+    base_plan = (
+        STAGE2A_RESUME_PLAN if args.stage == "2a-resume"
+        else STAGE2A_PLAN if args.stage == "2a"
+        else STAGE1_PLAN
+    )
     plan = tuple(
         (c, lang, args.count if args.count is not None else n)
         for c, lang, n in base_plan

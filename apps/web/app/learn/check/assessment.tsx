@@ -164,16 +164,27 @@ export function Assessment({
     return <Results key={s.id} session={s} diagnosis={s.diagnosis} />;
   const step = s && steps[s.state];
   // Offer only choices already disclosed by this locked question.
-  const options =
-    term &&
-    s.question?.match(
-      /\b(osmosis|evaporation|filtration|derivative|mean|integral)\b/gi,
-    );
+  const structuredTerm =
+    term && s.question
+      ? s.question.match(/^([\s\S]+?\?)\s*A\)\s*([^?]+?)\s+B\)\s*([^?]+?)\s+C\)\s*([^?]+?)\s*$/)
+      : null;
+  const questionText = structuredTerm ? structuredTerm[1].trim() : s?.question;
+  const parsedOptions = structuredTerm
+    ? [structuredTerm[2].trim(), structuredTerm[3].trim(), structuredTerm[4].trim()]
+    : null;
+  const legacyOptions =
+    term && !parsedOptions && s.question
+      ? s.question.match(
+          /\b(osmosis|evaporation|filtration|derivative|mean|integral)\b/gi,
+        )
+      : null;
+  const rawChoices = parsedOptions ?? legacyOptions;
   const choices =
-    options &&
-    options.length === 3 &&
-    new Set(options.map((x) => x.toLowerCase())).size === 3
-      ? options
+    rawChoices &&
+    rawChoices.length === 3 &&
+    rawChoices.every((x) => x.length > 0) &&
+    new Set(rawChoices.map((x) => x.toLowerCase())).size === 3
+      ? rawChoices
       : [];
   const field = {
     name: "response",
@@ -313,7 +324,7 @@ export function Assessment({
                   className="prompt"
                   lang={!term && s.language === "hi" ? "hi" : "en"}
                 >
-                  {s.question}
+                  {questionText}
                 </p>
                 {choices.length > 0 && !confirm && (
                   <div className="termChoices">

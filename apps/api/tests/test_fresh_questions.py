@@ -288,3 +288,44 @@ def test_offline_demo_remains_deterministic_and_unchanged():
     assert first["topic"] == "osmosis"
     assert first["bridgecheck"]["finding"]["outcome"] == "POSSIBLE_MIXED_GAP"
     assert first["bridgeback"]["finding"]["outcome"] == "UNDERSTANDING_DEMONSTRATED"
+
+
+@pytest.mark.parametrize(
+    "bad_term_q",
+    [
+        "Which ...? A) integral B) derivative C) mean",
+        "Which …? A) integral B) derivative C) mean",
+        "Which? A) integral B) derivative C) mean",
+        "Which ___ gives rate of change? A) integral B) derivative C) mean",
+        "Which [concept] gives rate of change? A) integral B) derivative C) mean",
+        "Which derivative gives instantaneous velocity? A) integral B) derivative C) mean",
+        "Which operation gives instantaneous velocity from position? A) mean B) integral C) slope",
+        "Which operation gives instantaneous velocity from position? A) derivative B) derivative C) mean",
+        "Which operation gives instantaneous velocity from position? A) derivative B) ... C) mean",
+    ],
+)
+def test_bug009_rejects_placeholder_leaking_or_malformed_terminology(bad_term_q):
+    data = _math_pair(a=2, seconds=4)
+    data["terminology"] = bad_term_q
+    pair = Pair.model_validate(data)
+    with pytest.raises(Problem) as exc:
+        validate_dynamic_structure(pair)
+    assert exc.value.status == 422
+
+
+def test_bug009_retries_malformed_stem_and_fails_explicitly_when_exhausted():
+    bad = _math_pair(a=2, seconds=4)
+    bad["terminology"] = "Which ...? A) integral B) derivative C) mean"
+    good = _math_pair(a=2, seconds=4)
+
+    ai = ScriptedAI([bad, good, _OK_REVIEW])
+    pair = generate_fresh(DEMOS["derivative"], "derivative", 1, ai)
+    assert "..." not in pair.terminology
+    assert len(ai.prompts) == 3
+    assert "Which ...?" not in ai.prompts[0][0]
+
+    exhausted = ScriptedAI([bad, bad])
+    with pytest.raises(Problem) as exc:
+        generate_fresh(DEMOS["derivative"], "derivative", 1, exhausted)
+    assert exc.value.status == 422
+

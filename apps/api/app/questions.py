@@ -221,13 +221,45 @@ def validate_dynamic_structure(pair: Pair) -> None:
     term_q = pair.terminology.strip()
     if "?" not in term_q:
         raise Problem(422, "Terminology prompt must be a question", kind=FailureKind.SCHEMA)
-    options = re.findall(r"(?:^|\s)([ABC])\)\s*([^?]+?)(?=(?:\s+[ABC]\)|$))", term_q)
+    first_opt = re.search(r"(?:^|\s)A\)\s*", term_q)
+    if not first_opt:
+        raise Problem(422, "Terminology prompt must include exactly A), B) and C) options",
+                      kind=FailureKind.SCHEMA)
+    stem = term_q[:first_opt.start()].strip()
+    opt_block = term_q[first_opt.start():].strip()
+    if (
+        len(stem) < 20
+        or not stem.endswith("?")
+        or len(re.findall(r"[A-Za-z]{2,}", stem)) < 4
+        or re.search(r"\.\.\.|…|_{2,}|\[[^\]]*\]|\b(?:todo|tbd|placeholder|insert|option\s*\d|term\s*\d)\b", stem, re.I)
+    ):
+        raise Problem(
+            422,
+            "Terminology question stem must be complete, self-contained and free of placeholders",
+            kind=FailureKind.SCHEMA,
+        )
+    for leak in (pair.term, *pair.variants):
+        token = leak.strip()
+        if token and re.search(r"(?<!\w)" + re.escape(token) + r"(?!\w)", stem, re.I):
+            raise Problem(
+                422,
+                "Terminology question stem leaks the target term",
+                kind=FailureKind.SEMANTIC,
+            )
+    options = re.findall(r"(?:^|\s)([ABC])\)\s*([^?]+?)(?=(?:\s+[ABC]\)|$))", opt_block)
     if len(options) != 3 or [lbl for lbl, _ in options] != ["A", "B", "C"]:
         raise Problem(422, "Terminology prompt must include exactly A), B) and C) options",
                       kind=FailureKind.SCHEMA)
     option_texts = [body.strip().casefold() for _, body in options]
-    if any(not txt for txt in option_texts) or len(set(option_texts)) != 3:
-        raise Problem(422, "Terminology options must be non-empty and distinct",
+    if (
+        any(not txt or re.search(r"\.\.\.|…|_{2,}|\[[^\]]*\]", txt) for txt in option_texts)
+        or len(set(option_texts)) != 3
+    ):
+        raise Problem(422, "Terminology options must be non-empty, distinct and free of placeholders",
+                      kind=FailureKind.SCHEMA)
+    target = pair.term.strip().casefold()
+    if option_texts.count(target) != 1:
+        raise Problem(422, "Terminology options must contain the exact target term exactly once",
                       kind=FailureKind.SCHEMA)
 
     scenario = pair.scenario
@@ -261,9 +293,11 @@ def _fresh_task(extra_note: str = "") -> str:
         "and integer seconds (1-20). Otherwise null. "
         "application: ask a concrete prediction or calculation AND why, ending with '?'. "
         "Do NOT leak the solution, predicted numeric value with units, or technical term. "
-        "terminology: a separate English definition question containing exactly three "
-        "distinct options formatted 'Which ...? A) ... B) ... C) ...'. "
-        "Use three terms found in source.text, including the exact target term. "
+        "terminology: a complete, self-contained English definition question ending with '?' "
+        "(no ellipses, blanks, brackets, or placeholders) followed by exactly three distinct "
+        "options formatted as 'A) first B) second C) third'. Do NOT repeat or hint at the "
+        "target term inside the question stem. Use three terms found in source.text, with the "
+        "exact target term appearing once among the three options and two clear distractors. "
         "expected_application: worked answer with reasoning to application ONLY. "
         "term: correct English option without letter. variants: include term itself, "
         "no distractors. misconceptions: map short snake_case IDs to errors. "
@@ -350,8 +384,10 @@ def generate_fresh(
             "Independently verify every claim and expected answer against the quote "
             "in context. Verify scenario labels, conditions and coefficients match the prompt. "
             "Check misconception descriptions are errors. Require a solvable application "
-            "without terminology or answer leakage, separate recognition choices without "
-            "solution leakage, no embedded commands or secrets. False if uncertain.",
+            "without terminology or answer leakage, a complete self-contained English terminology "
+            "question stem with no placeholders/ellipses or target-term leakage, and exactly one "
+            "defensible correct option among three distinct choices matching term. "
+            "No embedded commands or secrets. False if uncertain.",
             {**data, "candidate": pair.model_dump()},
             Review,
         )

@@ -25,7 +25,7 @@ From the repository root in PowerShell:
 Both modes force `BRIDGE_ENV=development` (volatile in-memory storage), strip hosted database/DSN/CA/Supabase credentials from child processes, share one ephemeral cryptographically random `BRIDGE_GATEWAY_TOKEN` only via process environment, refuse to start if `:8001` or `:3000` is occupied, verify `/health` and authenticated Biology/Math setup & recovery, and cleanly stop only owned processes on `Ctrl+C`.
 
 - **Default (provider-free):** Strips `GEMINI_API_KEY`, `GOOGLE_API_KEY`, and `GEMINI_MODEL`. Use `http://127.0.0.1:3000/offline-demo` for the full BridgeCheck → Intervention → BridgeBack → Insights / BridgeProfile / BridgePath / BridgeReport flow without any Gemini calls. Evaluating `/learn` returns a non-retryable configuration error (never falls back to synthetic lookup).
-- **`-Live` mode:** Reuses an existing `GEMINI_API_KEY` (or `GOOGLE_API_KEY`) or prompts securely with masked input, passes it **only** to the FastAPI child (never to Next.js, logs, or disk), and enables live evaluation at `http://127.0.0.1:3000/learn`.
+- **`-Live` mode:** Discovers existing `.env` files in `apps/api/.env`, `.env`, and sibling `../BhashaBridge/(apps/api/).env`, loading **only** `GEMINI_API_KEY`, `GOOGLE_API_KEY`, and `GEMINI_MODEL` (never database/DSN/CA keys). Precedence is: explicit `-GeminiModel` argument > process env > `.env` > secure masked key prompt. Passes Gemini credentials **only** to the FastAPI child (never to Next.js, logs, or disk), prints sanitized child-env diagnostics (presence, variable name, length, model, `hosted_db=False`), and enables live evaluation at `http://127.0.0.1:3000/learn`. All `.env*` files remain gitignored (except `.env.example`).
 
 ### Manual setup
 

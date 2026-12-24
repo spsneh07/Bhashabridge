@@ -4,8 +4,13 @@ Starts BhashaBridge release API and web app locally in isolated in-memory mode.
 
 .DESCRIPTION
 Default mode is strictly provider-free (strips Gemini keys and model settings).
-Pass -Live to enable live Gemini evaluation on the API child only using an
-existing GEMINI_API_KEY / GOOGLE_API_KEY or a secure masked prompt.
+Pass -Live to enable live Gemini evaluation on the API child only.
+In -Live mode, discovers existing .env files in the release repo and sibling
+original repo, loading ONLY GEMINI_API_KEY, GOOGLE_API_KEY and GEMINI_MODEL
+(never database, CA or Supabase keys).
+Precedence:
+  Model: -GeminiModel arg > process env GEMINI_MODEL > .env GEMINI_MODEL > API default
+  Key:   process env > .env > secure masked prompt
 Both modes force BRIDGE_ENV=development (in-memory storage), strip hosted DB,
 runtime DSN, CA and Supabase credentials from child processes, share one
 ephemeral cryptographically random BRIDGE_GATEWAY_TOKEN via process environment
@@ -24,6 +29,7 @@ param(
 $ErrorActionPreference = "Stop"
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+$parentDir = Split-Path $repoRoot -Parent
 $apiDir = Join-Path $repoRoot "apps\api"
 $webDir = Join-Path $repoRoot "apps\web"
 
@@ -35,7 +41,7 @@ function Find-Python {
   $candidates = @(
     (Join-Path $repoRoot ".venv\Scripts\python.exe"),
     (Join-Path $apiDir ".venv\Scripts\python.exe"),
-    (Join-Path (Split-Path $repoRoot -Parent) "BhashaBridge\.venv\Scripts\python.exe")
+    (Join-Path $parentDir "BhashaBridge\.venv\Scripts\python.exe")
   )
   foreach ($path in $candidates) {
     if (Test-Path $path) {
@@ -66,6 +72,53 @@ function Read-SecretPlaintext {
     }
     $secure.Dispose()
   }
+}
+
+function Read-AllowedDotEnv {
+  # Only reads GEMINI_API_KEY, GOOGLE_API_KEY and GEMINI_MODEL.
+  # Never loads database, DSN, CA or any other key.
+  $allowed = @("GEMINI_API_KEY", "GOOGLE_API_KEY", "GEMINI_MODEL")
+  $candidates = @(
+    (Join-Path $apiDir ".env"),
+    (Join-Path $repoRoot ".env"),
+    (Join-Path $parentDir "BhashaBridge\apps\api\.env"),
+    (Join-Path $parentDir "BhashaBridge\.env")
+  )
+  $values = @{}
+  $sources = @{}
+  foreach ($file in $candidates) {
+    if (-not (Test-Path $file)) { continue }
+    $lines = Get-Content -Path $file -ErrorAction SilentlyContinue
+    foreach ($rawLine in $lines) {
+      $line = $rawLine.Trim()
+      if (-not $line -or $line.StartsWith("#")) { continue }
+      if ($line -match '^export\s+') { $line = ($line -replace '^export\s+', '').Trim() }
+      $eqIdx = $line.IndexOf("=")
+      if ($eqIdx -lt 1) { continue }
+      $key = $line.Substring(0, $eqIdx).Trim()
+      if ($allowed -notcontains $key) { continue }
+      if ($values.ContainsKey($key)) { continue }
+      $val = $line.Substring($eqIdx + 1).Trim()
+      if (
+        ($val.Length -ge 2 -and $val.StartsWith('"') -and $val.EndsWith('"')) -or
+        ($val.Length -ge 2 -and $val.StartsWith("'") -and $val.EndsWith("'"))
+      ) {
+        $val = $val.Substring(1, $val.Length - 2).Trim()
+      }
+      if ($val) {
+        $values[$key] = $val
+        $sources[$key] = $file
+      }
+    }
+  }
+  return @{ Values = $values; Sources = $sources }
+}
+
+function Get-SafeModelName {
+  param([string]$Model)
+  if (-not $Model) { return "(API default: gemini-3.1-flash-lite)" }
+  if ($Model -match '^[A-Za-z0-9._:/-]{1,80}$') { return $Model }
+  return "(custom)"
 }
 
 $pythonExe = Find-Python
@@ -109,25 +162,60 @@ foreach ($name in $stripVars) {
   $savedEnv[$name] = if ($null -ne $item) { $item.Value } else { $null }
 }
 
-# Capture live Gemini inputs BEFORE stripping caller environment (only when -Live).
+# Resolve live Gemini settings ONLY when -Live is passed.
+# Precedence:
+#   Model: -GeminiModel arg > process env > .env > API default
+#   Key:   process env > .env > secure masked prompt
 $liveKey = $null
+$liveKeySource = "none"
+$liveKeyEnvName = "GEMINI_API_KEY"
 $liveModel = $null
+$liveModelSource = "default"
+
 if ($Live) {
-  if ($savedEnv["GEMINI_API_KEY"]) {
-    $liveKey = $savedEnv["GEMINI_API_KEY"]
-  } elseif ($savedEnv["GOOGLE_API_KEY"]) {
-    $liveKey = $savedEnv["GOOGLE_API_KEY"]
+  $dotEnv = Read-AllowedDotEnv
+
+  if ($savedEnv["GEMINI_API_KEY"] -and $savedEnv["GEMINI_API_KEY"].Trim()) {
+    $liveKey = $savedEnv["GEMINI_API_KEY"].Trim()
+    $liveKeyEnvName = "GEMINI_API_KEY"
+    $liveKeySource = "process env"
+  } elseif ($savedEnv["GOOGLE_API_KEY"] -and $savedEnv["GOOGLE_API_KEY"].Trim()) {
+    $liveKey = $savedEnv["GOOGLE_API_KEY"].Trim()
+    $liveKeyEnvName = "GOOGLE_API_KEY"
+    $liveKeySource = "process env"
+  } elseif ($dotEnv.Values.ContainsKey("GEMINI_API_KEY")) {
+    $liveKey = $dotEnv.Values["GEMINI_API_KEY"]
+    $liveKeyEnvName = "GEMINI_API_KEY"
+    $liveKeySource = $dotEnv.Sources["GEMINI_API_KEY"]
+  } elseif ($dotEnv.Values.ContainsKey("GOOGLE_API_KEY")) {
+    $liveKey = $dotEnv.Values["GOOGLE_API_KEY"]
+    $liveKeyEnvName = "GOOGLE_API_KEY"
+    $liveKeySource = $dotEnv.Sources["GOOGLE_API_KEY"]
   } else {
     $liveKey = Read-SecretPlaintext -Prompt "Enter GEMINI_API_KEY for local live API testing (input hidden)"
+    $liveKeyEnvName = "GEMINI_API_KEY"
+    $liveKeySource = "prompt"
   }
+
   if (-not $liveKey -or -not $liveKey.Trim()) {
     throw "Live mode requires a non-empty GEMINI_API_KEY (or GOOGLE_API_KEY)."
   }
   $liveKey = $liveKey.Trim()
+
   if ($GeminiModel -and $GeminiModel.Trim()) {
     $liveModel = $GeminiModel.Trim()
+    $liveModelSource = "-GeminiModel arg"
   } elseif ($savedEnv["GEMINI_MODEL"] -and $savedEnv["GEMINI_MODEL"].Trim()) {
     $liveModel = $savedEnv["GEMINI_MODEL"].Trim()
+    $liveModelSource = "process env"
+  } elseif ($dotEnv.Values.ContainsKey("GEMINI_MODEL")) {
+    $candidateModel = $dotEnv.Values["GEMINI_MODEL"]
+    if ($candidateModel -match '^(?i)(your_selected_model|your[_-].*model|<.*>)$') {
+      Write-Warning "Ignoring placeholder GEMINI_MODEL in $($dotEnv.Sources["GEMINI_MODEL"]); using API default (gemini-3.1-flash-lite)."
+    } else {
+      $liveModel = $candidateModel
+      $liveModelSource = $dotEnv.Sources["GEMINI_MODEL"]
+    }
   }
 }
 
@@ -160,17 +248,55 @@ try {
   Write-Host "  API:    http://127.0.0.1:$ApiPort"
   Write-Host "  Web:    http://127.0.0.1:$WebPort"
   if ($Live) {
-    $modelDisplay = if ($liveModel) { $liveModel } else { "(API default: gemini-3.1-flash-lite)" }
-    Write-Host "  Model:  $modelDisplay"
+    $modelDisplay = Get-SafeModelName -Model $liveModel
+    Write-Host "  Key:    $liveKeyEnvName (source: $liveKeySource, len: $($liveKey.Length))"
+    Write-Host "  Model:  $modelDisplay (source: $liveModelSource)"
   }
 
   # Inject Gemini credentials ONLY for the API child process.
   if ($Live) {
-    $env:GEMINI_API_KEY = $liveKey
+    Set-Item -Path "Env:$liveKeyEnvName" -Value $liveKey
     if ($liveModel) {
       $env:GEMINI_MODEL = $liveModel
     }
   }
+
+  # Sanitized child-env check using the exact Python runtime and API environment (never prints secret values).
+  $diagJson = @'
+import json, os
+key_name = "GEMINI_API_KEY" if os.getenv("GEMINI_API_KEY") else ("GOOGLE_API_KEY" if os.getenv("GOOGLE_API_KEY") else None)
+key_val = os.getenv(key_name) if key_name else ""
+print(json.dumps({
+    "bridge_env": os.getenv("BRIDGE_ENV"),
+    "gateway_token_present": bool(os.getenv("BRIDGE_GATEWAY_TOKEN")),
+    "api_key_present": bool(key_val),
+    "api_key_var": key_name,
+    "api_key_len": len(key_val),
+    "gemini_model": os.getenv("GEMINI_MODEL") or "(default)",
+    "hosted_db_present": any(bool(os.getenv(k)) for k in ("SUPABASE_DB_URL", "DATABASE_URL", "BRIDGE_RUNTIME_DB_URL", "BRIDGE_MIGRATION_DB_URL")),
+}))
+'@ | & $pythonExe -
+  if ($LASTEXITCODE -ne 0) {
+    throw "API child environment diagnostic failed."
+  }
+  $diag = $diagJson | ConvertFrom-Json
+  if ($diag.hosted_db_present) {
+    throw "Refusing to start: hosted database credential leaked into API child environment."
+  }
+  if (-not $diag.gateway_token_present) {
+    throw "Refusing to start: BRIDGE_GATEWAY_TOKEN missing in API child environment."
+  }
+  if ($Live -and -not $diag.api_key_present) {
+    throw "Refusing to start: Gemini API key missing in API child environment."
+  }
+  if (-not $Live -and $diag.api_key_present) {
+    throw "Refusing to start: Gemini API key leaked into provider-free API child environment."
+  }
+  $diagKeyVar = if ($diag.api_key_var) { $diag.api_key_var } else { "none" }
+  Write-Host ("API child env OK: bridge_env={0} gateway={1} key_present={2} key_var={3} key_len={4} model={5} hosted_db={6}" -f `
+    $diag.bridge_env, $diag.gateway_token_present, $diag.api_key_present, `
+    $diagKeyVar, $diag.api_key_len, $diag.gemini_model, $diag.hosted_db_present)
+
   $apiProc = Start-Process -FilePath $pythonExe `
     -ArgumentList "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "$ApiPort" `
     -WorkingDirectory $apiDir `
@@ -180,6 +306,14 @@ try {
   # Strip Gemini credentials immediately so the web child never inherits them.
   Remove-Item Env:GEMINI_API_KEY, Env:GOOGLE_API_KEY, Env:GEMINI_MODEL, Env:GOOGLE_GENAI_USE_VERTEXAI -ErrorAction SilentlyContinue
   $liveKey = $null
+
+  # Verify web child env has zero Gemini or hosted DB credentials.
+  $webEnvLeaks = @("GEMINI_API_KEY", "GOOGLE_API_KEY", "GEMINI_MODEL", "SUPABASE_DB_URL", "DATABASE_URL", "BRIDGE_RUNTIME_DB_URL") |
+    Where-Object { [bool](Get-Item -Path "Env:$_" -ErrorAction SilentlyContinue) }
+  if ($webEnvLeaks) {
+    throw "Refusing to start web child: leaked env vars $($webEnvLeaks -join ', ')"
+  }
+  Write-Host "Web child env OK: gemini_present=False hosted_db=False gateway=True"
 
   $webArgs = if ($SelfTest) {
     @("run", "start", "--", "--hostname", "127.0.0.1", "--port", "$WebPort")

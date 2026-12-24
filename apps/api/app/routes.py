@@ -19,7 +19,13 @@ from .live import Gemini, GenerationTrace, current_trace
 from .languages import Language, localize
 from .materials import FailureKind, MAX_BYTES, Paste, Problem, paste, pdf
 from .models import Strict
-from .questions import generate
+from .questions import (
+    append_signature,
+    generate,
+    generate_fresh,
+    scenario_fingerprint,
+    scenario_signature,
+)
 from .storage import configured_store
 from .teaching import Choice, Format
 from .workflow import Store, Session, State, transition, view
@@ -139,6 +145,7 @@ def evaluation_slot(key, action):
 class Selection(Strict):
     concept: str = Field(min_length=1, max_length=100)
     page: int = Field(default=1, ge=1, le=30)
+    fresh: bool = False
 
 
 class Start(Strict):
@@ -203,11 +210,25 @@ def attach(data: Selection, x_workspace_key: str = Header()):
         doc = pending.value
         concept = setup["demo"] or data.concept
         ai = Gemini()
-        pair = generate(doc, concept, data.page, ai)
-        generated = doc != DEMOS.get(concept)
+        if data.fresh:
+            pair = generate_fresh(doc, concept, data.page, ai)
+            generated = True
+        else:
+            pair = generate(doc, concept, data.page, ai)
+            generated = doc != DEMOS.get(concept)
         language = setup["language"]
         translated = localize(pair, language, ai if generated else None)
-        session = Session(translated, True, language=language, generated=generated, calls=ai.calls)
+        seen_sigs = append_signature([], scenario_signature(pair)) if data.fresh else []
+        seen_scens = append_signature([], scenario_fingerprint(pair.scenario)) if data.fresh else []
+        session = Session(
+            translated,
+            True,
+            language=language,
+            generated=generated,
+            calls=ai.calls,
+            seen_signatures=seen_sigs,
+            seen_scenarios=seen_scens,
+        )
         transition(session, "start")
         pending.attach(session, data.page)
     return {"sessionKey": x_workspace_key}
@@ -245,10 +266,16 @@ def material(x_material_key: str = Header()):
 def questions(data: Selection, x_material_key: str = Header()):
     doc = store.get("material", x_material_key)
     ai = Gemini()
-    pair = generate(doc, data.concept, data.page, ai)
-    generated = doc != DEMOS.get(data.concept)
+    if data.fresh:
+        pair = generate_fresh(doc, data.concept, data.page, ai)
+        generated = True
+        mode = "gemini-fresh"
+    else:
+        pair = generate(doc, data.concept, data.page, ai)
+        generated = doc != DEMOS.get(data.concept)
+        mode = "gemini" if generated else "predefined"
     return dict(pair_key=store.put("pair", (pair, generated)),
-                generation="gemini" if generated else "predefined", usage=ai.calls)
+                generation=mode, usage=ai.calls)
 
 
 @router.post("/sessions")

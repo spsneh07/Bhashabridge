@@ -57,6 +57,8 @@ class Session:
     transfer: "Session | None" = None
     generated: bool = False
     clarification_skipped: bool = False
+    seen_signatures: list[str] = field(default_factory=list)
+    seen_scenarios: list[str] = field(default_factory=list)
 
 
 class Store(Protocol):

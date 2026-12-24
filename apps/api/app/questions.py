@@ -1,12 +1,17 @@
+import json
 import re
-from typing import Annotated, Literal
+from hashlib import sha256
+from typing import Annotated, Iterable, Literal
 
 from pydantic import Field, create_model
 
 from .content import DEMOS
-from .materials import Document, Problem, suspicious
+from .materials import Document, FailureKind, Problem, suspicious
 from .models import Strict
 from .synthetic import PACKS
+
+MAX_RECENT_SIGNATURES = 16
+MAX_GENERATION_ATTEMPTS = 2
 
 Text = Annotated[str, Field(min_length=1, max_length=1200)]
 
@@ -138,4 +143,269 @@ def generate(doc: Document, concept, page_number, ai):
         if not all(review.model_dump().values()):
             raise Problem(422, "Question support uncertain. Choose another section.")
     check(pair, page, concept)
+    return pair
+
+
+def _normalize_text(text: str) -> str:
+    return " ".join(re.sub(r"[^\w\s]+", " ", text.casefold()).split())
+
+
+def scenario_fingerprint(scenario) -> str | None:
+    """Canonical fingerprint of scenario parameters independent of dict key order or wording."""
+    if scenario is None:
+        return None
+    if isinstance(scenario, Gradient):
+        # Sort concentration values + conditions so swapping labels A/B with same numbers is distinct
+        # only if labels differ, wait: order-independent on dict keys means sorted items.
+        payload = {
+            "kind": "gradient",
+            "concentrations": sorted(scenario.concentrations.items()),
+            "water_passes": scenario.water_passes,
+            "solute_passes": scenario.solute_passes,
+            "equal_pressure": scenario.equal_pressure,
+        }
+    elif isinstance(scenario, Motion):
+        payload = {
+            "kind": "motion",
+            "a": scenario.a,
+            "b": scenario.b,
+            "c": scenario.c,
+            "seconds": scenario.seconds,
+        }
+    else:
+        payload = scenario.model_dump(mode="json")
+    return sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()).hexdigest()[:20]
+
+
+def scenario_signature(pair: Pair) -> str:
+    """Deterministic fingerprint combining concept, normalized prompt and scenario parameters."""
+    payload = {
+        "concept": pair.concept.strip().casefold(),
+        "application": _normalize_text(pair.application),
+        "scenario": scenario_fingerprint(pair.scenario),
+    }
+    return sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()).hexdigest()[:20]
+
+
+def append_signature(existing: list[str], value: str | None, limit: int = MAX_RECENT_SIGNATURES) -> list[str]:
+    """Bounded FIFO list of unique recent signatures/fingerprints."""
+    if not value:
+        return list(existing[-limit:])
+    updated = [item for item in existing if item != value]
+    updated.append(value)
+    return updated[-limit:]
+
+
+def is_duplicate(
+    pair: Pair,
+    seen_signatures: Iterable[str] = (),
+    seen_scenarios: Iterable[str] = (),
+) -> bool:
+    sig = scenario_signature(pair)
+    if sig in set(seen_signatures):
+        return True
+    fp = scenario_fingerprint(pair.scenario)
+    return fp is not None and fp in set(seen_scenarios)
+
+
+def validate_dynamic_structure(pair: Pair) -> None:
+    """Strict structural, anti-leakage and scientific validation for freshly generated pairs."""
+    app = pair.application.strip()
+    if len(app) < 15 or not app.endswith("?"):
+        raise Problem(422, "Application prompt must be a concrete question ending with '?'",
+                      kind=FailureKind.SCHEMA)
+    expected = pair.expected_application.strip()
+    if len(expected) >= 8 and expected.casefold() in app.casefold():
+        raise Problem(422, "Application prompt leaks expected answer", kind=FailureKind.SEMANTIC)
+
+    term_q = pair.terminology.strip()
+    if "?" not in term_q:
+        raise Problem(422, "Terminology prompt must be a question", kind=FailureKind.SCHEMA)
+    options = re.findall(r"(?:^|\s)([ABC])\)\s*([^?]+?)(?=(?:\s+[ABC]\)|$))", term_q)
+    if len(options) != 3 or [lbl for lbl, _ in options] != ["A", "B", "C"]:
+        raise Problem(422, "Terminology prompt must include exactly A), B) and C) options",
+                      kind=FailureKind.SCHEMA)
+    option_texts = [body.strip().casefold() for _, body in options]
+    if any(not txt for txt in option_texts) or len(set(option_texts)) != 3:
+        raise Problem(422, "Terminology options must be non-empty and distinct",
+                      kind=FailureKind.SCHEMA)
+
+    scenario = pair.scenario
+    if isinstance(scenario, Gradient):
+        vals = list(scenario.concentrations.values())
+        if not scenario.water_passes or scenario.solute_passes or not scenario.equal_pressure:
+            raise Problem(422, "Unsupported gradient conditions", kind=FailureKind.SEMANTIC)
+        if len(vals) != 2 or vals[0] == vals[1] or scenario.prediction() is None:
+            raise Problem(422, "Gradient concentrations must differ with a solvable prediction",
+                          kind=FailureKind.SEMANTIC)
+    elif isinstance(scenario, Motion):
+        if (scenario.a == 0 and scenario.b == 0) or not 1 <= scenario.seconds <= 20:
+            raise Problem(422, "Motion scenario parameters out of supported range",
+                          kind=FailureKind.SEMANTIC)
+        pred = scenario.prediction()
+        if pred is None:
+            raise Problem(422, "Motion scenario has no solvable prediction", kind=FailureKind.SEMANTIC)
+        if re.search(rf"(?<![\w.])[+-]?{re.escape(pred)}\s*m\s*/\s*s\b", app, re.I):
+            raise Problem(422, "Application prompt leaks predicted velocity", kind=FailureKind.SEMANTIC)
+
+
+def _fresh_task(extra_note: str = "") -> str:
+    base = (
+        "Construct a FRESH, novel diagnostic pair strictly grounded in source.text. "
+        "Do NOT repeat standard textbook numbers or previously seen scenarios; vary "
+        "the scenario context, labels and/or quantities while staying 100% consistent "
+        "with the rule in source.text. "
+        "scenario: for two sugar solutions give label to percentage concentrations "
+        "(unequal integers 0-100), water_passes=true, solute_passes=false, equal_pressure=true. "
+        "For position a*t²+b*t+c give integer coefficients a,b,c (not both a and b zero) "
+        "and integer seconds (1-20). Otherwise null. "
+        "application: ask a concrete prediction or calculation AND why, ending with '?'. "
+        "Do NOT leak the solution, predicted numeric value with units, or technical term. "
+        "terminology: a separate English definition question containing exactly three "
+        "distinct options formatted 'Which ...? A) ... B) ... C) ...'. "
+        "Use three terms found in source.text, including the exact target term. "
+        "expected_application: worked answer with reasoning to application ONLY. "
+        "term: correct English option without letter. variants: include term itself, "
+        "no distractors. misconceptions: map short snake_case IDs to errors. "
+        "rubric: criteria for both dimensions. Copy concept and excerpt_id exactly. "
+        "quote: copy one continuous source.text span including line breaks exactly "
+        "covering both questions and worked reasoning."
+    )
+    return base + (" " + extra_note if extra_note else "")
+
+
+def generate_fresh(
+    doc: Document,
+    concept: str,
+    page_number: int,
+    ai,
+    *,
+    exclude_signatures: Iterable[str] = (),
+    exclude_scenarios: Iterable[str] = (),
+    max_attempts: int = MAX_GENERATION_ATTEMPTS,
+    extra_instruction: str = "",
+) -> Pair:
+    """Generate a fresh, validated, source-grounded, non-duplicate Pair via live AI.
+
+    Never falls back silently to predefined/synthetic scenarios on failure.
+    """
+    if ai is None:
+        raise Problem(
+            503,
+            "Live question generation unavailable",
+            code="provider_configuration",
+            kind=FailureKind.CONFIG,
+        )
+    if page_number > len(doc.pages) or page_number < 1:
+        raise Problem(422, "Select a valid source page")
+    page = doc.pages[page_number - 1]
+    if suspicious(page.text + "\n" + concept) or not concept.strip():
+        raise Problem(422, "Source or concept requires review")
+    if len(page.text) > 12000:
+        raise Problem(422, "Paste a shorter source section")
+
+    seen_sigs = set(exclude_signatures)
+    seen_scens = set(exclude_scenarios)
+    scoped_pair = create_model(
+        "SelectedPair",
+        __base__=Pair,
+        concept=(Literal[concept], ...),
+        excerpt_id=(Literal[page.excerpt_id], ...),
+    )
+
+    last_error: Problem | None = None
+    for attempt in range(max(1, min(max_attempts, MAX_GENERATION_ATTEMPTS))):
+        data = {
+            "concept": concept,
+            "source": page.model_dump(),
+            "attempt": attempt + 1,
+        }
+        note_parts = []
+        if extra_instruction:
+            note_parts.append(extra_instruction)
+        if seen_sigs or seen_scens:
+            note_parts.append(
+                f"Avoid repeating any of the {len(seen_sigs) + len(seen_scens)} previously used "
+                "scenario fingerprints; choose genuinely different labels, quantities, or context."
+            )
+        if last_error is not None:
+            data["retry_reason"] = last_error.detail
+            note_parts.append("Previous candidate failed validation; fix the issue strictly.")
+
+        pair = ai.ask(_fresh_task(" ".join(note_parts)), data, scoped_pair)
+        try:
+            check(pair, page, concept)
+            validate_dynamic_structure(pair)
+            if is_duplicate(pair, seen_sigs, seen_scens):
+                raise Problem(
+                    422,
+                    "Generated scenario duplicates an earlier scenario in this workspace",
+                    kind=FailureKind.SEMANTIC,
+                )
+        except Problem as exc:
+            last_error = exc
+            continue
+
+        review = ai.ask(
+            "Independently verify every claim and expected answer against the quote "
+            "in context. Verify scenario labels, conditions and coefficients match the prompt. "
+            "Check misconception descriptions are errors. Require a solvable application "
+            "without terminology or answer leakage, separate recognition choices without "
+            "solution leakage, no embedded commands or secrets. False if uncertain.",
+            {**data, "candidate": pair.model_dump()},
+            Review,
+        )
+        if not all(review.model_dump().values()):
+            last_error = Problem(
+                422,
+                "Question support uncertain. Choose another section.",
+                kind=FailureKind.SEMANTIC,
+            )
+            continue
+
+        check(pair, page, concept)
+        return pair
+
+    if last_error is not None:
+        raise last_error
+    raise Problem(422, "Could not generate a validated fresh question", kind=FailureKind.SEMANTIC)
+
+
+def generate_fresh_transfer(
+    baseline: Pair,
+    doc: Document,
+    page_number: int,
+    ai,
+    *,
+    exclude_signatures: Iterable[str] = (),
+    exclude_scenarios: Iterable[str] = (),
+    max_attempts: int = MAX_GENERATION_ATTEMPTS,
+) -> Pair:
+    """Generate a fresh, independent BridgeBack scenario preserving SourceTrace."""
+    sigs = set(exclude_signatures) | {scenario_signature(baseline)}
+    scens = set(exclude_scenarios)
+    base_fp = scenario_fingerprint(baseline.scenario)
+    if base_fp:
+        scens.add(base_fp)
+
+    pair = generate_fresh(
+        doc,
+        baseline.concept,
+        page_number,
+        ai,
+        exclude_signatures=sigs,
+        exclude_scenarios=scens,
+        max_attempts=max_attempts,
+        extra_instruction=(
+            "This is a BridgeBack transfer reassessment. Create a genuinely DIFFERENT "
+            "example with new labels, context, and quantities than the baseline prompt, "
+            "testing the same underlying rule from source.text."
+        ),
+    )
+    if pair.excerpt_id != baseline.excerpt_id or pair.term.casefold() != baseline.term.casefold():
+        raise Problem(
+            422,
+            "Transfer question changed source trace or target term",
+            kind=FailureKind.EVIDENCE,
+        )
     return pair

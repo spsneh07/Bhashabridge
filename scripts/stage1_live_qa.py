@@ -27,6 +27,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "apps" / "api"))
 
 from app.content import DEMOS  # noqa: E402
+from app.languages import localize  # noqa: E402
 from app.materials import has_invalid_unicode  # noqa: E402
 from app.questions import (  # noqa: E402
     Gradient,
@@ -42,6 +43,13 @@ from app.questions import (  # noqa: E402
 STAGE1_PLAN = (
     ("osmosis", "en", 2),
     ("derivative", "en", 2),
+)
+
+STAGE2A_PLAN = (
+    ("osmosis", "hi", 1),
+    ("osmosis", "hinglish", 1),
+    ("derivative", "hi", 1),
+    ("derivative", "hinglish", 1),
 )
 
 COST_ESTIMATE = {
@@ -185,18 +193,20 @@ def verify_independently(pair) -> list[str]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Stage 1 BhashaBridge live QA runner")
+    parser = argparse.ArgumentParser(description="Stage 1 / 2A BhashaBridge live QA runner")
     parser.add_argument("--execute", action="store_true", help="Actually invoke live Gemini API")
+    parser.add_argument("--stage", choices=("1", "2a"), default="1", help="Plan stage to execute")
     parser.add_argument("--max-http-attempts", type=int, default=16, help="Hard HTTP-attempt cap")
     parser.add_argument("--only-concept", choices=("osmosis", "derivative"), default=None,
-                        help="Execute only one concept from STAGE1_PLAN")
+                        help="Execute only one concept from the selected plan")
     parser.add_argument("--count", type=int, default=None,
                         help="Override pair count per selected concept")
     args = parser.parse_args()
 
+    base_plan = STAGE2A_PLAN if args.stage == "2a" else STAGE1_PLAN
     plan = tuple(
         (c, lang, args.count if args.count is not None else n)
-        for c, lang, n in STAGE1_PLAN
+        for c, lang, n in base_plan
         if args.only_concept is None or c == args.only_concept
     )
 
@@ -242,6 +252,7 @@ def main() -> int:
                     exclude_signatures=seen_sigs,
                     exclude_scenarios=seen_scens,
                 )
+                localized = localize(pair, language, bounded) if language != "en" else pair
             except Exception as exc:
                 total_attempts += bounded.attempts
                 validation_failures += 1
@@ -255,19 +266,23 @@ def main() -> int:
                     "error_type": type(exc).__name__,
                     "error": getattr(exc, "detail", str(exc)),
                 })
-                if isinstance(exc, HardCapExceeded):
+                if isinstance(exc, HardCapExceeded) or bounded.attempts >= remaining:
                     print("EARLY STOP: hard HTTP-attempt cap reached", file=sys.stderr)
-                    print(json.dumps({"total_attempts": total_attempts, "report": report}, indent=2))
+                    print(json.dumps({"total_attempts": total_attempts, "report": report}, indent=2, ensure_ascii=False))
                     return 3
                 if validation_failures > 1:
                     print("EARLY STOP: >1 validation failure", file=sys.stderr)
-                    print(json.dumps({"total_attempts": total_attempts, "report": report}, indent=2))
+                    print(json.dumps({"total_attempts": total_attempts, "report": report}, indent=2, ensure_ascii=False))
                     return 4
                 continue
             total_attempts += bounded.attempts
             seen_sigs = append_signature(seen_sigs, scenario_signature(pair))
             seen_scens = append_signature(seen_scens, scenario_fingerprint(pair.scenario))
             issues = verify_independently(pair)
+            if language != "en" and has_invalid_unicode(localized.application):
+                issues.append("invalid_unicode:localized_application")
+            if language != "en" and localized.terminology != pair.terminology:
+                issues.append("terminology_changed_during_localization")
             report.append({
                 "concept": concept,
                 "idx": idx + 1,
@@ -277,8 +292,9 @@ def main() -> int:
                 "model": bounded.model,
                 "issues": issues,
                 "scenario": pair.scenario.model_dump() if pair.scenario else None,
-                "application": pair.application,
-                "terminology": pair.terminology,
+                "original_application": pair.application,
+                "application": localized.application,
+                "terminology": localized.terminology,
                 "expected_application": pair.expected_application,
                 "term": pair.term,
                 "variants": pair.variants,
@@ -288,15 +304,15 @@ def main() -> int:
             })
             if issues:
                 print("EARLY STOP: independent academic check failed", file=sys.stderr)
-                print(json.dumps({"total_attempts": total_attempts, "report": report}, indent=2))
+                print(json.dumps({"total_attempts": total_attempts, "report": report}, indent=2, ensure_ascii=False))
                 return 5
 
     print(json.dumps({
-        "status": "STAGE1_PASS_PENDING_EDUCATOR_REVIEW",
+        "status": f"STAGE_{args.stage.upper()}_PASS_PENDING_EDUCATOR_REVIEW",
         "total_attempts": total_attempts,
         "pairs_verified": len(report),
         "report": report,
-    }, indent=2))
+    }, indent=2, ensure_ascii=False))
     return 0
 
 

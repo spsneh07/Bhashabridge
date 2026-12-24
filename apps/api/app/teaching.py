@@ -35,7 +35,8 @@ def is_supported_demo(s) -> bool:
         return False
     return (
         pair.excerpt_id == page.excerpt_id
-        and pair.quote == page.text
+        and len(pair.quote.strip()) >= 40
+        and pair.quote in page.text
         and pair.scenario is not None
         and isinstance(pair.scenario, adapter.scenario_type)
         and pair.scenario.prediction() is not None
@@ -103,6 +104,9 @@ def excerpts(pair):
     adapter = get_adapter(pair.concept)
     if adapter is None:
         raise Problem(422, "No verified lesson or transfer template for this source")
+    page = adapter.document.pages[0]
+    if pair.excerpt_id == page.excerpt_id and pair.quote in page.text:
+        return adapter.lesson_excerpts(page.text)
     return adapter.lesson_excerpts(pair.quote)
 
 
@@ -117,6 +121,8 @@ def lesson(s, mode, ai=None):
         raise Problem(422, "No verified lesson or transfer template for this source")
     error = s.finding.concept.misconception
     sources = excerpts(p)
+    page = adapter.document.pages[0]
+    context_text = page.text if (p.excerpt_id == page.excerpt_id and p.quote in page.text) else p.quote
     def tr(*args):
         return local(s.language, *args)
 
@@ -126,7 +132,7 @@ def lesson(s, mode, ai=None):
         blocks.append(dict(text=text, kind=kind, refs=source.split(), math=math))
 
     result = dict(mode=mode, objective=p.concept, language=s.language,
-                  misconception=error, source_id=p.excerpt_id, context=p.quote, sources=sources, blocks=blocks,
+                  misconception=error, source_id=p.excerpt_id, context=context_text, sources=sources, blocks=blocks,
                   learner_quote=safe_quote(s.application), clarification=safe_quote(s.clarification),
                   generator=ai.model if ai else "offline-templates")
     result["response_context"] = tr("Your original answer", "आपका मूल उत्तर", "Aapka original answer")

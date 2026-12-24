@@ -169,7 +169,11 @@ def insights(s: Session) -> Insights:
         adapter = get_adapter(s.pair.concept)
         demo_doc = adapter.document if adapter else None
         is_dynamic_demo = bool(
-            demo_doc and s.live and s.seen_signatures and s.pair.quote == demo_doc.pages[0].text
+            demo_doc
+            and s.live
+            and s.seen_signatures
+            and s.pair.excerpt_id == demo_doc.pages[0].excerpt_id
+            and s.pair.quote in demo_doc.pages[0].text
         )
         return pending("support" if (not s.generated or is_dynamic_demo) else "unavailable")
     if child.state != State.INTERVENTION_READY:
@@ -181,12 +185,15 @@ def insights(s: Session) -> Insights:
         and s.live
         and s.seen_signatures
         and s.pair.excerpt_id == demo_doc.pages[0].excerpt_id
-        and s.pair.quote == demo_doc.pages[0].text
+        and s.pair.quote in demo_doc.pages[0].text
+        and child.pair.excerpt_id == demo_doc.pages[0].excerpt_id
+        and child.pair.quote in demo_doc.pages[0].text
     )
-    if ((s.generated or child.generated) and not demo_match
+    same_source = demo_match if (s.generated or child.generated) else (child.pair.quote == s.pair.quote)
+    if (((s.generated or child.generated) and not demo_match)
             or child is s or not s.pair.scenario or not child.pair.scenario
             or child.pair.scenario == s.pair.scenario
-            or child.pair.quote != s.pair.quote or child.language != s.language
+            or not same_source or child.language != s.language
             or any(not x.finding or x.pair.concept != s.pair.concept
                    or x.finding.concept_id != s.pair.concept
                    or x.finding.source_id != s.pair.excerpt_id or x.pair.excerpt_id != s.pair.excerpt_id
@@ -207,7 +214,7 @@ def insights(s: Session) -> Insights:
     adapter = get_adapter(s.pair.concept)
     demo = adapter.document if adapter else None
     page = next((p for p in demo.pages if p.excerpt_id == s.pair.excerpt_id
-                 and p.text == s.pair.quote), None) if demo else None
+                 and (p.text == s.pair.quote or (demo_match and s.pair.quote in p.text))), None) if demo else None
     return Complete(language=s.language, topic=s.pair.concept, sourceId=s.pair.excerpt_id,
                     sourceTitle=demo.title if page else None, sourcePage=page.page if page else None,
                     baseline=before, reassessment=after, comparison=comparison, journey=journey,

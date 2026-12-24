@@ -261,3 +261,96 @@ def test_workspace_duplicate_history_survives_and_does_not_extend_retention(monk
         headers={**hdr, "x-workspace-key": ws["handle"]},
     )
     assert second_attach.status_code == 409
+
+
+def test_bug008_dynamic_substring_quote_inconclusive_full_journey(monkeypatch):
+    """BUG-008: Gemini returns a contiguous substring of BIO (not full page.text).
+
+    Dynamic Biology finding with inconclusive concept + correct terminology must
+    stay eligible for learner-directed guided support, fresh BridgeBack, and Complete Insights.
+    """
+    page = DEMOS["osmosis"].pages[0]
+    bio_substring = page.text[page.text.index("A selectively"):page.text.index("Evaporation is")].strip()
+    transfer_substring = page.text[page.text.index("Consider two"):page.text.index("Filtration")].strip()
+    assert bio_substring != page.text and bio_substring in page.text
+    assert transfer_substring != bio_substring and transfer_substring in page.text
+
+    base_pair = _bio_pair(c_a=3, c_b=12, l1="X", l2="Y").model_copy(update={"quote": bio_substring})
+    s = Session(
+        base_pair,
+        True,
+        language="en",
+        generated=True,
+        state=State.INTERVENTION_READY,
+        seen_signatures=[scenario_signature(base_pair)],
+        seen_scenarios=[scenario_fingerprint(base_pair.scenario)],
+    )
+    s.application = "Maybe water goes to Y"
+    s.terminology = "osmosis"
+    s.evidence = Evidence(
+        application=Application(status="ambiguous", quote=s.application, source_id=page.excerpt_id, misconception=None),
+        terminology=Observation(status="correct", quote="osmosis", source_id=page.excerpt_id),
+        source_quote=bio_substring,
+    )
+    s.finding = Finding(
+        concept_id="osmosis",
+        concept=ConceptScore(score=None, misconception=None),
+        terminology=TermScore(score=2),
+        outcome=Outcome.INCONCLUSIVE,
+        intervention="abstain",
+        clarification=None,
+        source_id=page.excerpt_id,
+        policy=Thresholds(),
+        provider="mock-gemini",
+    )
+
+    snap = learning.check_snapshot(s)
+    rec = snap["diagnosis"]["recommendation"]
+    assert rec["available"] is True
+    assert rec["recommended"] == "learner_choice"
+
+    # Learner selects learner_choice and opens parameterized visual lesson (no ValueError on excerpts!)
+    learning.select(s, "learner_choice")
+    plan_ai = ScriptedAI([{"source_id": page.excerpt_id, "focus": "relationship", "setting": "lab", "emphasis": "rule", "supported": True}])
+    monkeypatch.setattr(learning, "Gemini", lambda: plan_ai)
+    lesson_data = learning.teach(s, "visual")
+    assert "3%" in lesson_data["visual"]["svg"] and "12%" in lesson_data["visual"]["svg"]
+    assert "X → Y" in lesson_data["visual"]["alt"]
+    assert "1%" not in lesson_data["visual"]["svg"] and "5%" not in lesson_data["visual"]["svg"]
+    learning.finish(s, "visual")
+
+    # Start fresh independent BridgeBack with a DIFFERENT valid substring span
+    transfer_pair = _bio_pair(c_a=10, c_b=2, l1="J", l2="K").model_copy(update={"quote": transfer_substring})
+    transfer_ai = ScriptedAI([transfer_pair.model_dump(), _OK_REVIEW])
+    monkeypatch.setattr(learning, "Gemini", lambda: transfer_ai)
+    learning.bridge(s, "start")
+    assert s.transfer is not None and s.transfer.pair.scenario != s.pair.scenario
+
+    # Complete BridgeBack and confirm Complete Insights with matching SourceTrace metadata
+    s.transfer.state = State.INTERVENTION_READY
+    s.transfer.application = "K to J because J has more sugar."
+    s.transfer.terminology = "osmosis"
+    s.transfer.evidence = Evidence(
+        application=Application(status="correct", quote=s.transfer.application, source_id=page.excerpt_id, misconception=None),
+        terminology=Observation(status="correct", quote="osmosis", source_id=page.excerpt_id),
+        source_quote=transfer_substring,
+    )
+    s.transfer.finding = Finding(
+        concept_id="osmosis",
+        concept=ConceptScore(score=2, misconception=None),
+        terminology=TermScore(score=2),
+        outcome=Outcome.UNDERSTANDING_DEMONSTRATED,
+        intervention="extension",
+        clarification=None,
+        source_id=page.excerpt_id,
+        policy=Thresholds(),
+        provider="mock-gemini",
+    )
+    data = insights(s)
+    assert data.state == "complete"
+    assert data.sourceTitle == "Osmosis"
+    assert data.sourcePage == 1
+    assert data.sourceId == page.excerpt_id
+    assert data.baseline.concept is None
+    assert data.reassessment.concept == 2
+

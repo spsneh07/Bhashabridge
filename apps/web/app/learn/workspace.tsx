@@ -25,21 +25,22 @@ const tabs = [
   ["Upload PDF", FileUp],
   ["Paste text", Text],
 ] as const;
-import { CHEMISTRY_ENABLED, PHYSICS_ENABLED } from "./flags";
-const SUBJECTS = [
-  "biology",
-  "math",
-  ...(PHYSICS_ENABLED ? (["physics"] as const) : []),
-  ...(CHEMISTRY_ENABLED ? (["chemistry"] as const) : []),
-] as const;
 
 export default function Workspace({
   demo,
   pilot = false,
+  candidates,
 }: {
   demo: boolean;
   pilot?: boolean;
+  candidates: { physics: boolean; chemistry: boolean };
 }) {
+  const subjects = [
+    "biology",
+    "math",
+    ...(candidates.physics ? (["physics"] as const) : []),
+    ...(candidates.chemistry ? (["chemistry"] as const) : []),
+  ] as const;
   const [tab, change] = useState(0),
     [subject, choose] = useState<
       "biology" | "math" | "physics" | "chemistry" | null
@@ -78,7 +79,7 @@ export default function Workspace({
     if (tab === 0) {
       if (!subject)
         return warn(
-          PHYSICS_ENABLED || CHEMISTRY_ENABLED
+          candidates.physics || candidates.chemistry
             ? "Select a subject first."
             : "Select Biology or Mathematics first.",
         );
@@ -158,7 +159,7 @@ export default function Workspace({
           </div>
           {tab === 0 ? (
             <>
-              {SUBJECTS.map((id) => (
+              {subjects.map((id) => (
                 <label className="choice" key={id}>
                   <input
                     className="sr-only"

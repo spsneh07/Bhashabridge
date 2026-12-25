@@ -147,14 +147,16 @@ class Translation(Strict):
 def localize(pair, language, ai=None):
     if language == "en":
         return pair
+    target = "Devanagari Hindi" if language == "hi" else "Roman-script Hinglish"
     placeholders: dict[str, str] = {}
-    if ai is None:
-        adapter = get_adapter(pair.concept)
+    adapter = get_adapter(pair.concept)
+    if adapter and adapter.scenario_application:
+        translated = adapter.scenario_application(language, pair.scenario)
+    elif ai is None:
         if adapter is None:
             raise Problem(422, "Localization unavailable for this concept")
         translated = adapter.localized_application(language)
     else:
-        target = "Devanagari Hindi" if language == "hi" else "Roman-script Hinglish"
         protected, placeholders = _protect_entities(pair.application, pair)
         token_hint = (
             " Keep every placeholder token such as __MATH_A__ exact and unchanged; "
@@ -191,6 +193,7 @@ def localize(pair, language, ai=None):
                 )
                 raise Problem(422, "Unsafe translation or changed quantities")
             translated = raw_translated
+    if ai is not None:
         review_extra = (
             " Verify every non-English word is genuine Romanized Hindi (not Turkish, Spanish, "
             "French, German, or another unrelated language — e.g. reject words like 'boyunca'). "

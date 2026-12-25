@@ -149,3 +149,13 @@ Resolved all 6 findings reproduced in the Phase 5D.3 audit against `d72729c` (ze
 - **P2-4 (Physics SI prefixes):** `_parse_ohm_value()` now performs exact `Fraction` SI-prefix conversion (`kΩ`, `MΩ`, `mA`, `μA`/`uA`, `mV`, `kV`).
 - **Frontend fail-closed flags:** Added `apps/web/app/learn/flags.ts` (`isDeployedEnv()` guards `BRIDGE_ENV`, `RENDER`, `VERCEL`, `FLY_APP_NAME`, `APP_ENV`, `ENVIRONMENT`) while preserving local production-build QA.
 - **Shared print PDF fix:** Adjusted `.br-source-card blockquote` in `apps/web/app/learn/insights/report.css` from `8.6pt / 1.48` to `7.9pt / 1.38`. All 3 Chemistry PDFs now render on **3 exact A4 pages** with readable Hindi matras and zero clipping.
+
+## Dec 25 — Phase 5D.3C corrections pending independent review
+
+The 5D.3B audit supersedes the broader 5D.3A closure claim. The original cases passed, but adjacent cases failed.
+
+- **Physics parsing and correction** — Partial numeric matches, decimal sentence breaks and stale extracted answers could change credit. Bounded quantity tokens, exact conversion and agreement with the active claims now govern verification and offline transfer.
+- **Physics and Chemistry disclosures** — Separate patterns for literal values and individual phrasings missed equivalent units, excess roles and ties. Shared clause boundaries now distinguish questions and negation before adapter-specific checks. Candidate localization uses scenario templates.
+- **Constant temperature** — A substring could match a negated or opposing condition. Every temperature mention must affirm the condition.
+- **Frontend isolation** — Hydration lost private deployment markers. Both workspace entry points now receive server capabilities shared with the material route. A local-only Playwright regression covers both subjects.
+- BUG-004 remains open. No change to production eligibility.

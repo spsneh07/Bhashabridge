@@ -216,17 +216,18 @@ class OfflineMockGemini:
                 })
             if "resistance_ohm" in scen:
                 from fractions import Fraction
-                from app.ohms_law import _make_circuit, _parse_ohm_value, _unit_for
+                from app.ohms_law import _make_circuit, _OHM_VALUE_RE, _parse_ohm_value, _unit_for
                 c = _make_circuit(scen["voltage_v"], scen["resistance_ohm"], scen["unknown"], scen["circuit_label"])
                 expected_val = Fraction(c.prediction() or "0")
                 expected_unit = _unit_for(c.unknown)
-                val, unit = _parse_ohm_value(ans)
+                match = _OHM_VALUE_RE.search(ans)
+                span = match[0] if match else ans[:20]
+                val, unit = _parse_ohm_value(span)
                 ok = val == expected_val and unit == expected_unit
-                span = f"{val:g} {unit}" if val is not None and unit else ans[:20]
                 reason_q = "स्थिर तापमान" if "स्थिर तापमान" in ans else ("गलती से गुणा" if "गलती से गुणा" in ans else ("Constant temperature" if "Constant temperature" in ans else ("Multiply karne se" if "Multiply karne se" in ans else "Ohm's law")))
                 return schema.model_validate({
                     "source_key": "S1", "relevant": True, "supports_rule": True,
-                    "student_answer_span": ans if span not in ans else span,
+                    "student_answer_span": span,
                     "prediction": span, "prediction_correct": ok,
                     "reasoning_present": True, "reasoning_quote": reason_q,
                     "reasoning": "correct" if ok else "wrong",

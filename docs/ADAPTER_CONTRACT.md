@@ -27,6 +27,10 @@ Updated in Phase 5D.2B (`d9fc9b4` baseline). **Normal learner activation remains
 3. `BUG-004` upstream provider reliability remains open.
 4. Separate owner approval before removing dev/test-only opt-in gates or activating in production.
 
-## Phase 5D.3A verification note
+## Phase 5D.3C candidate validation
 
-All six Phase 5D.3 audit findings (`P1-1`, `P1-2`, `P2-1`–`P2-4`) are resolved and covered by `apps/api/tests/test_phase5d3a_fixes.py`. Frontend opt-in flags now fail closed via `apps/web/app/learn/flags.ts` when deployed env markers are present, independently of `NODE_ENV`.
+- Candidate adapters supply a scenario-specific application template for Hindi and Hinglish. Both baseline and BridgeBack render the actual validated givens, including the circuit unknown and affirmative constant-temperature assumption. English uses the canonical prompt. The existing language, quantity, disclosure, association and terminology checks still apply. Provider-backed localization retains independent review. Other subjects retain the protected translation path.
+- Physics accepts a signed decimal (including leading decimals) with up to 24 digits per integral or fractional part and an optional signed exponent of one or two digits. A complete unit is required. Prefixes are case sensitive (`k`, `M`, `m`, `μ`, `µ`, `u`). Exact Fraction conversion does not change Circuit bounds. Unsupported or ambiguous evidence cannot establish a correct prediction.
+- The last explicit correction governs active Physics claims. Discard hypothetical claims and compare non-negated target values with the extracted prediction before checking the canonical answer. Contradictions or missing evidence trigger the existing abstention path. Offline transfer uses the same active values.
+- Prompt checks separate questions and negation from assertions before checking numerical disclosures, species roles or ties. The grammar is bounded. It cannot establish equivalence for arbitrary natural-language paraphrases.
+- The frontend server requires explicit `BRIDGE_ENV=development|test`, no recognized deployment markers, and the matching build-time `NEXT_PUBLIC_BRIDGE_ENABLE_OHMS_LAW=1` or `NEXT_PUBLIC_BRIDGE_ENABLE_LIMITING_REACTANT=1`. The server passes both booleans to the workspace and uses the same policy for material POSTs. The API still checks its own opt-ins. Local production builds can run with a test profile. Missing or unknown profiles disable both candidates.

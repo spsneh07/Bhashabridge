@@ -15,6 +15,7 @@ import re
 from typing import Any, Iterable
 
 from .adapters import ConceptAdapter, ScenarioVerdict
+from .claims import assertions
 from .content import CANDIDATE_DEMOS
 from .diagrams import StoichiometryDiagram
 from .materials import FailureKind, Problem
@@ -267,8 +268,8 @@ def _reaction_pair() -> Pair:
     )
 
 
-def _reaction_localized_application(language: str) -> str:
-    s = _make_reaction(*_REACTION_POOL[0])
+def _reaction_localized_application(language: str, s: Reaction | None = None) -> str:
+    s = s or _make_reaction(*_REACTION_POOL[0])
     return _local(
         language,
         _reaction_canonical_prompt(s),
@@ -310,31 +311,30 @@ def _reaction_rule_context(_quote: str) -> str | None:
     return "Compare (available moles / stoichiometric coefficient) for both reactants. Smaller ratio is limiting; equal ratios mean an exact stoichiometric tie."
 
 
+_TIE_CLAIM = re.compile(
+    r"\b(?:tie|equal|barabar|neither is limiting)\b|बराबर|"
+    r"(?:both|dono[n]?|दोनों).{0,48}(?:consumed|used up|khatam|khatm|खत्म|समाप्त)", re.I
+)
+_LIMITING_ROLE = r"(?:limiting(?: reactant)?|runs? out first|सीमांत(?: अभिकारक)?|पहले खत्म|pehle khatam)"
+_EXCESS_ROLE = r"(?:excess(?: reactant)?|left over|remains?|अतिरिक्त(?: अभिकारक)?|शेष|बच|bach\w*)"
+
+
 def _reaction_leak(text: str, s: Reaction) -> bool:
     pred = s.prediction()
     if pred is None:
         return False
-    norm = text.casefold()
     if pred == "tie":
-        return bool(
-            re.search(
-                r"(?<!or )(?<!ya )(?<!या यह )\b(?:is\s+(?:an?\s+)?exact\s+tie|are\s+both\s+consumed|neither\s+is\s+limiting)\b|"
-                r"(?<!या यह )सटीक\s+बराबर\s+अनुपात\s+है|दोनों\s+पूरी\s+तरह\s+खत्म",
-                norm,
-            )
-        )
+        return any(_TIE_CLAIM.search(c) for c in assertions(text))
     other = s.reactant_b if pred == s.reactant_a else s.reactant_a
-    esc_lim = re.escape(pred.casefold())
-    esc_exc = re.escape(other.casefold())
-    # Reject declarative disclosure of either the limiting OR excess reactant in EN/HI/Hinglish.
-    if re.search(
-        rf"(?<!\w){esc_lim}\s+(?:is\s+(?:the\s+)?limiting(?:\s+reactant)?|runs?\s+out\s+first|सीमांत\s+है|limiting\s+hai)|"
-        rf"\blimiting\s+reactant\s+is\s+{esc_lim}(?!\w)|"
-        rf"(?<!\w){esc_exc}\s+(?:is\s+(?:in\s+)?excess(?:\s+reactant)?|is\s+left\s+over|अतिरिक्त\s+है|excess\s+(?:mein\s+)?hai)|"
-        rf"\bexcess\s+(?:reactant\s+)?is\s+{esc_exc}(?!\w)",
-        norm,
-    ):
-        return True
+    for clause in assertions(text):
+        for species, role in ((pred, _LIMITING_ROLE), (other, _EXCESS_ROLE)):
+            entity = rf"(?<!\w){re.escape(species)}(?!\w)"
+            # Keep the role adjacent to its subject, in either word order.
+            if re.search(
+                rf"{entity} (?:is |will be |remains )?(?:present )?(?:the |in )?{role}|"
+                rf"{role} (?:is |hai |है )?{entity}", clause, re.I
+            ):
+                return True
     return False
 
 
@@ -733,6 +733,7 @@ def build_limiting_reactant_adapter() -> ConceptAdapter:
         diagram_kind="stoichiometry",
         build_predefined_pair=_reaction_pair,
         localized_application=_reaction_localized_application,
+        scenario_application=_reaction_localized_application,
         clarification_terminology=_reaction_clarification_terminology,
         clarification_application=_reaction_clarification_application,
         passage_excerpt=_reaction_passage,

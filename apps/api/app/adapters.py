@@ -178,6 +178,7 @@ class ConceptAdapter:
     leaks_prediction: Callable[[str, Any], bool]
     generation_rules: str
     misconception_aliases: dict[str, str] = field(default_factory=dict)
+    scenario_application: Callable[[str, Any], str] | None = None
 
 
 # --- Osmosis (Biology) ---

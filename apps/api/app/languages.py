@@ -1,4 +1,6 @@
 """Localized applications and optional probes. English recognition items stay unchanged."""
+from collections import Counter
+import logging
 import re
 from typing import Literal
 
@@ -9,7 +11,43 @@ from .materials import Problem, has_invalid_unicode, suspicious
 from .models import Strict
 from .questions import Review
 
+logger = logging.getLogger(__name__)
 Language = Literal["en", "hi", "hinglish"]
+
+_MATH_EXPR_RE = re.compile(
+    r"(?<![A-Za-z0-9_])[a-zA-Z](?:\([a-zA-Z]\))?\s*=\s*"
+    r"[+\-−]?\s*(?:\d+\s*\*?\s*)?[a-zA-Z](?:\s*(?:²|³|\^2|\^3))?"
+    r"(?:\s*[+\-−]\s*(?:\d+\s*\*?\s*)?[a-zA-Z]?(?:\s*(?:²|³|\^2|\^3))?)*"
+)
+
+
+def _protect_math(text: str) -> tuple[str, dict[str, str]]:
+    """Replace inline algebraic equations with digit-free placeholder tokens."""
+    placeholders: dict[str, str] = {}
+
+    def _sub(match: re.Match[str]) -> str:
+        letter = chr(ord("A") + len(placeholders))
+        token = f"__MATH_{letter}__"
+        placeholders[token] = match.group(0).strip()
+        return token
+
+    return _MATH_EXPR_RE.sub(_sub, text), placeholders
+
+
+def _restore_math(translated: str, placeholders: dict[str, str]) -> str | None:
+    """Restore each protected equation verbatim; return None if any token is missing or duplicated."""
+    restored = translated
+    for token, expr in placeholders.items():
+        if restored.count(token) != 1:
+            return None
+        restored = restored.replace(token, expr, 1)
+    if re.search(r"__MATH_[A-Z]+__", restored):
+        return None
+    return restored
+
+
+def _quantity_counts(text: str) -> Counter[str]:
+    return Counter(re.findall(r"[0-9]+%?", text))
 
 
 def clarification_question(pair, axis, evidence, language):
@@ -55,11 +93,29 @@ def localize(pair, language, ai=None):
         translated = adapter.localized_application(language)
     else:
         target = "Devanagari Hindi" if language == "hi" else "Roman-script Hinglish"
-        translated = ai.ask(
+        protected, placeholders = _protect_math(pair.application)
+        token_hint = (
+            " Keep every placeholder token such as __MATH_A__ exact and unchanged; "
+            "never translate, alter, duplicate or remove it."
+            if placeholders
+            else ""
+        )
+        raw_translated = ai.ask(
             "Translate only the application into " + target +
             ". Preserve every number, unit, condition, variable and reasoning demand. "
-            "Keep digits unchanged. No hints, terminology labels or answers.",
-            {"application": pair.application}, Translation).question
+            "Keep digits unchanged. No hints, terminology labels or answers." + token_hint,
+            {"application": protected}, Translation).question
+        if placeholders:
+            restored = _restore_math(raw_translated, placeholders)
+            if restored is None:
+                logger.warning(
+                    "localization_rejection concept=%s language=%s reason=missing_math_placeholder",
+                    pair.concept, language,
+                )
+                raise Problem(422, "Unsafe translation or changed quantities")
+            translated = restored
+        else:
+            translated = raw_translated
         review = ai.ask(
             "Check translation equivalence in " + target + ". grounded requires identical "
             "facts, conditions, difficulty and task. independent requires no added hints, "
@@ -67,10 +123,20 @@ def localize(pair, language, ai=None):
             dict(original=pair.application, translated=translated, term=pair.term), Review)
         if not all(review.model_dump().values()):
             raise Problem(422, "Translation needs review")
-    if (has_invalid_unicode(translated)
-            or suspicious(translated) or re.search(r"<[^>]+>|https?://", translated)
-            or any(re.search(r"(?<!\w)" + re.escape(term) + r"(?!\w)", translated, re.I)
-                   for term in (pair.term, *pair.variants))
-            or re.findall(r"[0-9]+%?", translated) != re.findall(r"[0-9]+%?", pair.application)):
+    reason = None
+    if has_invalid_unicode(translated):
+        reason = "invalid_unicode"
+    elif suspicious(translated) or re.search(r"<[^>]+>|https?://", translated):
+        reason = "suspicious_or_markup"
+    elif any(re.search(r"(?<!\w)" + re.escape(term) + r"(?!\w)", translated, re.I)
+             for term in (pair.term, *pair.variants)):
+        reason = "term_leak"
+    elif _quantity_counts(translated) != _quantity_counts(pair.application):
+        reason = "changed_quantities"
+    if reason is not None:
+        logger.warning(
+            "localization_rejection concept=%s language=%s reason=%s",
+            pair.concept, language, reason,
+        )
         raise Problem(422, "Unsafe translation or changed quantities")
     return pair.model_copy(update={"application": translated})

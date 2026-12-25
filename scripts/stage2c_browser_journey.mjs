@@ -26,41 +26,24 @@ async function httpCount() {
   return res.json();
 }
 
-function deriveBioHiCorrect(promptText) {
-  // Match pairs like "Beaker P ... 2%" and "Beaker Q ... 9%" (or "2% ... Beaker P")
-  const labelRe = /\b(Beaker\s+[A-Z]|Jar\s+[A-Z]|Chamber\s+[A-Z]|Flask\s+[A-Z]|Tank\s+[A-Z]|Tube\s+[A-Z]|Cup\s+[A-Z]|Vessel\s+[A-Z]|Side\s+[A-Z])\b/g;
-  const labels = [...new Set([...promptText.matchAll(labelRe)].map((m) => m[1]))];
-  const pcts = [...promptText.matchAll(/(\d+)\s*%/g)].map((m) => Number(m[1]));
-  if (labels.length < 2 || pcts.length < 2) {
-    throw new Error(`Could not parse Biology prompt dynamically: ${promptText}`);
-  }
-  const idx0 = promptText.indexOf(labels[0]);
-  const idx1 = promptText.indexOf(labels[1]);
-  const pIdx0 = promptText.indexOf(`${pcts[0]}%`);
-  const pIdx1 = promptText.indexOf(`${pcts[1]}%`);
-  // Pair each label with its closest percentage
-  const pairs = [
-    { label: labels[0], pct: Math.abs(idx0 - pIdx0) <= Math.abs(idx0 - pIdx1) ? pcts[0] : pcts[1] },
-    { label: labels[1], pct: Math.abs(idx1 - pIdx0) <= Math.abs(idx1 - pIdx1) ? pcts[0] : pcts[1] },
-  ];
-  pairs.sort((a, b) => a.pct - b.pct);
-  const low = pairs[0];
-  const high = pairs[1];
-  return `पानी ${low.label} (${low.pct}%) से ${high.label} (${high.pct}%) की ओर जाएगा क्योंकि समान दबाव पर केवल पानी अधिक चीनी की सांद्रता की ओर जाता है।`;
+async function latestScenario() {
+  const res = await fetch(`${API}/_qa/latest-scenario`, {
+    headers: { "x-bridge-gateway": GW },
+  });
+  return res.json();
 }
 
-function parseMotion(promptText) {
-  const norm = promptText.replace(/−/g, "-");
-  const eqMatch = norm.match(/x(?:\(t\))?\s*=\s*([+-]?\s*\d*)\s*\*?\s*t²(?:\s*([+-])\s*(\d*)\s*\*?\s*t)?(?:\s*([+-])\s*(\d+))?/);
-  const tMatch = norm.match(/(\d+)\s*(?:seconds?|s\b)/i);
-  if (!eqMatch || !tMatch) {
-    throw new Error(`Could not parse Motion prompt dynamically: ${promptText}`);
-  }
-  const rawA = eqMatch[1].replace(/\s+/g, "");
-  const a = rawA === "" || rawA === "+" ? 1 : rawA === "-" ? -1 : Number(rawA);
-  const b = eqMatch[2] ? (eqMatch[2] === "-" ? -1 : 1) * (eqMatch[3] === "" ? 1 : Number(eqMatch[3])) : 0;
-  const c = eqMatch[4] ? (eqMatch[4] === "-" ? -1 : 1) * Number(eqMatch[5]) : 0;
-  const t = Number(tMatch[1]);
+function deriveBioHiFromScenario(scenario) {
+  const entries = Object.entries(scenario.concentrations).sort((a, b) => a[1] - b[1]);
+  const [lowLabel, lowPct] = entries[0];
+  const [highLabel, highPct] = entries[1];
+  const dLow = lowLabel.replace(/_/g, " ");
+  const dHigh = highLabel.replace(/_/g, " ");
+  return `पानी ${dLow} (${lowPct}%) से ${dHigh} (${highPct}%) की ओर जाएगा क्योंकि समान दबाव पर केवल पानी अधिक चीनी की सांद्रता की ओर जाता है।`;
+}
+
+function deriveMotionFromScenario(scenario) {
+  const { a, b, c, seconds: t } = scenario;
   const pos = a * t * t + b * t + c;
   const vel = 2 * a * t + b;
   const deriv = `${2 * a}t${b === 0 ? "" : b > 0 ? ` + ${b}` : ` - ${Math.abs(b)}`}`;
@@ -100,11 +83,16 @@ async function run() {
     summary.steps.baselinePrompt = baselinePrompt;
     summary.steps.httpAfterBaselineGen = (await httpCount()).count;
 
-    // 2. Baseline answers
+    // 2. Baseline answers (derived from authoritative typed scenario, never fragile prose regex)
+    const baseInfo = await latestScenario();
+    if (!baseInfo.available || !baseInfo.scenario) {
+      throw new Error("Authoritative baseline scenario unavailable from /_qa/latest-scenario");
+    }
+    summary.steps.baselineScenario = baseInfo.scenario;
     const baseAppAnswer = isBio
-      ? deriveBioHiCorrect(baselinePrompt)
+      ? deriveBioHiFromScenario(baseInfo.scenario)
       : (() => {
-          const m = parseMotion(baselinePrompt);
+          const m = deriveMotionFromScenario(baseInfo.scenario);
           return `Position hi velocity hai isliye ${m.t} s par speed ${m.pos} m/s hai.`;
         })();
     const baseTermAnswer = isBio ? "evaporation" : "integral";
@@ -140,9 +128,9 @@ async function run() {
       throw new Error(`EARLY STOP: Unexpected baseline diagnosis: ${JSON.stringify(summary.steps.baselineDiagnosis)} expected ${JSON.stringify(expBase)}`);
     }
 
-    // 3. Support
+    // 3. Support (unique selector for TermBridge vs PersonaClass + TermBridge)
     if (isBio) {
-      await page.getByRole("radio", { name: /TermBridge/ }).check();
+      await page.getByRole("radio", { name: /^(?:Suggested|सुझाव|Suggestion)?\s*TermBridge\b/i }).check();
       await page.getByRole("button", { name: /Save my choice|विकल्प सहेजें|Choice save karein/ }).click();
       await page.getByRole("link", { name: /Open workspace|पाठ खोलें|Lesson kholein/ }).click();
       await page.waitForURL(/\/learn\/lesson/, { timeout: 15000 });
@@ -175,10 +163,15 @@ async function run() {
       throw new Error("EARLY STOP: BridgeBack prompt duplicated baseline prompt");
     }
 
+    const bbInfo = await latestScenario();
+    if (!bbInfo.available || !bbInfo.scenario) {
+      throw new Error("Authoritative BridgeBack scenario unavailable from /_qa/latest-scenario");
+    }
+    summary.steps.bridgebackScenario = bbInfo.scenario;
     const bbAppAnswer = isBio
-      ? deriveBioHiCorrect(bbPrompt)
+      ? deriveBioHiFromScenario(bbInfo.scenario)
       : (() => {
-          const m = parseMotion(bbPrompt);
+          const m = deriveMotionFromScenario(bbInfo.scenario);
           return `Derivative dx/dt = ${m.deriv} hai, ${m.t} s par velocity ${m.vel > 0 ? "+" : ""}${m.vel} m/s hogi.`;
         })();
     const bbTermAnswer = isBio ? "osmosis" : "derivative";

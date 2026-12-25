@@ -74,6 +74,27 @@ def qa_http_count():
         return {"count": _count, "cap": CAP, "events": list(_events)}
 
 
+@app.get("/_qa/latest-scenario")
+def qa_latest_scenario():
+    """QA-only: expose the most recently attached active typed scenario (no secrets/learner text)."""
+    import app.routes as routes
+    from app.workflow import Memory
+    if not isinstance(routes.store, Memory):
+        return {"available": False}
+    with routes.store.lock:
+        sessions = [v for (k, _), (_, v) in routes.store.records.items() if k == "session"]
+    if not sessions:
+        return {"available": False}
+    latest = sessions[-1]
+    active = latest.transfer or latest
+    return {
+        "available": True,
+        "concept": active.pair.concept,
+        "scenario": active.pair.scenario.model_dump() if active.pair.scenario else None,
+        "is_transfer": latest.transfer is not None,
+    }
+
+
 if __name__ == "__main__":
     import uvicorn
 

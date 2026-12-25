@@ -1,0 +1,64 @@
+"""BUG-016 audit regression: learner quotes contradictory concentrations (2% vs 2% for 2%/9% scenario).
+
+Per prompt: do NOT change production scoring logic before reporting whether a
+production scoring defect exists. This test documents the confirmed gap with
+strict xfail so it flips cleanly once BUG-016 is fixed.
+"""
+import pytest
+
+from app.content import DEMOS
+from app.questions import Gradient, Pair, RUBRIC
+from app.semantic import Semantics, verdict
+
+
+def _bio_pair():
+    page = DEMOS["osmosis"].pages[0]
+    quote = page.text[page.text.index("Consider two"):page.text.index("Sugar cannot")].strip()
+    return Pair(
+        scenario=Gradient(
+            concentrations={"Beaker P": 2, "Beaker Q": 9},
+            water_passes=True,
+            solute_passes=False,
+            equal_pressure=True,
+        ),
+        concept="osmosis",
+        application=(
+            "Given Beaker P (2% sugar) and Beaker Q (9% sugar) at equal pressure, "
+            "only water crosses. Which direction is net water flow and why?"
+        ),
+        terminology="What describes net water movement across a selective membrane? A) evaporation B) osmosis C) filtration",
+        expected_application="Net water movement is from Beaker P (2% sugar) to Beaker Q (9% sugar).",
+        term="osmosis",
+        variants=["osmosis"],
+        misconceptions={"reversed_gradient": "Water moves to lower sugar."},
+        rubric=RUBRIC,
+        excerpt_id=page.excerpt_id,
+        quote=quote,
+    )
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="BUG-016 confirmed: _osmosis_verify does not yet detect contradictory stated concentrations (2% vs 2%) inside learner response",
+)
+def test_bug016_contradictory_stated_concentrations_must_not_get_full_credit():
+    pair = _bio_pair()
+    learner_text = (
+        "पानी Beaker P (2%) से Beaker Q (2%) की ओर जाएगा क्योंकि "
+        "समान दबाव पर केवल पानी अधिक चीनी की सांद्रता की ओर जाता है।"
+    )
+    obs = Semantics(
+        source_key="S1",
+        relevant=True,
+        supports_rule=True,
+        student_answer_span="Beaker P (2%) से Beaker Q (2%)",
+        prediction="Beaker Q",
+        prediction_correct=True,
+        reasoning_present=True,
+        reasoning_quote="समान दबाव पर केवल पानी अधिक चीनी की सांद्रता की ओर जाता है",
+        reasoning="correct",
+        misconception=None,
+        contradictory=False,
+        unsupported_guess=False,
+    )
+    assert verdict(pair, obs, learner_text) != "correct"

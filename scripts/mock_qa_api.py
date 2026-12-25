@@ -10,6 +10,11 @@ import os
 import sys
 from pathlib import Path
 
+from qa_guard import require_local_qa, safe_environment
+
+if not safe_environment():
+    raise RuntimeError("QA requires local development or test with in-memory storage")
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "apps" / "api"))
 
@@ -18,7 +23,6 @@ import app.routes as routes  # noqa: E402
 import app.workflow as workflow  # noqa: E402
 from fastapi import Request  # noqa: E402
 from app.main import app  # noqa: E402
-from app.materials import Problem  # noqa: E402
 
 _CALLS = 0
 
@@ -152,17 +156,14 @@ learning.Gemini = OfflineMockGemini
 
 
 @app.get("/_qa/http-count")
-def qa_http_count():
+def qa_http_count(request: Request):
+    require_local_qa(request)
     return {"count": _CALLS, "cap": 42, "events": []}
 
 
 @app.get("/_qa/latest-scenario")
 def qa_latest_scenario(request: Request):
-    env = os.getenv("BRIDGE_ENV", "development").strip().lower()
-    if env not in ("development", "test"):
-        raise Problem(404, "Not found")
-    if (request.client.host if request.client else "") not in ("127.0.0.1", "::1"):
-        raise Problem(403, "Loopback only")
+    require_local_qa(request)
     with routes.store.lock:
         sessions = [v for (k, _), (_, v) in routes.store.records.items() if k == "session"]
     if not sessions:
@@ -179,4 +180,4 @@ def qa_latest_scenario(request: Request):
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="127.0.0.1", port=18001, log_level="warning")
+    uvicorn.run(app, host="127.0.0.1", proxy_headers=False, port=18001, log_level="warning")

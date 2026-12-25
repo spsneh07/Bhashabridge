@@ -22,7 +22,7 @@ def encode(kind, obj):
     if kind == "material":
         return obj.model_dump(mode="json")
     if kind == "pair":
-        return dict(pair=obj[0].model_dump(mode="json"), generated=obj[1])
+        return dict(pair=obj[0].model_dump(mode="json"), generated=obj[1], fresh_demo=obj[2])
     data = {k: v for k, v in vars(obj).items()
             if k not in ("lock", "pair", "finding", "evidence", "transfer")}
     for key in ("pair", "finding", "evidence"):
@@ -39,7 +39,7 @@ def decode(kind, data):
     values = data.copy()
     values["pair"] = Pair.model_validate(data["pair"])
     if kind == "pair":
-        return values["pair"], values["generated"]
+        return values["pair"], values["generated"], values.get("fresh_demo", False)
     values["state"] = State(data["state"])
     if data["finding"]:
         values["finding"] = Finding.model_validate_json(json.dumps(data["finding"]))

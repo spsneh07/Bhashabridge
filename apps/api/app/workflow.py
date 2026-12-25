@@ -59,6 +59,7 @@ class Session:
     clarification_skipped: bool = False
     seen_signatures: list[str] = field(default_factory=list)
     seen_scenarios: list[str] = field(default_factory=list)
+    fresh_demo: bool | None = None  # Older snapshots rely on the original source and history checks.
 
 
 class Store(Protocol):

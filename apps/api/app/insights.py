@@ -7,7 +7,7 @@ from .adapters import canonicalize_misconception, get_adapter, misconception_in_
 from .languages import Language
 from .learning import recommendation
 from .models import Outcome, Point, Strict
-from .teaching import Choice, Format, safe_quote
+from .teaching import Choice, Format, is_supported_demo, safe_quote
 from .workflow import Session, State
 
 Change = Literal["improved", "unchanged", "lower", "insufficient"]
@@ -169,34 +169,15 @@ def insights(s: Session) -> Insights:
         return pending("baseline")
     child = s.transfer
     if not child:
-        adapter = get_adapter(s.pair.concept)
-        demo_doc = adapter.document if adapter else None
-        is_dynamic_demo = bool(
-            demo_doc
-            and s.live
-            and s.seen_signatures
-            and s.pair.excerpt_id == demo_doc.pages[0].excerpt_id
-            and s.pair.quote in demo_doc.pages[0].text
-        )
-        return pending("support" if (not s.generated or is_dynamic_demo) else "unavailable")
+        return pending("support" if is_supported_demo(s) else "unavailable")
     if child.state != State.INTERVENTION_READY:
         return pending("bridgeback")
-    adapter = get_adapter(s.pair.concept)
-    demo_doc = adapter.document if adapter else None
-    demo_match = bool(
-        demo_doc
-        and s.live
-        and s.seen_signatures
-        and s.pair.excerpt_id == demo_doc.pages[0].excerpt_id
-        and s.pair.quote in demo_doc.pages[0].text
-        and child.pair.excerpt_id == demo_doc.pages[0].excerpt_id
-        and child.pair.quote in demo_doc.pages[0].text
-    )
-    same_source = demo_match if (s.generated or child.generated) else (child.pair.quote == s.pair.quote)
-    if (((s.generated or child.generated) and not demo_match)
+    demo_match = s.generated and child.generated and is_supported_demo(s) and is_supported_demo(child)
+    same_source = demo_match if s.generated or child.generated else child.pair.quote == s.pair.quote
+    if (not same_source
             or child is s or not s.pair.scenario or not child.pair.scenario
             or child.pair.scenario == s.pair.scenario
-            or not same_source or child.language != s.language
+            or child.language != s.language
             or any(not x.finding or x.pair.concept != s.pair.concept
                    or x.finding.concept_id != s.pair.concept
                    or x.finding.source_id != s.pair.excerpt_id or x.pair.excerpt_id != s.pair.excerpt_id

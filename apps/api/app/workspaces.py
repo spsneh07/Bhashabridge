@@ -53,7 +53,7 @@ def internal_key(handle):
     return "ws." + digest("session:" + handle)
 
 
-def register(store, material, metadata):
+def register(store, material, metadata, previous=None, revision=None):
     # Only this function can insert a mapping. Never accept a caller-chosen handle.
     handle = token_hex(32)
     key = internal_key(handle)
@@ -62,19 +62,37 @@ def register(store, material, metadata):
             until, _ = store.records.get(("material", material), (0, None))
             if until <= monotonic():
                 missing()
+            if ("workspace", key) in store.records:
+                conflict()
+            if previous is not None:
+                expires, old = store.records.get(("workspace", previous), (0, None))
+                if (expires <= monotonic() or old["revision"] != revision
+                        or old["deadline"] > monotonic()):
+                    conflict()
             store.records["workspace", key] = (until, dict(
                 material=material, metadata=metadata, attached=False, revision=0,
                 lease=None, deadline=0))
+            if previous is not None:
+                del store.records["workspace", previous]
     else:
-        row = store.execute("""WITH expired AS (
-                DELETE FROM bridge_private.workspaces WHERE expires_at <= now())
-            INSERT INTO bridge_private.workspaces(handle_hash,material_hash,metadata,expires_at)
-            SELECT %s,key_hash,%s,expires_at FROM bridge_private.resources
-            WHERE kind='material' AND key_hash=%s AND expires_at>clock_timestamp()
-            ON CONFLICT DO NOTHING RETURNING revision""",
-            (digest(key), Jsonb(metadata), digest(material)))
-        if row is None:
-            conflict()
+        # Roll back both mappings on conflict, including a failed insert.
+        with store.transaction() as db:
+            if previous is not None:
+                removed = db.execute("""DELETE FROM bridge_private.workspaces
+                    WHERE handle_hash=%s AND revision=%s AND expires_at>clock_timestamp()
+                    AND (lease_until IS NULL OR lease_until<=clock_timestamp())
+                    RETURNING revision""", (digest(previous), revision)).fetchone()
+                if not removed:
+                    conflict()
+            row = db.execute("""WITH expired AS (
+                    DELETE FROM bridge_private.workspaces WHERE expires_at <= now())
+                INSERT INTO bridge_private.workspaces(handle_hash,material_hash,metadata,expires_at)
+                SELECT %s,key_hash,%s,expires_at FROM bridge_private.resources
+                WHERE kind='material' AND key_hash=%s AND expires_at>clock_timestamp()
+                ON CONFLICT DO NOTHING RETURNING revision""",
+                (digest(key), Jsonb(metadata), digest(material))).fetchone()
+            if row is None:
+                conflict()
     return handle
 
 

@@ -197,7 +197,7 @@ def test_failed_transaction_duplicate_and_recovery(monkeypatch, caplog, transfer
                   contradictory=False, unsupported_guess=False,
                   reasoning_quote="X has more sugar" if transfer else "B has more sugar")
     term = result(student_answer_span=answers[1], status="incorrect")
-    effects = iter([blocked, [httpx.ReadTimeout("private-payload")], [good, term]])
+    effects = iter([blocked, [good, httpx.ReadTimeout("private-payload")], [good, term]])
     constructed = []
     def make():
         constructed.append(1)
@@ -236,8 +236,14 @@ def test_failed_transaction_duplicate_and_recovery(monkeypatch, caplog, transfer
             assert state["state"] == "TERMINOLOGY_SUBMITTED" and "diagnosis" not in state
             assert (await api.post(path+"evaluate")).status_code == 200
             assert "attempts=2 outcome=success" in caplog.text
-            assert (await api.post(path+"continue")).status_code == 200
+            assert "attempts=2 outcome=failure" in caplog.text
             monkeypatch.setattr(workflow, "Gemini", lambda: pytest.fail("duplicate inference"))
+            # Lost response before continue: restore the committed diagnosis without scoring again.
+            restored = (await api.get(snapshot)).json()
+            assert (restored["assessment"] if transfer else restored)["state"] == "DIAGNOSIS_READY"
+            assert (await api.post(path+"evaluate")).status_code == 409
+            assert saved[1] == 5
+            assert (await api.post(path+"continue")).status_code == 200
             assert (await api.post(path+"evaluate")).status_code == 409
             result = (await api.get(snapshot)).json()
             if transfer:

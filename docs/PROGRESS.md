@@ -208,3 +208,9 @@ BUG-019 through BUG-022 implemented against 770db07. Fresh BridgeCheck and Bridg
 ## Dec 25 — Audit Batch B
 
 BUG-023, BUG-024, BUG-018, BUG-025, and BUG-027 implemented offline against f5188b6. Added competing net-flow destination contradiction checks (EN/HI/Hinglish), unchanged-English and insufficient-Hindi localization guards, Hinglish foreign-language drift review + script guard, broad residual placeholder rejection, and consistent canonical misconception IDs inside stored evidence details. Full backend pytest passed **697 passed, 0 failed, 1 warning**. Updated `scripts/mock_qa_api.py` to translate Batch A's canonical templates and verified both Chromium mock journeys (`bio-hi` and `math-hinglish` with BUG-017 alias replay) end-to-end through dedicated 3-page `BridgeReport` PDF export with zero Gemini calls or hosted writes.
+
+## Dec 25 - Audit Batch C
+
+Reproduced BUG-026, BUG-028 and BUG-029 at ddb0e9e. Fixed bounded generated-session history and shared eligibility, atomic workspace replacement, and local-only QA guards. See BUGS.md and PHASE4G.md for compatibility and limits.
+
+Affected pytest suites (dynamic journey, BUG-004, Insights, workspaces, QA, Phase 2 and learning) passed 194 tests with one TestClient deprecation warning. Playwright passed 16 tests in diagnostic-recovery.spec.ts and replacement.spec.ts using intercepted requests and injected gateway responses. Changed web files passed ESLint. The replacement contract also passed on a disposable loopback PostgreSQL 18 cluster with existing migrations, including rollback on missing material, revision conflict, active lease, retained session, single mapping and fixed expiry. No schema change, Gemini calls, hosted writes, deployment or push. BUG-004 awaits authorized live verification. Subject expansion remains NO-GO.

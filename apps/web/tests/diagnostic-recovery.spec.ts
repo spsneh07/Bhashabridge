@@ -54,6 +54,10 @@ for (const [language, evaluate, retry, saved, waiting] of [
       await page.reload();
       await expect(page.getByRole("button", { name: /Continue|आगे बढ़ें|Aage badhein/ })).toBeVisible();
       expect(commands).toEqual(["evaluate", "evaluate"]);
+      if (language === "en") {
+        await page.getByRole("button", { name: "Continue" }).click();
+        await expect.poll(() => commands).toEqual(["evaluate", "evaluate", "continue"]);
+      }
     });
   }
 

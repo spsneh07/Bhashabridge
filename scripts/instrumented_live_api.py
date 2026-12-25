@@ -14,6 +14,11 @@ import threading
 from pathlib import Path
 from time import perf_counter
 
+from qa_guard import require_local_qa, safe_environment
+
+if not safe_environment():
+    raise RuntimeError("QA requires local development or test with in-memory storage")
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "apps" / "api"))
 
@@ -70,7 +75,8 @@ live.Gemini._request = _capped_request
 
 
 @app.get("/_qa/http-count")
-def qa_http_count():
+def qa_http_count(request: Request):
+    require_local_qa(request)
     with _lock:
         return {"count": _count, "cap": CAP, "events": list(_events)}
 
@@ -78,12 +84,7 @@ def qa_http_count():
 @app.get("/_qa/latest-scenario")
 def qa_latest_scenario(request: Request):
     """QA-only loopback endpoint for active typed scenario (no secrets/learner text)."""
-    env = os.getenv("BRIDGE_ENV", "development").strip().lower()
-    if env not in ("development", "test"):
-        raise Problem(404, "Not found")
-    client_host = request.client.host if request.client else ""
-    if client_host not in ("127.0.0.1", "::1"):
-        raise Problem(403, "Loopback only")
+    require_local_qa(request)
     import app.routes as routes
     from app.workflow import Memory
     if not isinstance(routes.store, Memory):
@@ -106,4 +107,4 @@ if __name__ == "__main__":
     import uvicorn
 
     port = int(os.environ.get("STAGE2C_API_PORT", "18001"))
-    uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")
+    uvicorn.run(app, host="127.0.0.1", proxy_headers=False, port=port, log_level="warning")

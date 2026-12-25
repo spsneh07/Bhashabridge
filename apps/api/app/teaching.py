@@ -31,7 +31,7 @@ def is_supported_demo(s) -> bool:
     page = adapter.document.pages[0]
     if not s.generated:
         return True
-    if not (s.live and s.seen_signatures):
+    if s.fresh_demo is False or not (s.live and s.seen_signatures):
         return False
     return (
         pair.excerpt_id == page.excerpt_id

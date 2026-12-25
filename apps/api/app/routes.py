@@ -174,12 +174,17 @@ def edit_session(key):
 
 
 class Registration(Strict):
+    previous_revision: int | None = Field(default=None, ge=0)
     language: Language
     demo: Literal["osmosis", "derivative"] | None = None
 
 
 @router.post("/workspaces")
-def bind(data: Registration, x_material_key: str = Header()):
+def bind(data: Registration, x_material_key: str = Header(),
+         x_workspace_key: str | None = Header(None)):
+    if (x_workspace_key is None) != (data.previous_revision is None):
+        raise Problem(422, "Incomplete replacement")
+    previous = workspaces.internal_key(x_workspace_key) if x_workspace_key is not None else None
     doc = store.get("material", x_material_key)
     if data.demo and doc != DEMOS[data.demo]:
         raise Problem(422, "Invalid demonstration")
@@ -187,7 +192,8 @@ def bind(data: Registration, x_material_key: str = Header()):
     title = adapter.title if adapter else doc.title
     metadata = dict(id=secrets.token_hex(16), title=title, documentTitle=doc.title,
                     language=data.language, pages=len(doc.pages), page=1, demo=data.demo)
-    return dict(handle=workspaces.register(store, x_material_key, metadata), id=metadata["id"])
+    handle = workspaces.register(store, x_material_key, metadata, previous, data.previous_revision)
+    return dict(handle=handle, id=metadata["id"])
 
 
 @router.get("/workspaces")
@@ -250,7 +256,7 @@ def attach(data: Selection, x_workspace_key: str = Header()):
             generated = doc != DEMOS.get(concept)
         language = setup["language"]
         translated = localize(pair, language, ai if generated else None)
-        if use_fresh:
+        if generated:
             seen_sigs = append_signature(prior_sigs, scenario_signature(pair))
             seen_scens = append_signature(prior_scens, scenario_fingerprint(pair.scenario))
         else:
@@ -260,6 +266,7 @@ def attach(data: Selection, x_workspace_key: str = Header()):
             True,
             language=language,
             generated=generated,
+            fresh_demo=use_fresh and doc == DEMOS.get(concept),
             calls=ai.calls,
             seen_signatures=seen_sigs,
             seen_scenarios=seen_scens,
@@ -268,8 +275,8 @@ def attach(data: Selection, x_workspace_key: str = Header()):
         pending.attach(
             session,
             data.page,
-            seen_signatures=seen_sigs if use_fresh else None,
-            seen_scenarios=seen_scens if use_fresh else None,
+            seen_signatures=seen_sigs if generated else None,
+            seen_scenarios=seen_scens if generated else None,
         )
     return {"sessionKey": x_workspace_key}
 
@@ -314,18 +321,22 @@ def questions(data: Selection, x_material_key: str = Header()):
         pair = generate(doc, data.concept, data.page, ai)
         generated = doc != DEMOS.get(data.concept)
         mode = "gemini" if generated else "predefined"
-    return dict(pair_key=store.put("pair", (pair, generated)),
+    fresh_demo = bool(data.fresh) and doc == DEMOS.get(data.concept)
+    return dict(pair_key=store.put("pair", (pair, generated, fresh_demo)),
                 generation=mode, usage=ai.calls)
 
 
 @router.post("/sessions")
 def create(data: Start, x_pair_key: str = Header()):
-    pair, generated = store.get("pair", x_pair_key)
+    pair, generated, fresh_demo = store.get("pair", x_pair_key)
     if generated and data.mode == "mock":
         raise Problem(422, "Uploaded questions require live evidence extraction")
     ai = Gemini() if generated else None
     translated = localize(pair, data.language, ai)
     session = Session(translated, data.mode == "gemini", language=data.language, generated=generated,
+                      fresh_demo=fresh_demo,
+                      seen_signatures=append_signature([], scenario_signature(pair)) if generated else [],
+                      seen_scenarios=append_signature([], scenario_fingerprint(pair.scenario)) if generated else [],
                       calls=ai.calls if ai else [])
     return dict(session_key=store.put("session", session), **view(session))
 

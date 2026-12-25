@@ -226,6 +226,8 @@ def test_dynamic_bridgeback_and_insights_complete_journey(monkeypatch):
     assert data.comparison.concept == "improved"
     assert data.comparison.terminology == "improved"
     assert data.sourceId == base_pair.excerpt_id
+    s.transfer.pair = s.transfer.pair.model_copy(update={"term": "other"})
+    assert insights(s).state == "unavailable"
 
 
 def test_workspace_duplicate_history_survives_and_does_not_extend_retention(monkeypatch):
@@ -248,7 +250,9 @@ def test_workspace_duplicate_history_survives_and_does_not_extend_retention(monk
         headers={**hdr, "x-material-key": mat["material_key"]},
     ).json()
     ws_internal = workspaces.internal_key(ws["handle"])
-    initial_expiry = memory.records[("workspace", ws_internal)][0]
+    initial_expiry, record = memory.records[("workspace", ws_internal)]
+    for key in ("seen_signatures", "seen_scenarios"):
+        record["metadata"][key] = [str(i) for i in range(16)]
 
     attached = client.post(
         "/v2/workspaces/attach",
@@ -257,6 +261,12 @@ def test_workspace_duplicate_history_survives_and_does_not_extend_retention(monk
     )
     assert attached.status_code == 200
     after_expiry, ws_record = memory.records[("workspace", ws_internal)]
+    session = memory.get("session", ws_internal)
+    assert session.seen_signatures == ws_record["metadata"]["seen_signatures"]
+    assert teaching.is_supported_demo(session)
+    for history in (session.seen_signatures, session.seen_scenarios):
+        assert len(history) == 16 and history[0] == "1"
+    assert session.seen_scenarios == ws_record["metadata"]["seen_scenarios"]
     assert after_expiry == initial_expiry  # Retention never extended
     assert scenario_fingerprint(pair1.scenario) in ws_record["metadata"]["seen_scenarios"]
 
@@ -363,3 +373,35 @@ def test_bug008_dynamic_substring_quote_inconclusive_full_journey(monkeypatch):
     assert data.baseline.concept is None
     assert data.reassessment.concept == 2
 
+
+@pytest.mark.parametrize("demo", [True, False])
+def test_direct_fresh_history(monkeypatch, demo):
+    from app.storage import encode, decode
+
+    store = Memory()
+    monkeypatch.setattr(routes, "store", store)
+    monkeypatch.setattr(routes, "Gemini", lambda: ScriptedAI([]))
+    pair = _bio_pair()
+    monkeypatch.setattr(routes, "generate_fresh", lambda *args: pair)
+    doc = DEMOS["osmosis"]
+    if not demo:
+        doc = doc.model_copy(update={"title": "Upload"})
+    result = routes.questions(routes.Selection(concept="osmosis", fresh=True), store.put("material", doc))
+    saved = store.get("pair", result["pair_key"])
+    payload = encode("pair", saved)
+    key = store.put("pair", decode("pair", payload))
+    payload.pop("fresh_demo")
+    assert decode("pair", payload) == (pair, True, False)
+    session = store.get("session", routes.create(routes.Start(mode="gemini"), key)["session_key"])
+    assert teaching.is_supported_demo(session) is demo
+    historical = encode("session", session)
+    historical.pop("fresh_demo")
+    if demo:
+        assert teaching.is_supported_demo(decode("session", historical))
+    assert session.seen_signatures == [scenario_signature(pair)]
+    assert session.seen_scenarios == [scenario_fingerprint(pair.scenario)]
+    session.state = State.INTERVENTION_READY
+    assert insights(session).state == ("support" if demo else "unavailable")
+    session.pair = pair.model_copy(update={"term": "other"})
+    assert not teaching.is_supported_demo(session)
+    assert insights(session).state == "unavailable"

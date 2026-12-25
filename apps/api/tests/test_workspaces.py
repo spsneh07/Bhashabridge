@@ -208,3 +208,49 @@ def test_private_routes(monkeypatch):
             monkeypatch.delenv("BRIDGE_GATEWAY_TOKEN")
             assert (await client.get(path)).status_code == 403
     asyncio.run(check())
+
+
+def replacement_contract(store):
+    old = setup(store)
+    attach(store, old)
+    before = ws.lookup(store, old)
+    revision = before["revision"]
+    material = store.put("material", DEMOS["derivative"])
+    saved = encode("session", store.get("session", old))
+    for token, version in ((material, revision - 1), ("missing-material", revision)):
+        with pytest.raises(Problem) as failed:
+            ws.register(store, token, {}, old, version)
+        assert failed.value.status in (404, 409)
+        assert ws.lookup(store, old) == before
+        assert encode("session", store.get("session", old)) == saved
+    with pytest.raises(Problem) as busy:
+        with ws.lease(store, old):
+            ws.register(store, material, {}, old, revision)
+    assert busy.value.status == 409
+    assert ws.lookup(store, old) == before
+    new = ws.internal_key(ws.register(store, material, {}, old, revision))
+    assert ws.lookup(store, new)["revision"] == 0
+    with pytest.raises(Problem) as gone:
+        ws.lookup(store, old)
+    assert gone.value.status == 404
+    assert encode("session", store.get("session", old)) == saved
+    return old, new, material
+
+
+def test_atomic_replacement():
+    store = Memory()
+    old, new, material = replacement_contract(store)
+    assert [k for kind, k in store.records if kind == "workspace"] == [new]
+    assert store.records["workspace", new][0] == store.records["material", material][0]
+    assert ("session", old) in store.records
+
+
+def test_replacement_headers_must_match(monkeypatch):
+    store = Memory()
+    monkeypatch.setattr(routes, "store", store)
+    material = store.put("material", DEMOS["osmosis"])
+    for handle, revision in (("private-old", None), (None, 1)):
+        with pytest.raises(Problem) as failed:
+            routes.bind(routes.Registration(language="en", previous_revision=revision), material, handle)
+        assert failed.value.status == 422 and "private-old" not in failed.value.detail
+    assert list(store.records) == [("material", material)]

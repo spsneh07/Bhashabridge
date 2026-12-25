@@ -35,10 +35,8 @@ export function mutationHeaders(entry: Setup, offset = 0) {
   };
 }
 
-export async function revoke(entry: Setup, replacing = false) {
-  const auth: Record<string, string> = { "X-Workspace-Key": entry.key };
-  if (replacing) auth["X-Workspace-Revision"] = String(entry.revision);
-  await api("workspaces", auth, undefined, "DELETE");
+export async function revoke(entry: Setup) {
+  await api("workspaces", { "X-Workspace-Key": entry.key }, undefined, "DELETE");
 }
 
 export async function register(
@@ -47,11 +45,12 @@ export async function register(
   setup: Pick<Setup, "key" | "language" | "demo">,
   previous?: Setup,
 ) {
+  const auth: Record<string, string> = { "X-Material-Key": setup.key };
+  if (previous) auth["X-Workspace-Key"] = previous.key;
   const { handle, id } = await api<{handle: string, id: string}>(
-    "workspaces", {"X-Material-Key": setup.key},
-    { language: setup.language, demo: setup.demo },
+    "workspaces", auth,
+    { language: setup.language, demo: setup.demo, previous_revision: previous?.revision },
   );
-  if (previous) await revoke(previous, true);
   res.headers.set("X-Setup-Id", id);
   const local = ["localhost", "127.0.0.1"].includes(req.nextUrl.hostname);
   // Display preference only. Never authorize a request with a language value.

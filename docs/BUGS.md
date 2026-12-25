@@ -125,3 +125,10 @@ See apps/api/tests/test_batch_a.py. All 16 sampled motions are covered in Englis
 - BUG-027. `semantic.observe()` now canonicalizes `obs.misconception` before constructing `fields = dict(details=obs, ...)`, keeping `ev.misconception` and `ev.details.misconception` consistent while preserving historical persisted-session reconciliation.
 
 See `apps/api/tests/test_batch_b.py`. Full backend pytest passed (697 passed, 0 failed) and both Chromium mock journeys (`bio-hi`, `math-hinglish` with BUG-017 alias replay and dedicated 3-page `BridgeReport` PDF export) passed with zero Gemini calls.
+
+## Dec 25 - Batch C, reproduced against ddb0e9e and fixed offline
+
+- BUG-026. Both direct and workspace generated sessions now retain up to 16 recent scenario fingerprints and question signatures. Teaching and Insights share demo eligibility checks. New snapshots distinguish fresh demos from uploads. Historical sessions retain their source and history checks. Older unconsumed pair records without provenance cannot authorize generated demo support.
+- BUG-028. A revision conflict previously left a new workspace unreachable. Registration now checks the prior capability, lease and revision and swaps mappings under one lock or PostgreSQL transaction. A rejected insert rolls back prior revocation. No follow-up cleanup request is needed. Old resources keep their original expiry. A response lost after commit can still leave the new handle undelivered until expiry.
+- BUG-029. Both QA launchers reject deployed profiles and database configuration before app import. Both endpoints require a local development/test environment and a loopback peer. Forwarded addresses cannot supply loopback identity. The production app excludes these endpoints.
+- BUG-004 remains open. Offline BridgeCheck and BridgeBack regressions cover application success followed by terminology timeout, unchanged persisted answers and revision, explicit retry, duplicate rejection and continuation after interrupted DIAGNOSIS_READY. These tests do not establish provider reliability.

@@ -239,11 +239,18 @@ export default function LessonPage() {
                 "स्थिर तापमान पर V = I × R से वोल्टता, धारा या प्रतिरोध निकालें।",
                 "Constant temperature par V = I × R se voltage, current, ya resistance nikalein.",
               )
-            : t(
-                "Find instantaneous velocity from the slope of a position graph.",
-                "स्थिति के ग्राफ़ की ढाल से उस क्षण का वेग निकालें।",
-                "Position graph ki slope se instantaneous velocity nikalein.",
-              );
+            : w.term === "limiting_reactant" ||
+                w.term.toLowerCase() === "limiting reactant"
+              ? t(
+                  "Compare moles divided by stoichiometric coefficient to find the limiting reactant.",
+                  "सीमांत अभिकारक खोजने के लिए मोल / गुणांक अनुपात की तुलना करें।",
+                  "Limiting reactant dhoondhne ke liye moles / stoichiometric coefficient compare karein.",
+                )
+              : t(
+                  "Find instantaneous velocity from the slope of a position graph.",
+                  "स्थिति के ग्राफ़ की ढाल से उस क्षण का वेग निकालें।",
+                  "Position graph ki slope se instantaneous velocity nikalein.",
+                );
   return (
     <section
       className="wrap focusMode studio"

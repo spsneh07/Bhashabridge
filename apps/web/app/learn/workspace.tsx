@@ -26,6 +26,14 @@ const tabs = [
   ["Paste text", Text],
 ] as const;
 const PHYSICS_ENABLED = process.env.NEXT_PUBLIC_BRIDGE_ENABLE_OHMS_LAW === "1";
+const CHEMISTRY_ENABLED =
+  process.env.NEXT_PUBLIC_BRIDGE_ENABLE_LIMITING_REACTANT === "1";
+const SUBJECTS = [
+  "biology",
+  "math",
+  ...(PHYSICS_ENABLED ? (["physics"] as const) : []),
+  ...(CHEMISTRY_ENABLED ? (["chemistry"] as const) : []),
+] as const;
 
 export default function Workspace({
   demo,
@@ -35,9 +43,9 @@ export default function Workspace({
   pilot?: boolean;
 }) {
   const [tab, change] = useState(0),
-    [subject, choose] = useState<"biology" | "math" | "physics" | null>(
-      demo ? "biology" : null,
-    );
+    [subject, choose] = useState<
+      "biology" | "math" | "physics" | "chemistry" | null
+    >(demo ? "biology" : null);
   const [lang, select] = useState<Language>("en");
   const [busy, setBusy] = useState(false),
     lock = useRef(false);
@@ -72,8 +80,8 @@ export default function Workspace({
     if (tab === 0) {
       if (!subject)
         return warn(
-          PHYSICS_ENABLED
-            ? "Select Biology, Mathematics, or Physics first."
+          PHYSICS_ENABLED || CHEMISTRY_ENABLED
+            ? "Select a subject first."
             : "Select Biology or Mathematics first.",
         );
       input = { kind: subject };
@@ -152,10 +160,7 @@ export default function Workspace({
           </div>
           {tab === 0 ? (
             <>
-              {(PHYSICS_ENABLED
-                ? (["biology", "math", "physics"] as const)
-                : (["biology", "math"] as const)
-              ).map((id) => (
+              {SUBJECTS.map((id) => (
                 <label className="choice" key={id}>
                   <input
                     className="sr-only"
@@ -175,14 +180,18 @@ export default function Workspace({
                         ? "Biology"
                         : id === "math"
                           ? "Mathematics"
-                          : "Physics"}
+                          : id === "physics"
+                            ? "Physics"
+                            : "Chemistry"}
                     </b>
                     <small>
                       {id === "biology"
                         ? "Two solutions"
                         : id === "math"
                           ? "Motion and time"
-                          : "Ohm's law circuits"}
+                          : id === "physics"
+                            ? "Ohm's law circuits"
+                            : "Limiting reactant"}
                     </small>
                   </span>
                   {subject === id && <Check />}

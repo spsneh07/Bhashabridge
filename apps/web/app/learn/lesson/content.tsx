@@ -117,7 +117,10 @@ export function Content({
     response === w.term.toLowerCase() ||
     (w.term === "derivative" && response === "first derivative") ||
     ((w.term === "ohms_law" || w.term.toLowerCase() === "ohm's law") &&
-      (response === "ohm's law" || response === "ohms law"));
+      (response === "ohm's law" || response === "ohms law")) ||
+    ((w.term === "limiting_reactant" ||
+      w.term.toLowerCase() === "limiting reactant") &&
+      (response === "limiting reactant" || response === "limiting reagent"));
   const contrast =
     l.contrasts && Object.hasOwn(l.contrasts, response)
       ? l.contrasts[response]
@@ -287,11 +290,18 @@ export function Content({
                           "स्थिर तापमान पर प्रतिरोधक से बहने वाली धारा को वोल्टता के समानुपाती बताने वाले नियम का अंग्रेज़ी नाम क्या है?",
                           "Constant temperature par ohmic resistor mein current ko voltage ke proportional batane wale law ka English naam kya hai?",
                         )
-                      : t(
-                          "Which English term names the instantaneous rate of change?",
-                          "तात्कालिक परिवर्तन दर का अंग्रेज़ी नाम क्या है?",
-                          "Instantaneous rate of change ka English naam kya hai?",
-                        )}
+                      : w.term === "limiting_reactant" ||
+                          w.term.toLowerCase() === "limiting reactant"
+                        ? t(
+                            "Name the reactant that is completely consumed first and limits product formed.",
+                            "जो अभिकारक पहले पूरी तरह समाप्त होता है और उत्पाद की मात्रा सीमित करता है, उसका अंग्रेज़ी नाम क्या है?",
+                            "Jo reactant pehle poori tarah khatam hota hai aur product limit karta hai, uska English naam kya hai?",
+                          )
+                        : t(
+                            "Which English term names the instantaneous rate of change?",
+                            "तात्कालिक परिवर्तन दर का अंग्रेज़ी नाम क्या है?",
+                            "Instantaneous rate of change ka English naam kya hai?",
+                          )}
                 </p>
               ) : (
                 <button

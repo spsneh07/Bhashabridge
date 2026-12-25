@@ -1,6 +1,6 @@
-# Adapter contract and expansion decision
+# Adapter contract and expansion status
 
-Batch D starts from `da5dea8`. **Expansion remains NO-GO.** Only osmosis and derivative are registered. Offline contract tests establish deterministic behavior for synthetic cases. They do not establish provider reliability, instructional quality or learning outcomes.
+Updated in Phase 5D.2B (`d9fc9b4` baseline). **Normal learner activation remains Biology (`osmosis`) and Mathematics (`derivative`) only.** Physics (`ohms_law`) and Chemistry (`limiting_reactant`) are implemented as **dev/test-only opt-in candidates** and remain fail-closed in staging/production.
 
 ## Active contract
 
@@ -9,28 +9,20 @@ Batch D starts from `da5dea8`. **Expansion remains NO-GO.** Only osmosis and der
 - The adapter supplies prompt rules, leak detection, protected entity patterns, association checks, contradictory-answer verification and canonical misconception IDs. Localization also retains the shared placeholder, quantity, language, terminology and independent review checks. Only known aliases can map to canonical errors. Reject unknown or colliding IDs during generation. Preserve stored raw evidence.
 - Guided support and BridgeBack use the same eligibility predicate. Generated attempts need demo provenance or the historical source and history checks. Insights validates each generated attempt and rejects scientifically equivalent transfers. Exact source IDs and quotes remain mandatory. Decoding a historical snapshot does not rewrite it.
 
-## Transfer and exhaustion
+## Subject status matrix
 
-| Subject | Scientific identity | Example of reuse |
-| --- | --- | --- |
-| Osmosis | Unordered concentrations, water and solute permeability, equal pressure flag | The same percentages in renamed or reordered vessels |
-| Derivative | Quadratic and linear coefficients and evaluation time | Only the initial position changes, so the velocity calculation is unchanged |
+| Subject | Concept ID | Scenario Model | Runtime Status | Scientific Identity |
+| --- | --- | --- | --- | --- |
+| Biology | `osmosis` | `Gradient` | Active | Unordered concentrations, water and solute permeability, equal pressure flag |
+| Mathematics | `derivative` | `Motion` | Active | Quadratic and linear coefficients and evaluation time |
+| Physics | `ohms_law` | `Circuit` | **Dev/test opt-in only** (`BRIDGE_ENABLE_OHMS_LAW=1` + `BRIDGE_ENV=development\|test`) | `(voltage_v, exact current_a, resistance_ohm, unknown, constant_temperature)`; ignores `circuit_label` renaming |
+| Chemistry | `limiting_reactant` | `Reaction` | **Dev/test opt-in only** (`BRIDGE_ENABLE_LIMITING_REACTANT=1` + `BRIDGE_ENV=development\|test`) | `gcd`-reduced coefficients paired with exact `Fraction` mole strings, sorted; ignores species renaming, reordering, and proportional equation rescaling |
 
-Each current pool has 16 scientific identities. The sampler compares scientific fingerprints, including recognition of previous pool hashes, and raises HTTP 422 with code `scenario_exhausted` before generation if none remain. The existing 16-entry histories remain bounded. BridgeBack also derives the baseline fingerprint directly from the typed scenario. Neither prompt wording nor label changes alone establish independent transfer.
+## Remaining gates before learner activation (Physics & Chemistry)
 
-## Integration points before activation
-
-1. Add reviewed source material to `content.py`, synthetic examples to `synthetic.py`, and a strict scenario to the `questions.py` union. Preserve decoding of existing snapshots.
-2. Implement one complete adapter in `adapters.py`. Supply deterministic arithmetic, valid domains and units, misconception and contradiction checks, independent sampling, question and localization checks, grounded lessons, clarification, and a transfer template. Extend `diagrams.py` validation and rendering. Review the shared observation prompt in `semantic.py` for the new answer format.
-3. Only after acceptance, enable the demo in `routes.py`, the web material route, subject chooser and lesson renderer. Check the offline demo separately. Verify SourceTrace and independent transfer in English, Hindi and Hinglish.
-
-| Planned subject | Narrow first task | Required checks |
-| --- | --- | --- |
-| Ohm’s Law | Circuit with voltage and positive resistance, solving for current | Bind V and Ω to the correct quantities, return A, reject invalid resistance and inconsistent units, ignore component renaming for freshness |
-| Limiting Reactant | Balanced reaction with two reactants and amounts in moles | Bind species to coefficients and amounts, compare moles divided by coefficients, handle exact ties explicitly, ignore species ordering and proportional rescaling of the equation |
-
-Both subjects still need reviewed sources, independently checked solutions, localization and misconception cases, diagram and persistence fixtures, and end-to-end acceptance. The stricter generation prompts and provider failure recovery remain unverified live. BUG-004 stays open.
-
-## Regression evidence
-
-`apps/api/tests/test_batch_d.py` covers registration, exhaustion, legacy hashes, identity, canonical errors, leakage and conflicting claims. Its frozen JSON fixtures are synthetic. One resumes a pending clarification with missing optional fields. The other compares a legacy misconception alias with a canonical completed transfer without rewriting the saved evidence. See `PROGRESS.md` for exact run outcomes.
+1. Qualified educator review and sign-off:
+   - [OHMS_LAW_EDUCATOR_REVIEW.md](OHMS_LAW_EDUCATOR_REVIEW.md)
+   - [LIMITING_REACTANT_EDUCATOR_REVIEW.md](LIMITING_REACTANT_EDUCATOR_REVIEW.md)
+2. Authorized live Gemini QA across EN, HI, and Hinglish (neither subject has had live provider evaluation yet).
+3. `BUG-004` upstream provider reliability remains open.
+4. Separate owner approval before removing dev/test-only opt-in gates or activating in production.

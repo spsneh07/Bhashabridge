@@ -89,6 +89,16 @@ export function insightMessages(data: CompleteInsights) {
       "वोल्टता को प्रतिरोध से भाग देने के बजाय प्रतिरोध को वोल्टता से भाग दिया गया।",
       "Voltage ko resistance se divide karne ke bajaye resistance ko voltage se divide kiya gaya.",
     ),
+    smaller_moles_only: t(
+      "The response picked the reactant with fewer raw moles without dividing by stoichiometric coefficient.",
+      "गुणांक से भाग दिए बिना केवल कम मोल वाले अभिकारक को सीमांत चुना गया।",
+      "Stoichiometric coefficient se divide kiye bina sirf kam moles wale reactant ko limiting chuna gaya.",
+    ),
+    larger_amount_excess_only: t(
+      "The response picked the reactant in excess as the limiting reactant.",
+      "अतिरिक्त (excess) अभिकारक को सीमांत अभिकारक मान लिया गया।",
+      "Excess reactant ko limiting reactant maan liya gaya.",
+    ),
   };
   const evidenceMessages = insightEvidenceMessages(data.language);
   return {

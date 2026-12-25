@@ -42,6 +42,26 @@ class OfflineMockGemini:
             scen = data["required_scenario"]
             concept = data["concept"]
             page = data["source"]
+            if concept == "limiting_reactant":
+                from app.limiting_reactant import _make_reaction, _reaction_canonical_expected, _reaction_canonical_prompt
+                r = _make_reaction(
+                    scen["equation"], scen["reactant_a"], scen["reactant_b"],
+                    scen["coeff_a"], scen["coeff_b"], scen["moles_a"], scen["moles_b"],
+                    scen["reaction_label"],
+                )
+                return schema.model_validate(dict(
+                    scenario=scen, concept="limiting_reactant",
+                    application=_reaction_canonical_prompt(r),
+                    terminology="Which term describes the reactant that is completely consumed first and limits product formed? A) excess reactant B) limiting reactant C) catalyst",
+                    expected_application=_reaction_canonical_expected(r) or "",
+                    term="limiting reactant", variants=["limiting reactant", "limiting reagent"],
+                    misconceptions={
+                        "smaller_moles_only": "Chose the reactant with fewer raw moles without dividing by stoichiometric coefficient.",
+                        "larger_amount_excess_only": "Chose the reactant with more moles as the limiting reactant.",
+                    },
+                    rubric="Application and terminology scored independently.",
+                    excerpt_id=page["excerpt_id"], quote=page["text"],
+                ))
             if concept == "ohms_law":
                 from app.ohms_law import _ohm_canonical_expected, _ohm_canonical_prompt, _make_circuit
                 c = _make_circuit(scen["voltage_v"], scen["resistance_ohm"], scen["unknown"], scen["circuit_label"])
@@ -90,6 +110,26 @@ class OfflineMockGemini:
             return schema.model_validate({"grounded": True, "independent": True, "safe": True})
         if name == "Translation":
             protected = data["application"]
+            if "balanced equation" in protected.lower() or "limiting" in protected.lower():
+                if "Which reactant is limiting" in protected:
+                    hi = (
+                        protected.replace(
+                            "Which reactant is limiting (or is it an exact stoichiometric tie), and why?",
+                            "कौन-सा अभिकारक सीमांत है (या यह सटीक बराबर अनुपात है), और क्यों?",
+                        )
+                        .replace("consider the balanced equation", "संतुलित समीकरण")
+                        .replace("You start with", "आपके पास")
+                        .replace("mol of", "mol")
+                        .replace("and", "और")
+                        .replace("In ", "")
+                    )
+                    return schema.model_validate({"question": hi})
+                hinglish = (
+                    protected.replace("consider the balanced equation", "balanced equation dekhein:")
+                    .replace("You start with", "Aapke paas")
+                    .replace("Which reactant is limiting (or is it an exact stoichiometric tie), and why?", "Kaunsa reactant limiting hai (ya exact tie hai), aur kyun?")
+                )
+                return schema.model_validate({"question": hinglish})
             if "resistor" in protected.lower() or "ohmic" in protected.lower():
                 if "What is the signed current" in protected:
                     hi = (
@@ -136,6 +176,44 @@ class OfflineMockGemini:
         if name == "Semantics":
             scen = data["scenario"]
             ans = data["answer"]
+            if "reactant_a" in scen:
+                import re as _re
+                from app.limiting_reactant import _make_reaction, _TIE_TOKENS_RE
+                r = _make_reaction(
+                    scen["equation"], scen["reactant_a"], scen["reactant_b"],
+                    scen["coeff_a"], scen["coeff_b"], scen["moles_a"], scen["moles_b"],
+                    scen["reaction_label"],
+                )
+                expected = r.prediction()
+                if _TIE_TOKENS_RE.search(ans):
+                    pred = "tie"
+                    span_match = _TIE_TOKENS_RE.search(ans)
+                    span = span_match.group(0) if span_match else "tie"
+                else:
+                    found = next((sp for sp in (r.reactant_a, r.reactant_b) if _re.search(rf"(?<!\w){_re.escape(sp)}(?!\w)", ans, _re.I)), None)
+                    pred = found or ans[:10]
+                    span = found or ans[:10]
+                ok = pred.casefold() == (expected or "").casefold()
+                reason_q = (
+                    "अनुपात बराबर" if "अनुपात बराबर" in ans
+                    else "अनुपात छोटा" if "अनुपात छोटा" in ans
+                    else "कम मोल देखकर" if "कम मोल देखकर" in ans
+                    else "ratio barabar" if "ratio barabar" in ans
+                    else "ratio chhota" if "ratio chhota" in ans
+                    else "Sirf moles dekhne" if "Sirf moles dekhne" in ans
+                    else "equal ratio" if "equal ratio" in ans
+                    else "smaller ratio" if "smaller ratio" in ans
+                    else "fewer raw moles"
+                )
+                return schema.model_validate({
+                    "source_key": "S1", "relevant": True, "supports_rule": True,
+                    "student_answer_span": span,
+                    "prediction": pred, "prediction_correct": ok,
+                    "reasoning_present": True, "reasoning_quote": reason_q,
+                    "reasoning": "correct" if ok else "wrong",
+                    "misconception": None if ok else "smaller_moles_only",
+                    "contradictory": False, "unsupported_guess": False,
+                })
             if "resistance_ohm" in scen:
                 from fractions import Fraction
                 from app.ohms_law import _make_circuit, _parse_ohm_value, _unit_for
@@ -187,7 +265,7 @@ class OfflineMockGemini:
             })
         if name == "Recognition":
             term = data["answer"].strip().lower()
-            correct = term in ("osmosis", "derivative", "ohm's law", "ohms law")
+            correct = term in ("osmosis", "derivative", "ohm's law", "ohms law", "limiting reactant", "limiting reagent")
             return schema.model_validate({
                 "source_key": "S1", "relevant": True, "supports_rule": True,
                 "student_answer_span": data["answer"],

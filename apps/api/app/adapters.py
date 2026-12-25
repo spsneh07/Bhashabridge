@@ -1512,12 +1512,30 @@ def ohms_law_enabled() -> bool:
     return os.getenv("BRIDGE_ENABLE_OHMS_LAW", "").strip().lower() in ("1", "true", "yes")
 
 
+def limiting_reactant_enabled() -> bool:
+    """Dev/test-only opt-in gate for candidate Chemistry (Limiting reactant) adapter."""
+    env = os.getenv("BRIDGE_ENV", "development").strip().lower()
+    if env not in ("development", "test"):
+        return False
+    if os.getenv("RENDER") or any(
+        os.getenv(k, "").strip().lower() in ("production", "prod", "staging")
+        for k in ("NODE_ENV", "APP_ENV", "ENVIRONMENT")
+    ):
+        return False
+    return os.getenv("BRIDGE_ENABLE_LIMITING_REACTANT", "").strip().lower() in ("1", "true", "yes")
+
+
 def _get_candidate_adapter(concept_id: str) -> ConceptAdapter | None:
     if concept_id == "ohms_law" and ohms_law_enabled():
         if "ohms_law" not in _CANDIDATE_CACHE:
             from .ohms_law import build_ohms_law_adapter
             _CANDIDATE_CACHE["ohms_law"] = build_ohms_law_adapter()
         return _CANDIDATE_CACHE["ohms_law"]
+    if concept_id == "limiting_reactant" and limiting_reactant_enabled():
+        if "limiting_reactant" not in _CANDIDATE_CACHE:
+            from .limiting_reactant import build_limiting_reactant_adapter
+            _CANDIDATE_CACHE["limiting_reactant"] = build_limiting_reactant_adapter()
+        return _CANDIDATE_CACHE["limiting_reactant"]
     return None
 
 
@@ -1535,6 +1553,8 @@ def adapter_for_scenario(scenario: Any) -> ConceptAdapter | None:
             return adapter
     if isinstance(scenario, Circuit):
         return _get_candidate_adapter("ohms_law")
+    if isinstance(scenario, Reaction):
+        return _get_candidate_adapter("limiting_reactant")
     return None
 
 

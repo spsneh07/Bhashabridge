@@ -104,6 +104,11 @@ export async function POST(req: NextRequest) {
     process.env.NEXT_PUBLIC_BRIDGE_ENABLE_OHMS_LAW === "1"
   )
     path = "demo/ohms_law";
+  else if (
+    kind === "chemistry" &&
+    process.env.NEXT_PUBLIC_BRIDGE_ENABLE_LIMITING_REACTANT === "1"
+  )
+    path = "demo/limiting_reactant";
   else return fail("Choose a lesson.");
   try {
     init.headers = { ...init.headers, ...headers() };
@@ -134,7 +139,9 @@ export async function POST(req: NextRequest) {
         ? "Biology"
         : kind === "physics"
           ? "Physics"
-          : "Mathematics"
+          : kind === "chemistry"
+            ? "Chemistry"
+            : "Mathematics"
       : data.title;
     const result = NextResponse.json(
       { title, page_count: data.page_count, language },

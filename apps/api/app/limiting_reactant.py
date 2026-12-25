@@ -316,16 +316,26 @@ def _reaction_leak(text: str, s: Reaction) -> bool:
         return False
     norm = text.casefold()
     if pred == "tie":
-        return bool(re.search(r"\b(?:is\s+(?:an?\s+)?exact\s+tie|are\s+both\s+consumed|neither\s+is\s+limiting)\b", norm))
-    esc = re.escape(pred.casefold())
-    return bool(
-        re.search(
-            rf"(?<!\w){esc}\s+is\s+(?:the\s+)?limiting(?:\s+reactant)?\b|"
-            rf"\blimiting\s+reactant\s+is\s+{esc}(?!\w)|"
-            rf"(?<!\w){esc}\s+runs?\s+out\s+first\b",
-            norm,
+        return bool(
+            re.search(
+                r"(?<!or )(?<!ya )(?<!या यह )\b(?:is\s+(?:an?\s+)?exact\s+tie|are\s+both\s+consumed|neither\s+is\s+limiting)\b|"
+                r"(?<!या यह )सटीक\s+बराबर\s+अनुपात\s+है|दोनों\s+पूरी\s+तरह\s+खत्म",
+                norm,
+            )
         )
-    )
+    other = s.reactant_b if pred == s.reactant_a else s.reactant_a
+    esc_lim = re.escape(pred.casefold())
+    esc_exc = re.escape(other.casefold())
+    # Reject declarative disclosure of either the limiting OR excess reactant in EN/HI/Hinglish.
+    if re.search(
+        rf"(?<!\w){esc_lim}\s+(?:is\s+(?:the\s+)?limiting(?:\s+reactant)?|runs?\s+out\s+first|सीमांत\s+है|limiting\s+hai)|"
+        rf"\blimiting\s+reactant\s+is\s+{esc_lim}(?!\w)|"
+        rf"(?<!\w){esc_exc}\s+(?:is\s+(?:in\s+)?excess(?:\s+reactant)?|is\s+left\s+over|अतिरिक्त\s+है|excess\s+(?:mein\s+)?hai)|"
+        rf"\bexcess\s+(?:reactant\s+)?is\s+{esc_exc}(?!\w)",
+        norm,
+    ):
+        return True
+    return False
 
 
 def _reaction_entity_patterns(s: Reaction) -> Iterable[str]:
@@ -409,9 +419,20 @@ def _reaction_verify(scenario: Reaction, obs: Any, text: str | None) -> Scenario
         return ScenarioVerdict(override="ambiguous")
     answer = obs.student_answer_span or ""
     body = text or answer
-    # Wrong unit (mass/volume instead of moles) cannot earn full credit.
-    if re.search(r"(?<!\d)\d+(?:\.\d+)?\s*(?:g|grams?|kg|L|mL)\b", body, re.I):
+    # Reject incompatible mass/volume units in the prediction span or non-negated quantitative claims,
+    # while allowing valid explanatory notes (e.g. "16 g cannot be used without molar mass").
+    mass_vol_re = re.compile(r"(?<!\d)\d+(?:\.\d+)?\s*(?:g|grams?|kg|L|mL)\b", re.I)
+    if mass_vol_re.search(answer) or mass_vol_re.search(obs.prediction or ""):
         return ScenarioVerdict(override="contradictory", correct=False)
+    active = _CORRECTION_RE.split(body)[-1] if _CORRECTION_RE.search(body) else body
+    for clause in re.split(r"[.;!?।\n]+", active):
+        c = clause.strip()
+        if not c or _HYPOTHETICAL_RE.search(c) or _NEG_RE.search(c):
+            continue
+        if re.search(r"\b(?:cannot|can't|without\s+molar\s+mass|nahi|nahin)\b|नहीं|मोलर\s+द्रव्यमान", c, re.I):
+            continue
+        if mass_vol_re.search(c):
+            return ScenarioVerdict(override="contradictory", correct=False)
     if re.search(r"\b(?:maybe|not\s+sure|either)\b|शायद", answer, re.I):
         return ScenarioVerdict(override="ambiguous")
 

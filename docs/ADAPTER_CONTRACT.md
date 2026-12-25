@@ -26,3 +26,7 @@ Updated in Phase 5D.2B (`d9fc9b4` baseline). **Normal learner activation remains
 2. Authorized live Gemini QA across EN, HI, and Hinglish (neither subject has had live provider evaluation yet).
 3. `BUG-004` upstream provider reliability remains open.
 4. Separate owner approval before removing dev/test-only opt-in gates or activating in production.
+
+## Phase 5D.3A verification note
+
+All six Phase 5D.3 audit findings (`P1-1`, `P1-2`, `P2-1`–`P2-4`) are resolved and covered by `apps/api/tests/test_phase5d3a_fixes.py`. Frontend opt-in flags now fail closed via `apps/web/app/learn/flags.ts` when deployed env markers are present, independently of `NODE_ENV`.

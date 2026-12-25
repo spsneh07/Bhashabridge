@@ -304,6 +304,15 @@ def qa_latest_scenario(request: Request):
     }
 
 
+@app.post("/_qa/set-circuit-index")
+def qa_set_circuit_index(request: Request, index: int = 0):
+    """QA-only loopback endpoint to select a specific Ohm's law unknown for deterministic mock runs."""
+    require_local_qa(request)
+    import app.ohms_law as ohms_law
+    ohms_law._CIRCUIT_CURSOR = index % len(ohms_law._CIRCUIT_POOL)
+    return {"cursor": ohms_law._CIRCUIT_CURSOR}
+
+
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run(app, host="127.0.0.1", proxy_headers=False, port=18001, log_level="warning")

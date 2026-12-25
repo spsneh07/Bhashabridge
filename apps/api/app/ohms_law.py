@@ -191,30 +191,94 @@ def _ohm_rule_context(_quote: str) -> str | None:
     return "At constant temperature, V = I × R, I = V / R, R = V / I. Polarity sets the sign of V and I; resistance R is always positive."
 
 
+_OHM_CORRECTION_RE = re.compile(
+    r"\b(?:actually|instead|correction|rather|sorry|wait|balki)\b|बल्कि|असल में|माफ़|माफ",
+    re.I,
+)
+_OHM_HYPOTHETICAL_RE = re.compile(
+    r"\b(?:if|suppose|assume|imagine|what\s+if|agar|maan\s+lo|yadi)\b|अगर|यदि|मान\s+लो",
+    re.I,
+)
+_OHM_NEG_RE = re.compile(
+    r"\b(?:not|never|no|isn't|is\s+not|cannot|can't|nahi|nahin|mat)\b|नहीं|मत",
+    re.I,
+)
+_CONST_TEMP_RE = re.compile(
+    r"\b(?:constant|same|fixed|unchanged)\s+temp(?:erature)?\b|स्थिर\s+तापमान|समान\s+तापमान",
+    re.I,
+)
+_OHM_VALUE_RE = re.compile(
+    r"([+-]?\d+(?:\.\d+)?)\s*"
+    r"(k|m|μ|µ|u|M)?\s*"
+    r"(amp(?:ere)?s?|A|volts?|V|ohms?|Ω|watts?|W)(?![A-Za-z])",
+    re.I,
+)
+_SI_PREFIX_SCALE: dict[str, Fraction] = {
+    "": Fraction(1),
+    "k": Fraction(1000),
+    "M": Fraction(1_000_000),
+    "m": Fraction(1, 1000),
+    "μ": Fraction(1, 1_000_000),
+    "µ": Fraction(1, 1_000_000),
+    "u": Fraction(1, 1_000_000),
+}
+
+
 def _parse_ohm_value(raw: str | None) -> tuple[Fraction | None, str | None]:
     if not raw:
         return None, None
     norm = raw.translate(_DEVANAGARI_DIGITS).replace("−", "-")
-    match = re.search(
-        r"([+-]?\d+(?:\.\d+)?)\s*(A|amp(?:ere)?s?|V|volts?|Ω|ohms?|W|watts?)\b|([+-]?\d+(?:\.\d+)?)\s*(Ω)",
-        norm,
-        re.I,
-    )
+    match = _OHM_VALUE_RE.search(norm)
     if not match:
         return None, None
-    num_s = match.group(1) or match.group(3)
-    unit_s = (match.group(2) or match.group(4) or "").lower()
+    return _match_to_ohm_value(match)
+
+
+def _match_to_ohm_value(match: re.Match[str]) -> tuple[Fraction | None, str | None]:
+    num_s = match.group(1)
+    prefix_raw = match.group(2) or ""
+    unit_s = (match.group(3) or "").lower()
+    if prefix_raw == "M":
+        scale = _SI_PREFIX_SCALE["M"]
+    elif prefix_raw.lower() == "k":
+        scale = _SI_PREFIX_SCALE["k"]
+    elif prefix_raw == "m":
+        scale = _SI_PREFIX_SCALE["m"]
+    elif prefix_raw in ("μ", "µ", "u"):
+        scale = _SI_PREFIX_SCALE[prefix_raw]
+    else:
+        scale = _SI_PREFIX_SCALE[""]
     if unit_s.startswith("a"):
         unit = "A"
     elif unit_s.startswith("v"):
         unit = "V"
-    elif unit_s in ("Ω", "ohm", "ohms"):
+    elif unit_s in ("ω", "Ω", "ohm", "ohms"):
         unit = "Ω"
     elif unit_s.startswith("w"):
         unit = "W"
     else:
         return None, None
-    return Fraction(num_s), unit
+    return Fraction(num_s) * scale, unit
+
+
+def _collect_active_target_values(body: str, target_unit: str) -> set[Fraction]:
+    """Collect non-negated, non-hypothetical target-unit values in the active segment."""
+    active = _OHM_CORRECTION_RE.split(body)[-1] if _OHM_CORRECTION_RE.search(body) else body
+    values: set[Fraction] = set()
+    for sentence in re.split(r"[.;!?।\n]+", active):
+        s = sentence.strip()
+        if not s or _OHM_HYPOTHETICAL_RE.search(s):
+            continue
+        # Split on comma/contrast so "3 A, not 5 A" keeps 3 A and skips negated 5 A.
+        for clause in re.split(r",|\b(?:but|however|rather|lekin|par)\b", s, flags=re.I):
+            c = clause.strip()
+            if not c or _OHM_NEG_RE.search(c):
+                continue
+            for match in _OHM_VALUE_RE.finditer(c):
+                val, unit = _match_to_ohm_value(match)
+                if val is not None and unit == target_unit:
+                    values.add(val)
+    return values
 
 
 def _ohm_verify(scenario: Circuit, obs: Any, text: str | None) -> ScenarioVerdict:
@@ -240,16 +304,10 @@ def _ohm_verify(scenario: Circuit, obs: Any, text: str | None) -> ScenarioVerdic
     if unit != expected_unit:
         return ScenarioVerdict(override="contradictory" if unit == "W" else None, correct=False)
 
-    # Check competing values with the target unit across the active learner response.
+    # Check competing values (including word-form & SI-prefixed units) in active segment.
     norm_body = body.translate(_DEVANAGARI_DIGITS).replace("−", "-")
-    all_target_vals = re.findall(
-        rf"(?<![A-Za-z0-9_])([+-]?\d+(?:\.\d+)?)\s*(?:{re.escape(expected_unit)}|{expected_unit.lower()})\b"
-        if expected_unit != "Ω"
-        else r"(?<![A-Za-z0-9_])([+-]?\d+(?:\.\d+)?)\s*(?:Ω|ohms?)",
-        norm_body,
-        re.I,
-    )
-    if len({Fraction(v) for v in all_target_vals}) > 1:
+    active_vals = _collect_active_target_values(norm_body, expected_unit)
+    if len(active_vals) > 1:
         return ScenarioVerdict(override="contradictory")
 
     if val == -expected_val and expected_val != 0:
@@ -285,6 +343,8 @@ def _ohm_entity_patterns(s: Circuit) -> Iterable[str]:
 def _ohm_associations_ok(text: str, s: Circuit) -> bool:
     norm = text.translate(_DEVANAGARI_DIGITS).replace("−", "-")
     if not re.search(rf"(?<!\w){re.escape(s.circuit_label)}(?!\w)", norm, re.I):
+        return False
+    if s.constant_temperature and not _CONST_TEMP_RE.search(norm):
         return False
     if s.unknown != "voltage":
         if not re.search(rf"(?<!\d){re.escape(str(s.voltage_v))}\s*(?:V|volts?)\b", norm, re.I):

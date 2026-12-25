@@ -136,3 +136,16 @@ See `apps/api/tests/test_batch_b.py`. Full backend pytest passed (697 passed, 0 
 ## Dec 25 - Batch D adapter closure
 
 The previous samplers could return an excluded fallback, and renamed labels could evade the duplicate check. Scientific equivalence now governs sampling and completed transfer comparisons. Exhaustion returns 422 `scenario_exhausted`. Duplicate or ambiguous registrations and unknown or colliding generated misconception keys fail closed. Verified historical aliases include `confuse_position_with_velocity` → `distance_as_speed` and `divided_position` → `average`. See [adapter contract](ADAPTER_CONTRACT.md). BUG-004 remains open.
+
+## Dec 25 — Phase 5D.3A: Independent Physics & Chemistry Audit Corrections
+
+Resolved all 6 findings reproduced in the Phase 5D.3 audit against `d72729c` (zero Gemini calls, zero hosted writes, both subjects remain dev/test-only):
+
+- **P1-1 (Chemistry leak):** `_reaction_leak()` now rejects declarative excess-reactant disclosures (`O2 is in excess`, `O2 अतिरिक्त है`, `O2 excess mein hai`) as well as limiting disclosures while preserving legitimate questions (including Hindi parenthetical `(या यह सटीक बराबर अनुपात है)`).
+- **P1-2 (Physics word-form units):** `_ohm_verify()` now normalizes symbol and word-form units (`amp`/`amps`/`ampere`/`amperes`, `volt`/`volts`, `ohm`/`ohms`) consistently across competing-value contradiction detection.
+- **P2-1 (Physics negation/correction/hypothetical):** `_ohm_verify()` scopes contradiction checks to the active post-correction segment and skips hypothetical and negated clauses (`"3 A, not 5 A"`, `"First I got 48 A. Actually I = V/R = 3 A."`, `"धारा 3 A है, 5 A नहीं।"`).
+- **P2-2 (Chemistry explanatory mass/volume notes):** `_reaction_verify()` checks incompatible mass/volume units inside prediction spans and non-negated quantitative claims while allowing valid explanatory notes (`"16 g cannot be used without molar mass"`).
+- **P2-3 (Physics constant temperature):** `_ohm_associations_ok()` now requires a constant-temperature assumption phrase (`constant/same/fixed temperature`, `स्थिर तापमान`, `समान तापमान`) when `constant_temperature=True`.
+- **P2-4 (Physics SI prefixes):** `_parse_ohm_value()` now performs exact `Fraction` SI-prefix conversion (`kΩ`, `MΩ`, `mA`, `μA`/`uA`, `mV`, `kV`).
+- **Frontend fail-closed flags:** Added `apps/web/app/learn/flags.ts` (`isDeployedEnv()` guards `BRIDGE_ENV`, `RENDER`, `VERCEL`, `FLY_APP_NAME`, `APP_ENV`, `ENVIRONMENT`) while preserving local production-build QA.
+- **Shared print PDF fix:** Adjusted `.br-source-card blockquote` in `apps/web/app/learn/insights/report.css` from `8.6pt / 1.48` to `7.9pt / 1.38`. All 3 Chemistry PDFs now render on **3 exact A4 pages** with readable Hindi matras and zero clipping.

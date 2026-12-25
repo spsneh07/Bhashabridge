@@ -9,6 +9,7 @@ import {
   Failure,
 } from "../gateway";
 import type { Language } from "../../learn/api";
+import { CHEMISTRY_ENABLED, PHYSICS_ENABLED } from "../../learn/flags";
 import { NextRequest, NextResponse } from "next/server";
 import type { BackendReceipt } from "../../learn/api";
 
@@ -99,15 +100,8 @@ export async function POST(req: NextRequest) {
     });
   } else if (kind === "biology" || kind === "math")
     path = kind === "biology" ? "demo/osmosis" : "demo/derivative";
-  else if (
-    kind === "physics" &&
-    process.env.NEXT_PUBLIC_BRIDGE_ENABLE_OHMS_LAW === "1"
-  )
-    path = "demo/ohms_law";
-  else if (
-    kind === "chemistry" &&
-    process.env.NEXT_PUBLIC_BRIDGE_ENABLE_LIMITING_REACTANT === "1"
-  )
+  else if (kind === "physics" && PHYSICS_ENABLED) path = "demo/ohms_law";
+  else if (kind === "chemistry" && CHEMISTRY_ENABLED)
     path = "demo/limiting_reactant";
   else return fail("Choose a lesson.");
   try {

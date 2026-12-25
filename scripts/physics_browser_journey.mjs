@@ -55,6 +55,8 @@ const CONFIG = {
   "en-voltage": {
     langLabel: "English",
     lang: "en",
+    circuitIndex: 8, // Circuit J (unknown="voltage")
+    expectedUnknown: "voltage",
     baseConceptCorrect: true,
     baseTerm: "Hooke's law",
     expOutcome: "LIKELY_LANGUAGE_GAP",
@@ -64,6 +66,8 @@ const CONFIG = {
   "hi-current": {
     langLabel: "हिन्दी",
     lang: "hi",
+    circuitIndex: 0, // Circuit A (unknown="current")
+    expectedUnknown: "current",
     baseConceptCorrect: false,
     baseTerm: "Ohm's law",
     expOutcome: "POSSIBLE_CONCEPT_GAP",
@@ -73,6 +77,8 @@ const CONFIG = {
   "hinglish-resistance": {
     langLabel: "Hinglish",
     lang: "hinglish",
+    circuitIndex: 12, // Circuit N (unknown="resistance")
+    expectedUnknown: "resistance",
     baseConceptCorrect: false,
     baseTerm: "Hooke's law",
     expOutcome: "POSSIBLE_MIXED_GAP",
@@ -87,6 +93,11 @@ async function run() {
   const page = await context.newPage();
   const summary = { mode: MODE, steps: {} };
   try {
+    // Select exact circuit pool index for deterministic voltage/current/resistance unknown coverage
+    await fetch(`${API}/_qa/set-circuit-index?index=${CONFIG.circuitIndex}`, {
+      method: "POST",
+      headers: { "x-bridge-gateway": GW },
+    });
     await page.goto(`${BASE}/learn`, { waitUntil: "networkidle" });
     await page.getByText("Physics", { exact: true }).click();
     await page.getByText(CONFIG.langLabel, { exact: true }).click();
@@ -98,6 +109,9 @@ async function run() {
     const baseInfo = await latestScenario();
     summary.steps.baselineScenario = baseInfo.scenario;
     summary.steps.baselinePrompt = (await page.locator("#question").innerText()).trim();
+    if (baseInfo.scenario.unknown !== CONFIG.expectedUnknown) {
+      throw new Error(`Expected unknown=${CONFIG.expectedUnknown}, got ${baseInfo.scenario.unknown}`);
+    }
 
     await lockAnswer(page, answerForCircuit(baseInfo.scenario, CONFIG.lang, CONFIG.baseConceptCorrect));
     await page.getByRole("button", { name: /Show English question|अंग्रेज़ी प्रश्न देखें|English sawaal dekhein/ }).click();

@@ -1,0 +1,180 @@
+"""Phase 5D.3A regression tests for all 6 independent audit findings (P1-1..P2-4)."""
+from __future__ import annotations
+
+from fractions import Fraction
+import pytest
+
+from app.limiting_reactant import (
+    _make_reaction,
+    _reaction_leak,
+    _reaction_validated_application,
+    _reaction_verify,
+    build_limiting_reactant_adapter,
+)
+from app.materials import Problem
+from app.ohms_law import (
+    _make_circuit,
+    _ohm_associations_ok,
+    _ohm_verify,
+    _parse_ohm_value,
+    build_ohms_law_adapter,
+)
+from app.semantic import Semantics
+
+
+def _obs(prediction: str, span: str | None = None) -> Semantics:
+    return Semantics(
+        source_key="S1",
+        relevant=True,
+        supports_rule=True,
+        student_answer_span=span if span is not None else prediction,
+        prediction=prediction,
+        prediction_correct=True,
+        reasoning_present=True,
+        reasoning_quote="ratio",
+        reasoning="correct",
+        misconception=None,
+        contradictory=False,
+        unsupported_guess=False,
+    )
+
+
+# --- P1-1: Chemistry excess-reactant answer leakage ---
+
+
+@pytest.mark.parametrize(
+    "prompt",
+    [
+        "In Reaction A, 2H2 + O2 → 2H2O, O2 is in excess. Which is limiting?",
+        "In Reaction A, the excess reactant is O2. Which is limiting?",
+        "In Reaction A, H2 is the limiting reactant. Why?",
+        "Reaction A में O2 अतिरिक्त है। कौन-सा सीमांत है?",
+        "Reaction A mein O2 excess mein hai. Kaunsa limiting hai?",
+    ],
+)
+def test_p1_1_reaction_leak_rejects_limiting_and_excess_declarations(prompt):
+    rxn = _make_reaction("2H2 + O2 → 2H2O", "H2", "O2", 2, 1, 3.0, 2.0, "Reaction A")
+    assert _reaction_leak(prompt, rxn) is True
+
+
+def test_p1_1_reaction_leak_allows_legitimate_questions():
+    rxn = _make_reaction("2H2 + O2 → 2H2O", "H2", "O2", 2, 1, 3.0, 2.0, "Reaction A")
+    prompt = (
+        "In Reaction A, consider 2H2 + O2 → 2H2O with 3 mol of H2 and 2 mol of O2. "
+        "Which reactant is limiting and which reactant is in excess?"
+    )
+    assert _reaction_leak(prompt, rxn) is False
+
+
+# --- P1-2: Physics word-form unit contradiction detection ---
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "Current is 3 A. It is also 5 amps.",
+        "Current is 3 A. Also 5 amperes flows.",
+        "Current is 3 amps and 5 A.",
+    ],
+)
+def test_p1_2_ohm_verify_catches_word_form_competing_values(body):
+    scen = _make_circuit(12, 4, "current", "Circuit A")
+    res = _ohm_verify(scen, _obs("3 A"), body)
+    assert res.override == "contradictory"
+
+
+def test_p1_2_ohm_verify_catches_voltage_word_form_competing_values():
+    scen = _make_circuit(10, 5, "voltage", "Circuit J")
+    res = _ohm_verify(scen, _obs("10 V"), "Voltage is 10 V. It is also 20 volts.")
+    assert res.override == "contradictory"
+
+
+# --- P2-1: Physics negation, hypothetical, and self-correction ---
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "Current is 3 A, not 5 A.",
+        "First I got 48 A. Actually I = V/R = 3 A.",
+        "Current is 3 A. If voltage were 20 V, current would be 5 A.",
+        "Pehle 48 A laga. Balki I = V/R = 3 A hai.",
+        "धारा 3 A है, 5 A नहीं।",
+    ],
+)
+def test_p2_1_ohm_verify_respects_negation_correction_and_hypothetical(body):
+    scen = _make_circuit(12, 4, "current", "Circuit A")
+    res = _ohm_verify(scen, _obs("3 A"), body)
+    assert res.override is None
+    assert res.correct is True
+
+
+# --- P2-2: Chemistry explanatory mass/volume notes vs prediction claims ---
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "O2 is limiting. I know 16 g is not used without molar mass.",
+        "O2 is limiting because its ratio is smaller. 16 g cannot be compared directly as moles.",
+        "O2 सीमांत है। मोलर द्रव्यमान के बिना 16 g की तुलना नहीं हो सकती।",
+    ],
+)
+def test_p2_2_reaction_verify_allows_explanatory_mass_notes(body):
+    rxn = _make_reaction("2H2 + O2 → 2H2O", "H2", "O2", 2, 1, 5.0, 2.0, "Reaction B")
+    res = _reaction_verify(rxn, _obs("O2"), body)
+    assert res.override is None
+    assert res.correct is True
+
+
+def test_p2_2_reaction_verify_rejects_mass_unit_in_prediction_claim():
+    rxn = _make_reaction("2H2 + O2 → 2H2O", "H2", "O2", 2, 1, 5.0, 2.0, "Reaction B")
+    res = _reaction_verify(rxn, _obs("O2 16 g", "O2 16 g"), "O2 16 g is limiting.")
+    assert res.override == "contradictory"
+    assert res.correct is False
+
+
+# --- P2-3: Physics constant-temperature assumption required ---
+
+
+def test_p2_3_ohm_associations_require_constant_temperature():
+    scen = _make_circuit(12, 4, "current", "Circuit A")
+    missing = "In Circuit A, a 12 V source is connected across a 4 Ω resistor. What is the current?"
+    assert _ohm_associations_ok(missing, scen) is False
+
+    valid_en = "In Circuit A, a 12 V source is connected across a 4 Ω resistor at constant temperature."
+    assert _ohm_associations_ok(valid_en, scen) is True
+
+    valid_hi = "Circuit A में स्थिर तापमान पर 12 V स्रोत 4 Ω प्रतिरोधक से जुड़ा है।"
+    assert _ohm_associations_ok(valid_hi, scen) is True
+
+    pair = build_ohms_law_adapter().build_predefined_pair().model_copy(update={"application": missing})
+    with pytest.raises(Problem):
+        from app.ohms_law import _ohm_validated_application
+        _ohm_validated_application(pair)
+
+
+# --- P2-4: Physics exact SI-prefix conversion ---
+
+
+@pytest.mark.parametrize(
+    "raw,expected",
+    [
+        ("4 kΩ", (Fraction(4000, 1), "Ω")),
+        ("2.5 kΩ", (Fraction(2500, 1), "Ω")),
+        ("500 mA", (Fraction(1, 2), "A")),
+        ("3000 mA", (Fraction(3, 1), "A")),
+        ("12000 mV", (Fraction(12, 1), "V")),
+        ("250 μA", (Fraction(1, 4000), "A")),
+        ("4 ohms", (Fraction(4, 1), "Ω")),
+        ("3 amps", (Fraction(3, 1), "A")),
+    ],
+)
+def test_p2_4_exact_si_prefix_conversion(raw, expected):
+    assert _parse_ohm_value(raw) == expected
+
+
+def test_p2_4_si_prefix_accepted_when_equivalent_and_rejected_when_wrong():
+    scen = _make_circuit(12, 4, "current", "Circuit A")  # expected 3 A
+    assert _ohm_verify(scen, _obs("3000 mA"), "Current is 3000 mA.").correct is True
+    assert _ohm_verify(scen, _obs("500 mA"), "Current is 500 mA.").correct is False

@@ -244,3 +244,16 @@ Integrated `limiting_reactant` behind explicit dev/test-only opt-in (`BRIDGE_ENA
 - **PDF inspection & limitation:** `chem-hi-second-report.pdf` rendered in 3 exact A4 pages; `chem-en-first-report.pdf` and `chem-hinglish-tie-report.pdf` overflowed 2 lines of the `SourceTrace` quote onto a 4th page. No content was clipped. Chemistry `StoichiometryDiagram` rendered cleanly with Devanagari labels and `?` answer concealment.
 - **Test/mock fix:** Initial `hi-second` run stopped at clarification because `OfflineMockGemini` returned a non-matching Hindi `reasoning_quote`; updated mock span matching (no production scoring change).
 - **Remaining blockers:** Qualified educator sign-off, authorized live Gemini QA across EN/HI/Hinglish, `BUG-004` upstream reliability, and separate owner approval before production activation.
+
+## Dec 25 — Phase 5D.3A: Audit Corrections & Full Acceptance Evidence
+
+Resolved all 6 Phase 5D.3 findings (`P1-1`, `P1-2`, `P2-1`–`P2-4`) against `d72729c`. Added `apps/web/app/learn/flags.ts` for fail-closed deployed frontend flags, tightened `.br-source-card blockquote` print styling in `report.css` (`8.6pt / 1.48` → `7.9pt / 1.38`), and added QA-only `/_qa/set-circuit-index` in `mock_qa_api.py` (no production sampler changes).
+
+- **Backend regression** (`apps/api` `pytest -q`): **896 passed, 0 failed, 0 skipped, 1 warning** (Starlette deprecation) in 14.47 s (includes 29 new tests in `test_phase5d3a_fixes.py`).
+- **Frontend verification:** `typecheck`, `lint`, and `next build --webpack` passed with both `NEXT_PUBLIC_BRIDGE_ENABLE_OHMS_LAW=1` and `NEXT_PUBLIC_BRIDGE_ENABLE_LIMITING_REACTANT=1`.
+- **Chromium mock journeys (6/6 `PASS`, zero Gemini calls):**
+  - Physics: `en-voltage` (**`unknown="voltage"`**, `Circuit J → K`, `2/0 → 2/2`), `hi-current` (**`unknown="current"`**, `Circuit A → B`, `0/2 → 2/2`), `hinglish-resistance` (**`unknown="resistance"`**, `Circuit N → P`, `0/0 → 2/2`).
+  - Chemistry: `en-first` (`Reaction A → B`, `2/0 → 2/2`), `hi-second` (`Reaction A → B`, `0/2 → 2/2`), `hinglish-tie` (`Reaction C → D`, `0/0 → 2/2`).
+- **PDF inspection:** All 3 Chemistry PDFs (`chem-en-first-report.pdf`, `chem-hi-second-report.pdf`, `chem-hinglish-tie-report.pdf`) now render on **3 exact A4 pages** with readable Hindi matras and zero clipping.
+- **Note:** Caught and fixed a false positive in `_reaction_leak()` where Hindi parenthetical tie prompt `"(या यह सटीक बराबर अनुपात है)"` was flagged as a tie leak during `hi-second` run (`(?<!या यह )`).
+- **Remaining gates:** Independent closure review, qualified educator sign-off on both review packets, authorized live Gemini QA across EN/HI/Hinglish, and `BUG-004` upstream reliability.

@@ -25,9 +25,7 @@ const tabs = [
   ["Upload PDF", FileUp],
   ["Paste text", Text],
 ] as const;
-const PHYSICS_ENABLED = process.env.NEXT_PUBLIC_BRIDGE_ENABLE_OHMS_LAW === "1";
-const CHEMISTRY_ENABLED =
-  process.env.NEXT_PUBLIC_BRIDGE_ENABLE_LIMITING_REACTANT === "1";
+import { CHEMISTRY_ENABLED, PHYSICS_ENABLED } from "./flags";
 const SUBJECTS = [
   "biology",
   "math",

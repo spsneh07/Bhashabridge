@@ -12,8 +12,8 @@ from fastapi.responses import JSONResponse
 from pydantic import Field
 
 from . import learning, workspaces
-from .adapters import get_adapter
-from .content import DEMOS
+from .adapters import get_adapter, ohms_law_enabled
+from .content import CANDIDATE_DEMOS, DEMOS
 from .insights import Insights, insights
 from .live import Gemini, GenerationTrace, current_trace
 from .languages import Language, localize
@@ -176,7 +176,15 @@ def edit_session(key):
 class Registration(Strict):
     previous_revision: int | None = Field(default=None, ge=0)
     language: Language
-    demo: Literal["osmosis", "derivative"] | None = None
+    demo: Literal["osmosis", "derivative", "ohms_law"] | None = None
+
+
+def _demo_doc(key: str):
+    if key in DEMOS:
+        return DEMOS[key]
+    if key == "ohms_law" and ohms_law_enabled():
+        return CANDIDATE_DEMOS["ohms_law"]
+    raise Problem(422, "Invalid demonstration")
 
 
 @router.post("/workspaces")
@@ -186,7 +194,7 @@ def bind(data: Registration, x_material_key: str = Header(),
         raise Problem(422, "Incomplete replacement")
     previous = workspaces.internal_key(x_workspace_key) if x_workspace_key is not None else None
     doc = store.get("material", x_material_key)
-    if data.demo and doc != DEMOS[data.demo]:
+    if data.demo and doc != _demo_doc(data.demo):
         raise Problem(422, "Invalid demonstration")
     adapter = get_adapter(data.demo) if data.demo else None
     title = adapter.title if adapter else doc.title
@@ -253,7 +261,8 @@ def attach(data: Selection, x_workspace_key: str = Header()):
             generated = True
         else:
             pair = generate(doc, concept, data.page, ai)
-            generated = doc != DEMOS.get(concept)
+            demo_match = DEMOS.get(concept) or (CANDIDATE_DEMOS.get(concept) if concept == "ohms_law" and ohms_law_enabled() else None)
+            generated = doc != demo_match
         language = setup["language"]
         translated = localize(pair, language, ai if generated else None)
         if generated:
@@ -261,12 +270,13 @@ def attach(data: Selection, x_workspace_key: str = Header()):
             seen_scens = append_signature(prior_scens, scenario_fingerprint(pair.scenario))
         else:
             seen_sigs, seen_scens = prior_sigs, prior_scens
+        demo_match = DEMOS.get(concept) or (CANDIDATE_DEMOS.get(concept) if concept == "ohms_law" and ohms_law_enabled() else None)
         session = Session(
             translated,
             True,
             language=language,
             generated=generated,
-            fresh_demo=use_fresh and doc == DEMOS.get(concept),
+            fresh_demo=use_fresh and doc == demo_match,
             calls=ai.calls,
             seen_signatures=seen_sigs,
             seen_scenarios=seen_scens,
@@ -287,8 +297,8 @@ def register(doc):
 
 
 @router.post("/materials/demo/{key}")
-def demo(key: Literal["osmosis", "derivative"]):
-    return register(DEMOS[key])
+def demo(key: Literal["osmosis", "derivative", "ohms_law"]):
+    return register(_demo_doc(key))
 
 
 @router.post("/materials/text")
@@ -319,9 +329,11 @@ def questions(data: Selection, x_material_key: str = Header()):
         mode = "gemini-fresh"
     else:
         pair = generate(doc, data.concept, data.page, ai)
-        generated = doc != DEMOS.get(data.concept)
+        demo_match = DEMOS.get(data.concept) or (CANDIDATE_DEMOS.get(data.concept) if data.concept == "ohms_law" and ohms_law_enabled() else None)
+        generated = doc != demo_match
         mode = "gemini" if generated else "predefined"
-    fresh_demo = bool(data.fresh) and doc == DEMOS.get(data.concept)
+    demo_match = DEMOS.get(data.concept) or (CANDIDATE_DEMOS.get(data.concept) if data.concept == "ohms_law" and ohms_law_enabled() else None)
+    fresh_demo = bool(data.fresh) and doc == demo_match
     return dict(pair_key=store.put("pair", (pair, generated, fresh_demo)),
                 generation=mode, usage=ai.calls)
 

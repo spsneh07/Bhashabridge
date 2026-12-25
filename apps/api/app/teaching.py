@@ -42,7 +42,11 @@ def is_supported_demo(s) -> bool:
         and isinstance(pair.scenario, adapter.scenario_type)
         and pair.scenario.prediction() is not None
         and pair.scenario.prediction() != "none"
-        and pair.term.casefold() == adapter.concept_id.casefold()
+        and (
+            pair.term.casefold() == adapter.concept_id.casefold()
+            or pair.term.casefold().replace("'", "").replace("-", "_").replace(" ", "_")
+            == adapter.concept_id.casefold()
+        )
     )
 
 

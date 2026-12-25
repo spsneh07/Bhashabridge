@@ -233,11 +233,17 @@ export default function LessonPage() {
               "चयनात्मक झिल्ली के आर-पार पानी के शुद्ध बहाव की दिशा जानें।",
               "Selective membrane ke across net water flow ki direction samjhein.",
             )
-          : t(
-              "Find instantaneous velocity from the slope of a position graph.",
-              "स्थिति के ग्राफ़ की ढाल से उस क्षण का वेग निकालें।",
-              "Position graph ki slope se instantaneous velocity nikalein.",
-            );
+          : w.term === "ohms_law" || w.term.toLowerCase() === "ohm's law"
+            ? t(
+                "Use V = I × R at constant temperature to find voltage, current, or resistance.",
+                "स्थिर तापमान पर V = I × R से वोल्टता, धारा या प्रतिरोध निकालें।",
+                "Constant temperature par V = I × R se voltage, current, ya resistance nikalein.",
+              )
+            : t(
+                "Find instantaneous velocity from the slope of a position graph.",
+                "स्थिति के ग्राफ़ की ढाल से उस क्षण का वेग निकालें।",
+                "Position graph ki slope se instantaneous velocity nikalein.",
+              );
   return (
     <section
       className="wrap focusMode studio"

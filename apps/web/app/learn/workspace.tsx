@@ -25,6 +25,8 @@ const tabs = [
   ["Upload PDF", FileUp],
   ["Paste text", Text],
 ] as const;
+const PHYSICS_ENABLED = process.env.NEXT_PUBLIC_BRIDGE_ENABLE_OHMS_LAW === "1";
+
 export default function Workspace({
   demo,
   pilot = false,
@@ -33,7 +35,7 @@ export default function Workspace({
   pilot?: boolean;
 }) {
   const [tab, change] = useState(0),
-    [subject, choose] = useState<"biology" | "math" | null>(
+    [subject, choose] = useState<"biology" | "math" | "physics" | null>(
       demo ? "biology" : null,
     );
   const [lang, select] = useState<Language>("en");
@@ -68,7 +70,12 @@ export default function Workspace({
     const data = new FormData(e.currentTarget);
     let input: Material;
     if (tab === 0) {
-      if (!subject) return warn("Select Biology or Mathematics first.");
+      if (!subject)
+        return warn(
+          PHYSICS_ENABLED
+            ? "Select Biology, Mathematics, or Physics first."
+            : "Select Biology or Mathematics first.",
+        );
       input = { kind: subject };
     } else if (tab === 1) {
       const file = data.get("file") as File;
@@ -145,7 +152,10 @@ export default function Workspace({
           </div>
           {tab === 0 ? (
             <>
-              {(["biology", "math"] as const).map((id, i) => (
+              {(PHYSICS_ENABLED
+                ? (["biology", "math", "physics"] as const)
+                : (["biology", "math"] as const)
+              ).map((id) => (
                 <label className="choice" key={id}>
                   <input
                     className="sr-only"
@@ -154,10 +164,26 @@ export default function Workspace({
                     checked={subject === id}
                     onChange={() => choose(id)}
                   />
-                  {i ? <ChartSpline /> : <FlaskConical />}
+                  {id === "math" ? (
+                    <ChartSpline />
+                  ) : (
+                    <FlaskConical />
+                  )}
                   <span>
-                    <b>{i ? "Mathematics" : "Biology"}</b>
-                    <small>{i ? "Motion and time" : "Two solutions"}</small>
+                    <b>
+                      {id === "biology"
+                        ? "Biology"
+                        : id === "math"
+                          ? "Mathematics"
+                          : "Physics"}
+                    </b>
+                    <small>
+                      {id === "biology"
+                        ? "Two solutions"
+                        : id === "math"
+                          ? "Motion and time"
+                          : "Ohm's law circuits"}
+                    </small>
                   </span>
                   {subject === id && <Check />}
                 </label>

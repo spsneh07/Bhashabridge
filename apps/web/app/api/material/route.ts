@@ -99,6 +99,11 @@ export async function POST(req: NextRequest) {
     });
   } else if (kind === "biology" || kind === "math")
     path = kind === "biology" ? "demo/osmosis" : "demo/derivative";
+  else if (
+    kind === "physics" &&
+    process.env.NEXT_PUBLIC_BRIDGE_ENABLE_OHMS_LAW === "1"
+  )
+    path = "demo/ohms_law";
   else return fail("Choose a lesson.");
   try {
     init.headers = { ...init.headers, ...headers() };
@@ -127,7 +132,9 @@ export async function POST(req: NextRequest) {
     const title = demo
       ? kind === "biology"
         ? "Biology"
-        : "Mathematics"
+        : kind === "physics"
+          ? "Physics"
+          : "Mathematics"
       : data.title;
     const result = NextResponse.json(
       { title, page_count: data.page_count, language },

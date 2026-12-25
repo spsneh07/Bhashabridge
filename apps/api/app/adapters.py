@@ -7,6 +7,7 @@ typed extension-point descriptors in ``PLANNED_CONCEPTS`` only.
 from dataclasses import dataclass, field
 from hashlib import sha256
 import json
+import os
 import re
 from fractions import Fraction
 from typing import Any, Callable, Iterable, Literal, get_args
@@ -1495,8 +1496,35 @@ PLANNED_CONCEPTS: dict[str, PlannedConcept] = {
 }
 
 
+_CANDIDATE_CACHE: dict[str, ConceptAdapter] = {}
+
+
+def ohms_law_enabled() -> bool:
+    """Dev/test-only opt-in gate for candidate Physics (Ohm's law) adapter."""
+    env = os.getenv("BRIDGE_ENV", "development").strip().lower()
+    if env not in ("development", "test"):
+        return False
+    if os.getenv("RENDER") or any(
+        os.getenv(k, "").strip().lower() in ("production", "prod", "staging")
+        for k in ("NODE_ENV", "APP_ENV", "ENVIRONMENT")
+    ):
+        return False
+    return os.getenv("BRIDGE_ENABLE_OHMS_LAW", "").strip().lower() in ("1", "true", "yes")
+
+
+def _get_candidate_adapter(concept_id: str) -> ConceptAdapter | None:
+    if concept_id == "ohms_law" and ohms_law_enabled():
+        if "ohms_law" not in _CANDIDATE_CACHE:
+            from .ohms_law import build_ohms_law_adapter
+            _CANDIDATE_CACHE["ohms_law"] = build_ohms_law_adapter()
+        return _CANDIDATE_CACHE["ohms_law"]
+    return None
+
+
 def get_adapter(concept_id: str) -> ConceptAdapter | None:
-    return ADAPTERS.get(concept_id)
+    if concept_id in ADAPTERS:
+        return ADAPTERS[concept_id]
+    return _get_candidate_adapter(concept_id)
 
 
 def adapter_for_scenario(scenario: Any) -> ConceptAdapter | None:
@@ -1505,6 +1533,8 @@ def adapter_for_scenario(scenario: Any) -> ConceptAdapter | None:
     for adapter in ADAPTERS.values():
         if isinstance(scenario, adapter.scenario_type):
             return adapter
+    if isinstance(scenario, Circuit):
+        return _get_candidate_adapter("ohms_law")
     return None
 
 

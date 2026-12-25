@@ -79,6 +79,16 @@ export function insightMessages(data: CompleteInsights) {
       "तात्कालिक दर पूछे जाने पर उत्तर में औसत दर का उपयोग हुआ।",
       "Instantaneous rate poochhe jaane par response mein average rate use hua.",
     ),
+    multiplied_vr: t(
+      "The response multiplied voltage and resistance instead of dividing to find current.",
+      "धारा निकालने के लिए भाग देने के बजाय वोल्टता और प्रतिरोध का गुणा किया गया।",
+      "Current nikalne ke liye divide karne ke bajaye voltage aur resistance ko multiply kiya gaya.",
+    ),
+    inverted_ratio: t(
+      "The response divided resistance by voltage instead of voltage by resistance.",
+      "वोल्टता को प्रतिरोध से भाग देने के बजाय प्रतिरोध को वोल्टता से भाग दिया गया।",
+      "Voltage ko resistance se divide karne ke bajaye resistance ko voltage se divide kiya gaya.",
+    ),
   };
   const evidenceMessages = insightEvidenceMessages(data.language);
   return {

@@ -115,7 +115,9 @@ export function Content({
     .replace(/[.।]+$/, "");
   const matches =
     response === w.term.toLowerCase() ||
-    (w.term === "derivative" && response === "first derivative");
+    (w.term === "derivative" && response === "first derivative") ||
+    ((w.term === "ohms_law" || w.term.toLowerCase() === "ohm's law") &&
+      (response === "ohm's law" || response === "ohms law"));
   const contrast =
     l.contrasts && Object.hasOwn(l.contrasts, response)
       ? l.contrasts[response]
@@ -279,11 +281,17 @@ export function Content({
                         "सांद्रता में अंतर से चयनात्मक झिल्ली के पार पानी के शुद्ध बहाव का अंग्रेज़ी नाम क्या है?",
                         "Concentration difference se selective membrane ke paar net water flow ka English naam kya hai?",
                       )
-                    : t(
-                        "Which English term names the instantaneous rate of change?",
-                        "तात्कालिक परिवर्तन दर का अंग्रेज़ी नाम क्या है?",
-                        "Instantaneous rate of change ka English naam kya hai?",
-                      )}
+                    : w.term === "ohms_law" || w.term.toLowerCase() === "ohm's law"
+                      ? t(
+                          "Name the law stating that at constant temperature, current through an ohmic resistor is proportional to voltage.",
+                          "स्थिर तापमान पर प्रतिरोधक से बहने वाली धारा को वोल्टता के समानुपाती बताने वाले नियम का अंग्रेज़ी नाम क्या है?",
+                          "Constant temperature par ohmic resistor mein current ko voltage ke proportional batane wale law ka English naam kya hai?",
+                        )
+                      : t(
+                          "Which English term names the instantaneous rate of change?",
+                          "तात्कालिक परिवर्तन दर का अंग्रेज़ी नाम क्या है?",
+                          "Instantaneous rate of change ka English naam kya hai?",
+                        )}
                 </p>
               ) : (
                 <button

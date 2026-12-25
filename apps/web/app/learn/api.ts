@@ -1,7 +1,7 @@
 export const languages = { en: "English", hi: "हिन्दी", hinglish: "Hinglish" };
 export type Language = keyof typeof languages;
 export type Material =
-  | { kind: "biology" | "math" }
+  | { kind: "biology" | "math" | "physics" }
   | { kind: "text"; title: string; text: string }
   | { kind: "pdf"; file: File };
 export type Receipt = {

@@ -312,7 +312,12 @@ def validate_dynamic_structure(pair: Pair) -> str:
     from .adapters import adapter_for_scenario, get_adapter
     adapter = adapter_for_scenario(pair.scenario)
     selected = get_adapter(pair.concept)
-    if selected and (adapter is not selected or pair.term.casefold() != selected.concept_id.casefold()):
+    norm_term = pair.term.casefold().replace("'", "").replace("-", "_").replace(" ", "_")
+    if selected and (
+        adapter is not selected
+        or pair.term.casefold() != selected.concept_id.casefold()
+        and norm_term != selected.concept_id.casefold()
+    ):
         raise Problem(422, "Scenario does not match concept", kind=FailureKind.SEMANTIC)
     return adapter.validated_application(pair) if adapter else app
 

@@ -84,7 +84,7 @@ def _circuit_fp(s: Circuit) -> str:
 def _ohm_scientific_key(s: Circuit) -> tuple:
     return (
         s.voltage_v,
-        Fraction(str(s.current_a)),
+        str(Fraction(str(s.current_a))),
         s.resistance_ohm,
         s.unknown,
         s.constant_temperature,
@@ -541,15 +541,26 @@ def _ohm_offline_transfer(scenario: Circuit, answer: str) -> tuple[str, str | No
     return ("incorrect", None)
 
 
+_CIRCUIT_CURSOR = 0
+
+
 def _ohm_sample_scenario(
     exclude_fingerprints: Iterable[str] = (),
     *,
     advance: bool = False,
 ) -> Circuit:
+    global _CIRCUIT_CURSOR
+    from .questions import scenario_fingerprint
+
     excluded = set(exclude_fingerprints)
-    for v, r, unk, label in _CIRCUIT_POOL:
+    total = len(_CIRCUIT_POOL)
+    start = _CIRCUIT_CURSOR
+    for i in range(total):
+        v, r, unk, label = _CIRCUIT_POOL[(start + i) % total]
         cand = _make_circuit(v, r, unk, label)
-        if _circuit_fp(cand) not in excluded:
+        if _circuit_fp(cand) not in excluded and scenario_fingerprint(cand) not in excluded:
+            if advance:
+                _CIRCUIT_CURSOR = (start + i + 1) % total
             return cand
     raise Problem(
         422,

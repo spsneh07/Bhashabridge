@@ -58,9 +58,9 @@ def _protect_entities(text: str, pair) -> tuple[str, dict[str, str]]:
 _RESIDUAL_PLACEHOLDER_RE = re.compile(r"__[A-Za-z0-9]+_[A-Za-z0-9_]*__")
 _DEVANAGARI_LETTER_RE = re.compile(r"[\u0904-\u0939\u0958-\u0961]")
 _LATIN_LETTER_RE = re.compile(r"[A-Za-z]")
-# Unexpected non-Latin, non-Devanagari scripts (allows math symbols like ², ³, −, ×, ÷, →, ≥, ≤).
+# Unexpected non-Latin, non-Devanagari scripts (allows math/unit symbols like ², ³, −, ×, ÷, →, ≥, ≤, Ω).
 _FOREIGN_SCRIPT_RE = re.compile(
-    r"[\u0400-\u04FF\u0600-\u06FF\u0590-\u05FF\u3040-\u30FF\u4E00-\u9FFF\uAC00-\uD7AF\u0370-\u03FF]"
+    r"[\u0400-\u04FF\u0600-\u06FF\u0590-\u05FF\u3040-\u30FF\u4E00-\u9FFF\uAC00-\uD7AF\u0370-\u03A8\u03AA-\u03FF]"
 )
 
 

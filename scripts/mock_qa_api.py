@@ -42,6 +42,22 @@ class OfflineMockGemini:
             scen = data["required_scenario"]
             concept = data["concept"]
             page = data["source"]
+            if concept == "ohms_law":
+                from app.ohms_law import _ohm_canonical_expected, _ohm_canonical_prompt, _make_circuit
+                c = _make_circuit(scen["voltage_v"], scen["resistance_ohm"], scen["unknown"], scen["circuit_label"])
+                return schema.model_validate(dict(
+                    scenario=scen, concept="ohms_law",
+                    application=_ohm_canonical_prompt(c),
+                    terminology="Which law states that at constant temperature, current through an ohmic resistor is directly proportional to voltage? A) Hooke's law B) Ohm's law C) Conservation of energy",
+                    expected_application=_ohm_canonical_expected(c) or "",
+                    term="Ohm's law", variants=["Ohm's law", "Ohms law", "ohm's law"],
+                    misconceptions={
+                        "multiplied_vr": "Multiplied voltage by resistance instead of dividing.",
+                        "inverted_ratio": "Divided resistance by voltage instead of voltage by resistance.",
+                    },
+                    rubric="Application and terminology scored independently.",
+                    excerpt_id=page["excerpt_id"], quote=page["text"],
+                ))
             if concept == "osmosis":
                 low, high = sorted(scen["concentrations"], key=scen["concentrations"].get)
                 c_low, c_high = scen["concentrations"][low], scen["concentrations"][high]
@@ -74,6 +90,19 @@ class OfflineMockGemini:
             return schema.model_validate({"grounded": True, "independent": True, "safe": True})
         if name == "Translation":
             protected = data["application"]
+            if "resistor" in protected.lower() or "ohmic" in protected.lower():
+                if "What is the signed current" in protected:
+                    hi = (
+                        protected.replace("In ", "")
+                        .replace("source is connected across a", "स्रोत एक")
+                        .replace("resistor at constant temperature. What is the signed current through the resistor, and why?", "प्रतिरोधक से स्थिर तापमान पर जुड़ा है। प्रतिरोधक में दिशा सहित धारा (A) कितनी होगी और क्यों?")
+                    )
+                    return schema.model_validate({"question": hi})
+                hinglish = (
+                    protected.replace("source drives a current of", "source se current")
+                    .replace("through an ohmic resistor at constant temperature. What is its resistance in ohms, and why?", "ohmic resistor mein constant temperature par flow hoti hai. Iska resistance ohms mein kitna hoga aur kyun?")
+                )
+                return schema.model_validate({"question": hinglish})
             if "water" in protected.lower() or "sugar" in protected.lower():
                 hi = (
                     protected.replace(
@@ -107,6 +136,25 @@ class OfflineMockGemini:
         if name == "Semantics":
             scen = data["scenario"]
             ans = data["answer"]
+            if "resistance_ohm" in scen:
+                from fractions import Fraction
+                from app.ohms_law import _make_circuit, _parse_ohm_value, _unit_for
+                c = _make_circuit(scen["voltage_v"], scen["resistance_ohm"], scen["unknown"], scen["circuit_label"])
+                expected_val = Fraction(c.prediction() or "0")
+                expected_unit = _unit_for(c.unknown)
+                val, unit = _parse_ohm_value(ans)
+                ok = val == expected_val and unit == expected_unit
+                span = f"{val:g} {unit}" if val is not None and unit else ans[:20]
+                reason_q = "स्थिर तापमान" if "स्थिर तापमान" in ans else ("गलती से गुणा" if "गलती से गुणा" in ans else ("Constant temperature" if "Constant temperature" in ans else ("Multiply karne se" if "Multiply karne se" in ans else "Ohm's law")))
+                return schema.model_validate({
+                    "source_key": "S1", "relevant": True, "supports_rule": True,
+                    "student_answer_span": ans if span not in ans else span,
+                    "prediction": span, "prediction_correct": ok,
+                    "reasoning_present": True, "reasoning_quote": reason_q,
+                    "reasoning": "correct" if ok else "wrong",
+                    "misconception": None if ok else "multiplied_vr",
+                    "contradictory": False, "unsupported_guess": False,
+                })
             if "concentrations" in scen:
                 _, high = sorted(scen["concentrations"], key=scen["concentrations"].get)
                 return schema.model_validate({
@@ -139,7 +187,7 @@ class OfflineMockGemini:
             })
         if name == "Recognition":
             term = data["answer"].strip().lower()
-            correct = term in ("osmosis", "derivative")
+            correct = term in ("osmosis", "derivative", "ohm's law", "ohms law")
             return schema.model_validate({
                 "source_key": "S1", "relevant": True, "supports_rule": True,
                 "student_answer_span": data["answer"],

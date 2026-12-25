@@ -1,9 +1,4 @@
-"""BUG-016 audit regression: learner quotes contradictory concentrations (2% vs 2% for 2%/9% scenario).
-
-Per prompt: do NOT change production scoring logic before reporting whether a
-production scoring defect exists. This test documents the confirmed gap with
-strict xfail so it flips cleanly once BUG-016 is fixed.
-"""
+"""BUG-016 regressions: explicit learner concentration contradictions never receive full credit."""
 import pytest
 
 from app.content import DEMOS
@@ -37,28 +32,45 @@ def _bio_pair():
     )
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG-016 confirmed: _osmosis_verify does not yet detect contradictory stated concentrations (2% vs 2%) inside learner response",
-)
-def test_bug016_contradictory_stated_concentrations_must_not_get_full_credit():
-    pair = _bio_pair()
-    learner_text = (
-        "पानी Beaker P (2%) से Beaker Q (2%) की ओर जाएगा क्योंकि "
-        "समान दबाव पर केवल पानी अधिक चीनी की सांद्रता की ओर जाता है।"
-    )
-    obs = Semantics(
+def _obs(span="Beaker P to Beaker Q", reason="more sugar in Beaker Q"):
+    return Semantics(
         source_key="S1",
         relevant=True,
         supports_rule=True,
-        student_answer_span="Beaker P (2%) से Beaker Q (2%)",
+        student_answer_span=span,
         prediction="Beaker Q",
         prediction_correct=True,
         reasoning_present=True,
-        reasoning_quote="समान दबाव पर केवल पानी अधिक चीनी की सांद्रता की ओर जाता है",
+        reasoning_quote=reason,
         reasoning="correct",
         misconception=None,
         contradictory=False,
         unsupported_guess=False,
     )
-    assert verdict(pair, obs, learner_text) != "correct"
+
+
+@pytest.mark.parametrize(
+    "learner_text",
+    [
+        "पानी Beaker P (2%) से Beaker Q (2%) की ओर जाएगा क्योंकि समान दबाव पर केवल पानी अधिक चीनी की सांद्रता की ओर जाता है।",
+        "Beaker P (2%) to Beaker Q (२%) because Beaker Q has more sugar.",
+        "Beaker Q mein 2 percent sugar hai, so Beaker P to Beaker Q.",
+        "Water goes from Beaker P (5%) to Beaker Q (9%) because Beaker Q has more sugar.",
+    ],
+)
+def test_bug016_contradictory_stated_concentrations_return_contradictory(learner_text):
+    pair = _bio_pair()
+    assert verdict(pair, _obs(), learner_text) == "contradictory"
+
+
+@pytest.mark.parametrize(
+    "learner_text",
+    [
+        "पानी Beaker P (2%) से Beaker Q (9%) की ओर जाएगा क्योंकि Beaker Q में चीनी अधिक है।",
+        "Beaker P से Beaker Q क्योंकि Beaker Q में चीनी अधिक है।",
+        "After 5 minutes water flows from Beaker P to Beaker Q because Beaker Q has more sugar.",
+    ],
+)
+def test_bug016_valid_or_omitted_concentrations_keep_full_credit(learner_text):
+    pair = _bio_pair()
+    assert verdict(pair, _obs(), learner_text) == "correct"

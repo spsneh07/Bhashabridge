@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "apps" / "api"))
 
 import app.live as live  # noqa: E402
+from fastapi import Request  # noqa: E402
 from app.main import app  # noqa: E402
 from app.materials import FailureKind, Problem  # noqa: E402
 
@@ -75,8 +76,14 @@ def qa_http_count():
 
 
 @app.get("/_qa/latest-scenario")
-def qa_latest_scenario():
-    """QA-only: expose the most recently attached active typed scenario (no secrets/learner text)."""
+def qa_latest_scenario(request: Request):
+    """QA-only loopback endpoint for active typed scenario (no secrets/learner text)."""
+    env = os.getenv("BRIDGE_ENV", "development").strip().lower()
+    if env not in ("development", "test"):
+        raise Problem(404, "Not found")
+    client_host = request.client.host if request.client else ""
+    if client_host not in ("127.0.0.1", "::1"):
+        raise Problem(403, "Loopback only")
     import app.routes as routes
     from app.workflow import Memory
     if not isinstance(routes.store, Memory):

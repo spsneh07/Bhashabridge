@@ -129,32 +129,38 @@ async function run() {
     }
 
     // 3. Support (unique selector for TermBridge vs PersonaClass + TermBridge)
+    const finishBtnRe = /Mark activity complete|Activity complete karein|गतिविधि पूरी|अभ्यास पूरा/i;
+    const startLessonRe = /^(?:Start|शुरू करें|Shuru karein)\s*·/i;
+    const startBbRe = /Start BridgeBack|BridgeBack शुरू करें|BridgeBack shuru karein/i;
     if (isBio) {
       await page.getByRole("radio", { name: /^(?:Suggested|सुझाव|Suggestion)?\s*TermBridge\b/i }).check();
       await page.getByRole("button", { name: /Save my choice|विकल्प सहेजें|Choice save karein/ }).click();
       await page.getByRole("link", { name: /Open workspace|पाठ खोलें|Lesson kholein/ }).click();
       await page.waitForURL(/\/learn\/lesson/, { timeout: 15000 });
-      await page.getByRole("button", { name: /Open TermBridge|TermBridge खोलें|TermBridge kholein/ }).click().catch(() => {});
-      await page.waitForTimeout(1000);
+      await page.getByRole("button", { name: startLessonRe }).first().click();
+      await page.waitForTimeout(800);
       await page.screenshot({ path: resolve(QA_DIR, `stage2c-${MODE}-intervention.png`), fullPage: true });
-      await page.getByRole("button", { name: /I’ve reviewed this|पूरा किया|Mark complete|Complete/i }).click();
+      await page.getByRole("button", { name: finishBtnRe }).click();
     } else {
-      await page.getByRole("radio", { name: /Combined|दोनों|Dono/i }).first().check();
+      await page.getByRole("radio", { name: /PersonaClass \+ TermBridge/i }).check();
       await page.getByRole("radio", { name: /Steps|चरण|Step-by-step/i }).first().check();
       await page.getByRole("button", { name: /Save my choice|विकल्प सहेजें|Choice save karein/ }).click();
       await page.getByRole("link", { name: /Open workspace|पाठ खोलें|Lesson kholein/ }).click();
       await page.waitForURL(/\/learn\/lesson/, { timeout: 15000 });
-      await page.waitForTimeout(1500);
+      await page.getByRole("button", { name: startLessonRe }).first().click();
+      await page.waitForTimeout(800);
       await page.screenshot({ path: resolve(QA_DIR, `stage2c-${MODE}-intervention.png`), fullPage: true });
-      await page.getByRole("button", { name: /I’ve reviewed this|पूरा किया|Mark complete|Complete/i }).click();
+      await page.getByRole("button", { name: finishBtnRe }).click();
       await page.getByRole("button", { name: /TermBridge/i }).first().click();
-      await page.waitForTimeout(1000);
-      await page.getByRole("button", { name: /I’ve reviewed this|पूरा किया|Mark complete|Complete/i }).click();
+      await page.waitForTimeout(800);
+      await page.getByRole("button", { name: finishBtnRe }).click();
     }
     summary.steps.httpAfterSupport = (await httpCount()).count;
 
-    // 4. BridgeBack
-    await page.getByRole("button", { name: /Start BridgeBack|BridgeBack शुरू करें|BridgeBack shuru karein/i }).click();
+    // 4. BridgeBack (click "Ready for BridgeBack", then confirm "Start BridgeBack")
+    const readyBbRe = /Ready for BridgeBack|BridgeBack के लिए तैयार|BridgeBack ke liye ready/i;
+    await page.getByRole("button", { name: readyBbRe }).click();
+    await page.getByRole("button", { name: startBbRe }).click();
     await page.locator("#question").waitFor({ timeout: 60000 });
     const bbPrompt = (await page.locator("#question").innerText()).trim();
     summary.steps.bridgebackPrompt = bbPrompt;

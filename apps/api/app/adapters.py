@@ -233,6 +233,29 @@ def _osmosis_passage(quote: str, applied: bool) -> str | None:
     return None
 
 
+_DEVANAGARI_DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
+
+
+def _osmosis_stated_concentration_conflict(body: str, concentrations: dict[str, int]) -> bool:
+    """Detect explicit learner concentration claims that contradict typed Gradient values."""
+    norm = body.translate(_DEVANAGARI_DIGITS)
+    norm = re.sub(r"([0-9]+)\s*(?:%|percent\b|प्रतिशत)", r"\1%", norm, flags=re.I)
+    for label, expected_pct in concentrations.items():
+        disp = _display_side(label)
+        aliases = {re.escape(label), re.escape(disp)}
+        label_pat = "(?:" + "|".join(sorted(aliases, key=len, reverse=True)) + ")"
+        # Match explicit label -> percentage binding such as:
+        # "Beaker Q (2%)", "Beaker Q has 2%", "Beaker Q mein 2%", "Beaker Q में 2%"
+        pat = re.compile(
+            rf"(?<!\w){label_pat}\s*(?:\(\s*|\s+(?:has|have|is|=|में|mein|me)\s+|\s*[:\-]\s*|\s+)([0-9]+)%",
+            re.I,
+        )
+        for match in pat.finditer(norm):
+            if int(match.group(1)) != expected_pct:
+                return True
+    return False
+
+
 def _osmosis_verify(scenario: Gradient, obs: Any, text: str | None) -> ScenarioVerdict:
     expected = scenario.prediction()
     if expected is None:
@@ -249,6 +272,8 @@ def _osmosis_verify(scenario: Gradient, obs: Any, text: str | None) -> ScenarioV
         return ScenarioVerdict(override="ambiguous")
     if answer:
         body = text or answer
+        if _osmosis_stated_concentration_conflict(body, scenario.concentrations):
+            return ScenarioVerdict(override="contradictory")
         names = "|".join(map(re.escape, labels))
         if re.search(rf"\b(?:{names})\s+(?:or|and|या|और|aur)\s+(?:{names})\b", answer, re.I):
             return ScenarioVerdict(override="ambiguous")

@@ -258,6 +258,79 @@ def _osmosis_stated_concentration_conflict(body: str, concentrations: dict[str, 
     return False
 
 
+_OSMOSIS_CORRECTION_RE = re.compile(
+    r"\b(?:actually|instead|correction|rather|sorry|wait|balki)\b|बल्कि|असल में|माफ़|माफ",
+    re.I,
+)
+_OSMOSIS_HYPOTHETICAL_RE = re.compile(
+    r"\b(?:if|suppose|assume|imagine|what\s+if|agar|maan\s+lo|yadi)\b|अगर|यदि|मान\s+लो",
+    re.I,
+)
+_OSMOSIS_CLAUSE_NEG_RE = re.compile(
+    r"\b(?:not|never|no|doesn't|does\s+not|won't|will\s+not|cannot|can't|nahi|nahin|mat)\b|नहीं|मत",
+    re.I,
+)
+
+
+def _osmosis_competing_destination(body: str, labels: list[str], target: str) -> bool:
+    """Detect non-negated, non-hypothetical destination claims conflicting with target."""
+    if not body or not labels:
+        return False
+    # If learner explicitly corrected themselves, evaluate only the active final segment.
+    active = _OSMOSIS_CORRECTION_RE.split(body)[-1] if _OSMOSIS_CORRECTION_RE.search(body) else body
+    aliases_by_label: dict[str, set[str]] = {
+        label: {label, _display_side(label)} for label in labels
+    }
+    alias_to_label: dict[str, str] = {}
+    for label, alts in aliases_by_label.items():
+        for alt in alts:
+            alias_to_label[alt.casefold()] = label
+    all_alts = sorted(
+        (re.escape(alt) for alts in aliases_by_label.values() for alt in alts),
+        key=len,
+        reverse=True,
+    )
+    names = "(?:" + "|".join(all_alts) + ")"
+    # Match EN destination-only claims ("flows net towards Beaker P", "goes to P", "moves into P")
+    en_dest_re = re.compile(
+        rf"\b(?:flows?|moves?|goes?|travels?|passes?|shifts?|crosses?|ends?\s+up)\s+"
+        rf"(?:(?:net|mostly|more|water|paani)\s+)*"
+        rf"(?:to|toward|towards|into)\s+({names})(?!\w)",
+        re.I,
+    )
+    # Match HI/Hinglish destination-only claims ("Beaker P की ओर जाएगा", "P ki taraf flow/jaega")
+    hi_dest_re = re.compile(
+        rf"(?<!\w)({names})\s+"
+        rf"(?:की\s+ओर|की\s+तरफ|की\s+तरफ़|में|ki\s+taraf|ki\s+or|mein|me|ko)\s+"
+        rf"(?:(?:पानी|शुद्ध|भी|water|paani|net|hi|bhi)\s+)*"
+        rf"(?:बहेगा|बहता|जाएगा|जाता|जायेगा|move|flow|jaega|jaayega|jata|jaata|bahega|bahta)",
+        re.I,
+    )
+    # Match explicit arrow / from-to routes ("Q to P", "Q से P", "Q -> P")
+    route_re = re.compile(rf"(?<!\w)({names})\s*(?:to|से|se|→|->)\s*({names})(?!\w)", re.I)
+
+    clauses = re.split(r"[.;!?।\n]+", active)
+    for clause in clauses:
+        clause_str = clause.strip()
+        if not clause_str:
+            continue
+        if _OSMOSIS_HYPOTHETICAL_RE.search(clause_str):
+            continue
+        # Handle negated clauses carefully (avoid treating "water does not go to P" as asserting P)
+        if _OSMOSIS_CLAUSE_NEG_RE.search(clause_str):
+            continue
+        for match in route_re.finditer(clause_str):
+            end_label = alias_to_label.get(match.group(2).casefold())
+            if end_label is not None and end_label.casefold() != target.casefold():
+                return True
+        for pat in (en_dest_re, hi_dest_re):
+            for match in pat.finditer(clause_str):
+                dest_label = alias_to_label.get(match.group(1).casefold())
+                if dest_label is not None and dest_label.casefold() != target.casefold():
+                    return True
+    return False
+
+
 def _osmosis_verify(scenario: Gradient, obs: Any, text: str | None) -> ScenarioVerdict:
     expected = scenario.prediction()
     if expected is None:
@@ -276,6 +349,8 @@ def _osmosis_verify(scenario: Gradient, obs: Any, text: str | None) -> ScenarioV
         body = text or answer
         if _osmosis_stated_concentration_conflict(body, scenario.concentrations):
             return ScenarioVerdict(override="contradictory")
+        if _osmosis_competing_destination(body, labels, target):
+            return ScenarioVerdict(override="contradictory")
         names = "|".join(map(re.escape, labels))
         if re.search(rf"\b(?:{names})\s+(?:or|and|या|और|aur)\s+(?:{names})\b", answer, re.I):
             return ScenarioVerdict(override="ambiguous")
@@ -285,9 +360,6 @@ def _osmosis_verify(scenario: Gradient, obs: Any, text: str | None) -> ScenarioV
             re.I,
         ):
             return ScenarioVerdict(override="ambiguous")
-        routes = re.findall(rf"(?<!\w)({names})\s*(?:to|से|se|→|->)\s*({names})(?!\w)", body, re.I)
-        if any(end.casefold() != target.casefold() for _, end in routes):
-            return ScenarioVerdict(override="contradictory")
     return ScenarioVerdict(correct=target == expected)
 
 

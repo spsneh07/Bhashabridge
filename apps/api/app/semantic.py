@@ -267,15 +267,16 @@ def observe(pair, text, extra, ai, applied):
                 if start >= 0:
                     spans[field] = f"{turn}:{start}:{start+len(value)}"
                     break
+    if applied:
+        if obs.misconception and obs.misconception not in pair.misconceptions:
+            raise Problem(502, "Unrecognized misconception", kind=FailureKind.MISCONCEPTION)
+        canonical_obs_error = canonicalize_misconception(pair.concept, obs.misconception)
+        if canonical_obs_error != obs.misconception:
+            obs = obs.model_copy(update={"misconception": canonical_obs_error})
     fields = dict(details=obs, source_id=pair.excerpt_id, source_quote=source,
                   spans=spans, quote=obs.student_answer_span)
     if not applied:
         return TermEvidence(status=obs.status if obs.student_answer_span else "ambiguous", **fields)
-    if obs.misconception and obs.misconception not in pair.misconceptions:
-        raise Problem(502, "Unrecognized misconception", kind=FailureKind.MISCONCEPTION)
-    canonical_obs_error = canonicalize_misconception(pair.concept, obs.misconception)
-    if canonical_obs_error != obs.misconception:
-        obs = obs.model_copy(update={"misconception": canonical_obs_error})
     turn = extra if extra and obs.student_answer_span and obs.student_answer_span in extra else text
     status = verdict(pair, obs, turn)
     return AppliedEvidence(

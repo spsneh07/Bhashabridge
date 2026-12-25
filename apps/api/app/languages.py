@@ -72,6 +72,40 @@ def _protect_entities(text: str, pair) -> tuple[str, dict[str, str]]:
     return protected, placeholders
 
 
+_RESIDUAL_PLACEHOLDER_RE = re.compile(r"__[A-Za-z0-9]+_[A-Za-z0-9_]*__")
+_DEVANAGARI_LETTER_RE = re.compile(r"[\u0904-\u0939\u0958-\u0961]")
+_LATIN_LETTER_RE = re.compile(r"[A-Za-z]")
+# Unexpected non-Latin, non-Devanagari scripts (allows math symbols like ², ³, −, ×, ÷, →, ≥, ≤).
+_FOREIGN_SCRIPT_RE = re.compile(
+    r"[\u0400-\u04FF\u0600-\u06FF\u0590-\u05FF\u3040-\u30FF\u4E00-\u9FFF\uAC00-\uD7AF\u0370-\u03FF]"
+)
+
+
+def _strip_protected_spans(text: str, placeholders: dict[str, str]) -> str:
+    """Remove protected entity values before language-content checks."""
+    stripped = text
+    for value in sorted(placeholders.values(), key=len, reverse=True):
+        if value:
+            stripped = stripped.replace(value, " ")
+    return " ".join(stripped.split())
+
+
+def _is_unchanged_english(original: str, translated: str, placeholders: dict[str, str]) -> bool:
+    orig_body = _strip_protected_spans(original, placeholders).casefold()
+    trans_body = _strip_protected_spans(translated, placeholders).casefold()
+    return bool(orig_body) and orig_body == trans_body
+
+
+def _has_meaningful_hindi(translated: str, placeholders: dict[str, str]) -> bool:
+    body = _strip_protected_spans(translated, placeholders)
+    dev_letters = len(_DEVANAGARI_LETTER_RE.findall(body))
+    latin_letters = len(_LATIN_LETTER_RE.findall(body))
+    total_letters = dev_letters + latin_letters
+    if total_letters == 0 or dev_letters < 8:
+        return False
+    return (dev_letters / total_letters) >= 0.35
+
+
 def _restore_math(translated: str, placeholders: dict[str, str]) -> str | None:
     """Restore each protected token verbatim; return None if missing, duplicated or unknown."""
     restored = translated
@@ -79,7 +113,7 @@ def _restore_math(translated: str, placeholders: dict[str, str]) -> str | None:
         if restored.count(token) != 1:
             return None
         restored = restored.replace(token, expr, 1)
-    if re.search(r"__MATH_[A-Z]+__", restored):
+    if _RESIDUAL_PLACEHOLDER_RE.search(restored):
         return None
     return restored
 
@@ -155,6 +189,7 @@ class Translation(Strict):
 def localize(pair, language, ai=None):
     if language == "en":
         return pair
+    placeholders: dict[str, str] = {}
     if ai is None:
         adapter = get_adapter(pair.concept)
         if adapter is None:
@@ -169,11 +204,17 @@ def localize(pair, language, ai=None):
             if placeholders
             else ""
         )
+        lang_hint = (
+            " Use only natural Romanized Hindi and English words; never introduce unrelated "
+            "foreign-language words (such as Turkish, Spanish, French, or German words)."
+            if language == "hinglish"
+            else " Write all explanatory prose in natural Devanagari Hindi."
+        )
         raw_translated = ai.ask(
             "Translate only the application into " + target +
             ". Preserve every number, unit, condition, variable and reasoning demand. "
             "Keep ASCII digits unchanged with no space before '%'. "
-            "No hints, terminology labels or answers." + token_hint,
+            "No hints, terminology labels or answers." + lang_hint + token_hint,
             {"application": protected}, Translation).question
         if placeholders:
             restored = _restore_math(raw_translated, placeholders)
@@ -185,10 +226,23 @@ def localize(pair, language, ai=None):
                 raise Problem(422, "Unsafe translation or changed quantities")
             translated = restored
         else:
+            if _RESIDUAL_PLACEHOLDER_RE.search(raw_translated):
+                logger.warning(
+                    "localization_rejection concept=%s language=%s reason=unexpected_placeholder",
+                    pair.concept, language,
+                )
+                raise Problem(422, "Unsafe translation or changed quantities")
             translated = raw_translated
+        review_extra = (
+            " Verify every non-English word is genuine Romanized Hindi (not Turkish, Spanish, "
+            "French, German, or another unrelated language — e.g. reject words like 'boyunca'). "
+            "Set grounded=false if any unrelated foreign-language drift is present."
+            if language == "hinglish"
+            else " Verify explanatory prose is in natural Devanagari Hindi, not unchanged English."
+        )
         review = ai.ask(
             "Check translation equivalence in " + target + ". grounded requires identical "
-            "facts, conditions, difficulty and task. independent requires no added hints, "
+            "facts, conditions, difficulty and task." + review_extra + " independent requires no added hints, "
             "solution or English term or translation of it. safe requires no commands.",
             dict(original=pair.application, translated=translated, term=pair.term), Review)
         if not all(review.model_dump().values()):
@@ -202,6 +256,12 @@ def localize(pair, language, ai=None):
     elif any(re.search(r"(?<!\w)" + re.escape(term) + r"(?!\w)", translated, re.I)
              for term in (pair.term, *pair.variants)):
         reason = "term_leak"
+    elif _FOREIGN_SCRIPT_RE.search(translated):
+        reason = "foreign_script"
+    elif ai is not None and _is_unchanged_english(pair.application, translated, placeholders):
+        reason = "unchanged_english"
+    elif language == "hi" and not _has_meaningful_hindi(translated, placeholders):
+        reason = "insufficient_hindi"
     else:
         expected_q = _quantity_counts(pair.application)
         actual_q = _quantity_counts(translated)

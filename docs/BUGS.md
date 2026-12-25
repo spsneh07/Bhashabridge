@@ -115,3 +115,13 @@ BridgeCheck and BridgeBack reread saved progress on explicit evaluation retry. O
 - BUG-022. Adapters check prediction leaks and render fresh application questions from typed givens before semantic review and localization. The generated terminology item and source trace remain intact.
 
 See apps/api/tests/test_batch_a.py. All 16 sampled motions are covered in English, Hindi and Hinglish. Provider acceptance of the stricter raw formats remains unverified.
+
+## Dec 25 — Batch B, fixed offline against f5188b6
+
+- BUG-023. `_osmosis_verify()` now detects conflicting destination-only net-flow claims across learner responses in EN/HI/Hinglish via `_osmosis_competing_destination()`. Explicit corrections inspect only the final segment, hypothetical clauses are ignored, negated clauses preserve the abstention rubric, and valid answers remain unaffected.
+- BUG-024. `languages.localize()` now rejects unchanged English output (outside protected entities) for `hi`/`hinglish` and requires meaningful Devanagari content (≥8 letters and ≥35% of non-protected letters) for `hi`, on both baseline and BridgeBack.
+- BUG-018. Strengthened Hinglish localization translation and Review prompts to explicitly reject unrelated foreign-language drift (e.g., Turkish `boyunca`), without brittle allowlists, and added deterministic foreign-script rejection (`_FOREIGN_SCRIPT_RE`).
+- BUG-025. `_restore_math()` and `localize()` now reject all residual reserved placeholder variants (`__[A-Za-z0-9]+_[A-Za-z0-9_]*__`, including `__MATH_2__`, `__MATH_A1__`, `__math_b__`, `__ENT_0__`, `__TOKEN_1__`), even when no tokens were allocated.
+- BUG-027. `semantic.observe()` now canonicalizes `obs.misconception` before constructing `fields = dict(details=obs, ...)`, keeping `ev.misconception` and `ev.details.misconception` consistent while preserving historical persisted-session reconciliation.
+
+See `apps/api/tests/test_batch_b.py`. Full backend pytest passed (697 passed, 0 failed) and both Chromium mock journeys (`bio-hi`, `math-hinglish` with BUG-017 alias replay and dedicated 3-page `BridgeReport` PDF export) passed with zero Gemini calls.

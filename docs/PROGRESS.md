@@ -204,3 +204,7 @@ update.
 ## Dec 25 — Audit Batch A
 
 BUG-019 through BUG-022 implemented against 770db07. Fresh BridgeCheck and BridgeBack use adapter validation and deterministic application rendering. No persisted schema changes. Targeted offline checks passed (284). One full backend run passed 657 with 19 Windows temporary-directory setup errors. All 19 passed on isolated retries. No live or hosted verification. Scoring contradictions and localization language drift remain separate audit work.
+
+## Dec 25 — Audit Batch B
+
+BUG-023, BUG-024, BUG-018, BUG-025, and BUG-027 implemented offline against f5188b6. Added competing net-flow destination contradiction checks (EN/HI/Hinglish), unchanged-English and insufficient-Hindi localization guards, Hinglish foreign-language drift review + script guard, broad residual placeholder rejection, and consistent canonical misconception IDs inside stored evidence details. Full backend pytest passed **697 passed, 0 failed, 1 warning**. Updated `scripts/mock_qa_api.py` to translate Batch A's canonical templates and verified both Chromium mock journeys (`bio-hi` and `math-hinglish` with BUG-017 alias replay) end-to-end through dedicated 3-page `BridgeReport` PDF export with zero Gemini calls or hosted writes.

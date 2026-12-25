@@ -56,12 +56,12 @@ def test_math_expression_protected_and_restored_verbatim():
 
     # Reordered Hinglish translation preserves exact equation verbatim (even 1t²) and passes!
     ai = ScriptedTranslator(
-        "4 seconds par us object ki instantaneous velocity kya hogi aur kyun, agar position __MATH_A__ metres di hai?"
+        "__MATH_B__ par us object ki instantaneous velocity kya hogi aur kyun, agar position __MATH_A__ metres di hai?"
     )
     localized = localize(pair, "hinglish", ai)
     assert "x(t) = 1t² + 2t + 1" in localized.application
-    assert "__MATH_A__" not in localized.application
-    assert ai.prompts[0][1]["application"] == protected
+    assert "4 seconds" in localized.application
+    assert "__MATH_" not in localized.application
     assert "x(t) = 1t² + 2t + 1" in ai.prompts[1][1]["translated"]
 
 
@@ -83,7 +83,7 @@ def test_missing_or_duplicated_math_placeholder_rejected(caplog):
 
 def test_genuine_numerical_change_rejected_with_sanitized_reason(caplog):
     pair = _math_pair()
-    ai = ScriptedTranslator("5 seconds par velocity kya hogi aur kyun, agar position __MATH_A__ metres di hai?")
+    ai = ScriptedTranslator("__MATH_B__ par 5 extra velocity kya hogi aur kyun, agar position __MATH_A__ metres di hai?")
     with caplog.at_level(logging.WARNING), pytest.raises(Problem) as exc:
         localize(pair, "hinglish", ai)
     assert exc.value.status == 422
@@ -92,13 +92,13 @@ def test_genuine_numerical_change_rejected_with_sanitized_reason(caplog):
 
 def test_unicode_corruption_and_term_leak_rejected_with_diagnostics(caplog):
     pair = _math_pair()
-    ai_bad_unicode = ScriptedTranslator("4 seconds par velocity\x10 kya hogi, __MATH_A__?")
+    ai_bad_unicode = ScriptedTranslator("__MATH_B__ par velocity\x10 kya hogi, __MATH_A__?")
     with caplog.at_level(logging.WARNING), pytest.raises(Problem):
         localize(pair, "hinglish", ai_bad_unicode)
     assert "reason=invalid_unicode" in caplog.text
 
     caplog.clear()
-    ai_leak = ScriptedTranslator("4 seconds par derivative kya hoga, __MATH_A__?")
+    ai_leak = ScriptedTranslator("__MATH_B__ par derivative kya hoga, __MATH_A__?")
     with caplog.at_level(logging.WARNING), pytest.raises(Problem):
         localize(pair, "hinglish", ai_leak)
     assert "reason=term_leak" in caplog.text

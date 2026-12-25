@@ -13,9 +13,9 @@ from fractions import Fraction
 from typing import Any, Callable, Iterable, Literal, get_args
 
 from .content import BIO, DEMOS, MATH
-from .diagrams import CircuitDiagram, Membrane, Tangent
+from .diagrams import CircuitDiagram, Membrane, StoichiometryDiagram, Tangent
 from .materials import Document, FailureKind, Problem
-from .questions import Circuit, Gradient, Motion, Pair, RUBRIC, scenario_fingerprint
+from .questions import Circuit, Gradient, Motion, Pair, RUBRIC, Reaction, scenario_fingerprint
 from .synthetic import PACKS
 
 SubjectArea = Literal[
@@ -148,7 +148,7 @@ class ConceptAdapter:
     subject: SubjectArea
     title: str
     document: Document
-    scenario_type: type[Gradient] | type[Motion] | type[Circuit]
+    scenario_type: type[Gradient] | type[Motion] | type[Circuit] | type[Reaction]
     misconception_ids: tuple[str, ...]
     diagram_kind: str | None
     build_predefined_pair: Callable[[], Pair]
@@ -165,13 +165,13 @@ class ConceptAdapter:
     term_contrasts: Callable[[str], dict[str, str]]
     rule_summary: Callable[[str], str]
     extension_exercise: Callable[..., str]
-    build_diagram: Callable[[Any], Membrane | Tangent | CircuitDiagram]
+    build_diagram: Callable[[Any], Membrane | Tangent | CircuitDiagram | StoichiometryDiagram]
     build_lesson_blocks: Callable[..., tuple[list[tuple[str, str, str, str | None]], dict[str, Any]]]
     build_transfer_pair: Callable[[Pair, str], Pair]
     offline_transfer_verdict: Callable[[Any, str], tuple[str, str | None] | None]
     validated_application: Callable[[Pair], str]
     canonical_expected_application: Callable[[Any], str | None]
-    sample_scenario: Callable[..., Gradient | Motion | Circuit]
+    sample_scenario: Callable[..., Gradient | Motion | Circuit | Reaction]
     scientific_key: Callable[[Any], tuple]
     entity_patterns: Callable[[Any], Iterable[str]]
     associations_ok: Callable[[str, Any], bool]

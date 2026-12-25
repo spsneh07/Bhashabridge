@@ -75,8 +75,38 @@ class Circuit(Strict):
         return f"{float(val):g}"
 
 
+class Reaction(Strict):
+    # Balanced chemical reaction with exactly two reactants and positive mole quantities.
+    equation: Text
+    reactant_a: Text
+    reactant_b: Text
+    coeff_a: Annotated[int, Field(gt=0, le=20)]
+    coeff_b: Annotated[int, Field(gt=0, le=20)]
+    moles_a: Annotated[float, Field(gt=0, le=1000)]
+    moles_b: Annotated[float, Field(gt=0, le=1000)]
+    reaction_label: Text = "Reaction A"
+    balanced: bool = True
+
+    def prediction(self) -> str | None:
+        if (
+            not self.balanced
+            or self.coeff_a <= 0
+            or self.coeff_b <= 0
+            or self.moles_a <= 0
+            or self.moles_b <= 0
+        ):
+            return None
+        if self.reactant_a.strip().casefold() == self.reactant_b.strip().casefold():
+            return None
+        ratio_a = Fraction(str(self.moles_a)) / Fraction(self.coeff_a)
+        ratio_b = Fraction(str(self.moles_b)) / Fraction(self.coeff_b)
+        if ratio_a == ratio_b:
+            return "tie"
+        return self.reactant_a if ratio_a < ratio_b else self.reactant_b
+
+
 class Pair(Strict):
-    scenario: Gradient | Motion | Circuit | None = None
+    scenario: Gradient | Motion | Circuit | Reaction | None = None
     concept: Text
     application: Text
     terminology: Text

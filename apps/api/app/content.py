@@ -57,3 +57,20 @@ Resistance is the opposition to current flow in ohms."""
 CANDIDATE_DEMOS = {
     "ohms_law": demo("Ohm's law", PHYSICS),
 }
+
+CHEMISTRY = """Limiting reactant and stoichiometry
+In a balanced chemical equation, stoichiometric coefficients show the mole ratio
+in which reactants combine. To find the limiting reactant when two reactants
+are given in moles (mol), divide each reactant's available moles by its
+stoichiometric coefficient: moles / coefficient. The reactant with the smaller
+ratio runs out first and is called the limiting reactant; it determines the
+maximum amount of product formed. The other reactant is the excess reactant.
+If both ratios are exactly equal, neither reactant is in excess and both are
+consumed completely (an exact stoichiometric tie).
+For example, in 2H2 + O2 → 2H2O, with 3 mol H2 and 2 mol O2, H2 gives
+3 / 2 = 1.5 and O2 gives 2 / 1 = 2, so H2 is the limiting reactant even though
+more moles of H2 are present. Comparing raw mole counts without dividing by
+coefficients gives an incorrect answer. Mass in grams cannot be compared
+directly as moles without molar mass."""
+
+CANDIDATE_DEMOS["limiting_reactant"] = demo("Limiting reactant", CHEMISTRY)

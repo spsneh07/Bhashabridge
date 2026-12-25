@@ -6,7 +6,7 @@ from typing import Literal
 from pydantic import model_validator
 
 from .models import Strict
-from .questions import Circuit, Gradient, Motion
+from .questions import Circuit, Gradient, Motion, Reaction
 
 
 class Membrane(Strict):
@@ -64,6 +64,17 @@ class CircuitDiagram(Strict):
         return self
 
 
+class StoichiometryDiagram(Strict):
+    kind: Literal["stoichiometry"] = "stoichiometry"
+    scenario: Reaction
+
+    @model_validator(mode="after")
+    def verify(self):
+        if self.scenario.prediction() is None:
+            raise ValueError("Invalid or unbalanced chemical reaction")
+        return self
+
+
 def label(x, y, text, font_size=19):
     return f'<text x="{x}" y="{y}" fill="#183550" font-size="{font_size}" font-family="Arial, sans-serif">{escape(text)}</text>'
 
@@ -111,6 +122,36 @@ def draw(spec, language):
         '<svg xmlns="http://www.w3.org/2000/svg" role="img" viewBox="0 0 600 360">',
         '<rect width="600" height="360" fill="#f5fbff"/>',
     ]
+    if isinstance(spec, StoichiometryDiagram):
+        rxn = spec.scenario
+        alt = (
+            "Balanced reaction · compare moles / coefficient",
+            "संतुलित समीकरण · मोल / गुणांक की तुलना करें",
+            "Balanced reaction · moles / coefficient compare karein",
+        )[lang]
+        max_m = max(rxn.moles_a, rxn.moles_b, 1.0)
+        bar_a = max(24, int(round((rxn.moles_a / max_m) * 260)))
+        bar_b = max(24, int(round((rxn.moles_b / max_m) * 260)))
+        parts += [
+            label(24, 30, alt),
+            label(24, 62, rxn.equation, font_size=18),
+            label(40, 128, f"{rxn.reactant_a} (coeff {rxn.coeff_a}): {rxn.moles_a:g} mol", font_size=16),
+            f'<rect x="40" y="140" width="{bar_a}" height="32" rx="6" fill="#0d9488"/>',
+            label(40, 218, f"{rxn.reactant_b} (coeff {rxn.coeff_b}): {rxn.moles_b:g} mol", font_size=16),
+            f'<rect x="40" y="230" width="{bar_b}" height="32" rx="6" fill="#345075"/>',
+            label(
+                40,
+                312,
+                (
+                    "Limiting reactant: ?",
+                    "सीमांत अभिकारक: ?",
+                    "Limiting reactant: ?",
+                )[lang],
+                font_size=18,
+            ),
+        ]
+        parts.append("</svg>")
+        return {"svg": "".join(parts), "alt": alt}
     if isinstance(spec, CircuitDiagram):
         c = spec.scenario
         alt = (

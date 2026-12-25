@@ -1,6 +1,7 @@
 import json
 import logging
 import re
+from fractions import Fraction
 from hashlib import sha256
 from typing import Annotated, Iterable, Literal
 
@@ -45,8 +46,37 @@ class Motion(Strict):
         return str(2 * self.a * self.seconds + self.b)
 
 
+class Circuit(Strict):
+    # Ohm's law: V = I * R under constant resistance and temperature.
+    voltage_v: Annotated[int, Field(ge=-240, le=240)]
+    current_a: Annotated[float, Field(ge=-50, le=50)]
+    resistance_ohm: Annotated[int, Field(gt=0, le=1000)]
+    unknown: Literal["voltage", "current", "resistance"] = "current"
+    constant_temperature: bool = True
+    circuit_label: Text = "Circuit A"
+
+    def prediction(self) -> str | None:
+        if not self.constant_temperature or self.resistance_ohm <= 0:
+            return None
+        if self.unknown == "resistance" and self.voltage_v == 0:
+            return None
+        expected_i = Fraction(self.voltage_v, self.resistance_ohm)
+        actual_i = Fraction(str(self.current_a))
+        if abs(actual_i - expected_i) > Fraction(1, 1000):
+            return None
+        if self.unknown == "current":
+            val = expected_i
+        elif self.unknown == "voltage":
+            val = Fraction(self.voltage_v)
+        else:
+            val = Fraction(self.resistance_ohm)
+        if val.denominator == 1:
+            return str(val.numerator)
+        return f"{float(val):g}"
+
+
 class Pair(Strict):
-    scenario: Gradient | Motion | None = None
+    scenario: Gradient | Motion | Circuit | None = None
     concept: Text
     application: Text
     terminology: Text

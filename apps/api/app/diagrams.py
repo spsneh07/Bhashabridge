@@ -6,7 +6,7 @@ from typing import Literal
 from pydantic import model_validator
 
 from .models import Strict
-from .questions import Gradient, Motion
+from .questions import Circuit, Gradient, Motion
 
 
 class Membrane(Strict):
@@ -50,6 +50,17 @@ class Tangent(Strict):
             or self.velocity != int(pred)
         ):
             raise ValueError("Inconsistent point or slope")
+        return self
+
+
+class CircuitDiagram(Strict):
+    kind: Literal["circuit"] = "circuit"
+    scenario: Circuit
+
+    @model_validator(mode="after")
+    def verify(self):
+        if self.scenario.prediction() is None:
+            raise ValueError("Invalid or inconsistent Ohm's law circuit")
         return self
 
 
@@ -100,6 +111,40 @@ def draw(spec, language):
         '<svg xmlns="http://www.w3.org/2000/svg" role="img" viewBox="0 0 600 360">',
         '<rect width="600" height="360" fill="#f5fbff"/>',
     ]
+    if isinstance(spec, CircuitDiagram):
+        c = spec.scenario
+        alt = (
+            "Simple circuit · constant temperature",
+            "सरल परिपथ · स्थिर तापमान",
+            "Simple circuit · constant temperature",
+        )[lang]
+        v_text = "?" if c.unknown == "voltage" else f"{c.voltage_v} V"
+        r_text = "?" if c.unknown == "resistance" else f"{c.resistance_ohm} Ω"
+        i_val = f"{c.current_a:g}"
+        i_text = "?" if c.unknown == "current" else f"{i_val} A"
+        parts += [
+            label(24, 30, alt),
+            label(24, 58, _display_side(c.circuit_label), font_size=16),
+            # Closed rectangular circuit loop
+            '<path d="M130 110 H470 V260 H130 Z" fill="none" stroke="#183550" stroke-width="5"/>',
+            # Battery symbol on the left
+            '<rect x="116" y="160" width="28" height="46" fill="#f5fbff"/>',
+            '<line x1="106" y1="172" x2="154" y2="172" stroke="#0d9488" stroke-width="5"/>',
+            '<line x1="116" y1="194" x2="144" y2="194" stroke="#0d9488" stroke-width="5"/>',
+            label(44, 190, v_text, font_size=18),
+            # Resistor zig-zag on top
+            '<rect x="240" y="96" width="120" height="28" fill="#f5fbff"/>',
+            '<path d="M240 110 L255 96 L270 124 L285 96 L300 124 L315 96 L330 124 L345 96 L360 110" '
+            'fill="none" stroke="#183550" stroke-width="4" stroke-linejoin="round"/>',
+            label(275, 84, r_text, font_size=18),
+            # Current direction arrow along bottom
+            '<polygon points="315,260 295,250 295,270" fill="#0d9488"/>'
+            if c.voltage_v >= 0
+            else '<polygon points="285,260 305,250 305,270" fill="#0d9488"/>',
+            label(275, 300, f"I = {i_text}", font_size=18),
+        ]
+        parts.append("</svg>")
+        return {"svg": "".join(parts), "alt": alt}
     if isinstance(spec, Membrane):
         sides = list(spec.scenario.concentrations.keys())
         left, right_side = sides[0], sides[1]

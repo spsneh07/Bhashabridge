@@ -40,3 +40,20 @@ DEMOS = {
     "osmosis": demo("Osmosis", BIO),
     "derivative": demo("Derivatives and rate of change", MATH),
 }
+
+PHYSICS = """Ohm's law and simple circuits
+At constant temperature, the current through an ohmic resistor is directly
+proportional to the voltage across it. This relationship is called Ohm's law:
+V = I × R, where V is voltage in volts (V), I is current in amperes (A), and
+R is resistance in ohms (Ω). Equivalently, I = V / R and R = V / I.
+For example, a 12 V source across a 4 Ω resistor drives a current of 3 A
+because 12 / 4 = 3 A. Reversing the voltage polarity reverses the current
+direction (negative sign). Higher resistance reduces current for the same
+voltage. Multiplying voltage by resistance instead of dividing gives an
+incorrect current. Power is measured in watts (W), not amperes.
+Resistance is the opposition to current flow in ohms."""
+
+# Inactive candidate demo documents (pending owner acceptance and educator review).
+CANDIDATE_DEMOS = {
+    "ohms_law": demo("Ohm's law", PHYSICS),
+}

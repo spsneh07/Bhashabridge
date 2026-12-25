@@ -267,3 +267,15 @@ Resolved all 6 Phase 5D.3 findings (`P1-1`, `P1-2`, `P2-1`–`P2-4`) against `d7
 - Chromium `tests/candidate-capabilities.spec.ts` passed 2/2 with `BRIDGE_ENV=test` and `QA_CANDIDATES=enabled` (visible on /learn and /pilot, POST 200) and 2/2 with `BRIDGE_ENV=production` and `QA_CANDIDATES=disabled` (absent, POST 422). Both used the same local build and loopback mock. Separate probes also confirmed disabled behavior with no profile and with test plus VERCEL.
 - All six requested synthetic journeys completed through insights. Physics EN voltage J→K, HI current A→B and Hinglish resistance N→P. Chemistry EN A→B, HI A→B and Hinglish tie C→D. The shared mock initially produced HI C→D and Hinglish E→F, both passed. A fresh mock replay verified the intended Hindi and Hinglish pairs. Evidence in local ignored `.runtime/closure3c-final` and `.runtime/closure3c-chem`. PDF export and QA endpoint revalidation excluded.
 - Pending independent review, educator approval, authorized multilingual Gemini QA and BUG-004 reliability work. Production expansion remains NO-GO. No live calls, hosted writes, migrations or deployment.
+
+## Dec 25 — Phase 5D.3E: Chemistry Final Validation Corrections
+
+Resolved `D-01`, `D-02`, `D-03`, and `D-04` in `apps/api/app/limiting_reactant.py` against `f202b3e` without touching Physics, frontend, shared `claims.py`, or scoring thresholds. Added `apps/api/tests/test_phase5d3e_chemistry.py` covering every reported case, adjacent multilingual variants, valid corrections/questions/ties, molar-mass units, and all 48 localized Chemistry templates.
+
+- **Targeted tests** (`test_phase5d3e_chemistry.py`, `test_limiting_reactant.py`, `test_phase5d2b_chemistry.py`, `test_phase5d3a_fixes.py`): **278 passed, 0 failed, 0 skipped, 1 warning** in 1.92 s.
+- **Final full backend regression** (`apps/api` `pytest -q`): **1060 passed, 0 failed, 0 skipped, 1 warning** (Starlette deprecation) in 7.69 s.
+- **Chemistry Chromium mock journeys (3/3 `PASS`, zero Gemini calls):**
+  - `en-first`: `Reaction A → B`, `2/0` `LIKELY_LANGUAGE_GAP` → `TermBridge` → `2/2` `UNDERSTANDING_DEMONSTRATED`.
+  - `hi-second`: `Reaction C → D`, `0/2` `POSSIBLE_CONCEPT_GAP` → `PersonaClass (नामांकित चित्र)` → `2/2` `UNDERSTANDING_DEMONSTRATED`, `misconception="no_longer_evidenced"`.
+  - `hinglish-tie`: `Reaction E → F`, `0/0` `POSSIBLE_MIXED_GAP` → `PersonaClass (Steps) + TermBridge` → `2/2` `UNDERSTANDING_DEMONSTRATED`, `misconception="no_longer_evidenced"`.
+- **Remaining gates:** Independent closure review of 5D.3E, qualified educator approval of both packets, authorized live Gemini QA across EN/HI/Hinglish, and `BUG-004` upstream reliability. Both subjects remain dev/test-only (`NO-GO` for production activation).

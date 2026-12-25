@@ -159,3 +159,12 @@ The 5D.3B audit supersedes the broader 5D.3A closure claim. The original cases p
 - **Constant temperature** — A substring could match a negated or opposing condition. Every temperature mention must affirm the condition.
 - **Frontend isolation** — Hydration lost private deployment markers. Both workspace entry points now receive server capabilities shared with the material route. A local-only Playwright regression covers both subjects.
 - BUG-004 remains open. No change to production eligibility.
+
+## Dec 25 — Phase 5D.3E: Chemistry Final Validation Corrections
+
+Resolved all 4 Phase 5D.3D Chemistry findings (`D-01`–`D-04`) against `f202b3e`. Physics (`ohms_law.py`), frontend, scoring thresholds, and shared `claims.py` behavior were left untouched.
+
+- **D-01:** Sentence-level tie-disclosure checks run before conjunction splitting in `_reaction_leak()`, catching EN/HI/Hinglish `both ... consumed/khatam`, `neither ... limiting`, `run out together`, and `एक साथ खत्म` while preserving legitimate tie questions (including parenthetical `(या यह सटीक बराबर अनुपात है)`).
+- **D-02:** Mirrored Physics' active-assertion reconciliation in `_reaction_verify()` using `claims.py`: negated, uncertain (across full active body), stale, or competing first-exhaustion claims across EN/HI/Hinglish never receive incorrect credit.
+- **D-03:** Added complete unit boundary `(?!\s*(?:/\s*mol\b|mol\s*(?:⁻¹|\^-1|\*\*-1)))` to `_MASS_VOL_RE`, allowing molar-mass units (`g/mol`, `g mol⁻¹`, `g mol^-1`) while still rejecting standalone `g`/`grams`/`kg`/`L`/`mL`.
+- **D-04:** Expanded `_reaction_leak()` to reject direct declarations (`The limiting reactant in this reaction is H2.`) and relative consumption-order disclosures (`H2 is completely consumed before O2.`).

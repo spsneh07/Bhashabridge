@@ -34,3 +34,7 @@ Updated in Phase 5D.2B (`d9fc9b4` baseline). **Normal learner activation remains
 - The last explicit correction governs active Physics claims. Discard hypothetical claims and compare non-negated target values with the extracted prediction before checking the canonical answer. Contradictions or missing evidence trigger the existing abstention path. Offline transfer uses the same active values.
 - Prompt checks separate questions and negation from assertions before checking numerical disclosures, species roles or ties. The grammar is bounded. It cannot establish equivalence for arbitrary natural-language paraphrases.
 - The frontend server requires explicit `BRIDGE_ENV=development|test`, no recognized deployment markers, and the matching build-time `NEXT_PUBLIC_BRIDGE_ENABLE_OHMS_LAW=1` or `NEXT_PUBLIC_BRIDGE_ENABLE_LIMITING_REACTANT=1`. The server passes both booleans to the workspace and uses the same policy for material POSTs. The API still checks its own opt-ins. Local production builds can run with a test profile. Missing or unknown profiles disable both candidates.
+
+## Phase 5D.3E Chemistry note
+
+Chemistry now mirrors Physics active-assertion reconciliation using `claims.py`, performs sentence-level tie-disclosure checks before conjunction splitting, blocks direct and relative consumption-order disclosures, and distinguishes molar-mass units (`g/mol`, `g mol⁻¹`) from standalone incompatible mass/volume quantities.

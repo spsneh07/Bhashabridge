@@ -15,7 +15,7 @@ import re
 from typing import Any, Iterable
 
 from .adapters import ConceptAdapter, ScenarioVerdict
-from .claims import assertions
+from .claims import NEGATED, _QUESTION, assertions, claims
 from .content import CANDIDATE_DEMOS
 from .diagrams import StoichiometryDiagram
 from .materials import FailureKind, Problem
@@ -311,28 +311,95 @@ def _reaction_rule_context(_quote: str) -> str | None:
     return "Compare (available moles / stoichiometric coefficient) for both reactants. Smaller ratio is limiting; equal ratios mean an exact stoichiometric tie."
 
 
-_TIE_CLAIM = re.compile(
-    r"\b(?:tie|equal|barabar|neither is limiting)\b|बराबर|"
-    r"(?:both|dono[n]?|दोनों).{0,48}(?:consumed|used up|khatam|khatm|खत्म|समाप्त)", re.I
+_MASS_VOL_RE = re.compile(
+    r"(?<!\d)\d+(?:\.\d+)?\s*(?:g|grams?|kg|L|mL)\b"
+    r"(?!\s*(?:/\s*mol\b|mol\s*(?:⁻¹|\^-1|\*\*-1)))",
+    re.I,
 )
-_LIMITING_ROLE = r"(?:limiting(?: reactant)?|runs? out first|सीमांत(?: अभिकारक)?|पहले खत्म|pehle khatam)"
-_EXCESS_ROLE = r"(?:excess(?: reactant)?|left over|remains?|अतिरिक्त(?: अभिकारक)?|शेष|बच|bach\w*)"
+_TIE_CLAIM = re.compile(
+    r"\b(?:tie|equal|barabar)\b|बराबर|"
+    r"\bneither\b.{0,32}\blimiting\b|"
+    r"\b(?:run|runs|exhausted|consumed|used\s+up)\b.{0,24}\btogether\b|"
+    r"(?:एक\s+साथ|ek\s+saath)\s+(?:खत्म|समाप्त|khatam|khatm)|"
+    r"(?:both|dono[n]?|दोनों).{0,48}(?:consumed|used\s+up|exhausted|run\s+out|khatam|khatm|खत्म|समाप्त)",
+    re.I,
+)
+_LIMITING_ROLE = (
+    r"(?:limiting(?:\s+reactant|\s+reagent)?|"
+    r"runs?\s+out\s+first|"
+    r"(?:completely\s+)?(?:consumed|used\s+up|exhausted)(?:\s+first)?|"
+    r"सीमांत(?:\s+अभिकारक)?|"
+    r"पहले\s+(?:खत्म|समाप्त)|"
+    r"pehle\s+(?:khatam|khatm))"
+)
+_EXCESS_ROLE = r"(?:excess(?:\s+reactant)?|left\s+over|remains?|अतिरिक्त(?:\s+अभिकारक)?|शेष|बच|bach\w*)"
+_SENTENCE_SPLIT_RE = re.compile(r"\.(?!\d)|[;!।\n]+|(?<=\?)")
+_UNCERTAINTY_RE = re.compile(
+    r"\b(?:maybe|not\s+sure|perhaps|might\s+be|either|possibly)\b|शायद|पक्का\s+नहीं",
+    re.I,
+)
+
+
+def _iter_active_sentences(text: str) -> list[str]:
+    active = _CORRECTION_RE.split(text)[-1] if _CORRECTION_RE.search(text) else text
+    out: list[str] = []
+    for raw in _SENTENCE_SPLIT_RE.split(active):
+        s = raw.strip()
+        if not s:
+            continue
+        if _HYPOTHETICAL_RE.search(s):
+            continue
+        out.append(s)
+    return out
+
+
+def _is_question_sentence(sentence: str) -> bool:
+    s = sentence.strip()
+    return s.endswith("?") or bool(_QUESTION.search(s))
 
 
 def _reaction_leak(text: str, s: Reaction) -> bool:
     pred = s.prediction()
     if pred is None:
         return False
+    # Strip parenthetical alternative questions like "(or is it an exact tie?)" / "(या यह सटीक बराबर अनुपात है)"
+    cleaned = re.sub(r"\(\s*(?:or|ya|या)\s+[^)]*\)", " ", text, flags=re.I)
     if pred == "tie":
-        return any(_TIE_CLAIM.search(c) for c in assertions(text))
+        # Check sentence-level BEFORE conjunction splitting so "Both H2 and O2 are consumed" is caught!
+        for sent in _SENTENCE_SPLIT_RE.split(cleaned):
+            sc = sent.strip()
+            if not sc or _is_question_sentence(sc) or _HYPOTHETICAL_RE.search(sc):
+                continue
+            if NEGATED.search(sc) and not re.search(r"\bneither\b.{0,32}\blimiting\b", sc, re.I):
+                continue
+            if _TIE_CLAIM.search(sc):
+                return True
+        return False
     other = s.reactant_b if pred == s.reactant_a else s.reactant_a
-    for clause in assertions(text):
+    esc_lim = rf"(?<!\w){re.escape(pred)}(?!\w)"
+    esc_oth = rf"(?<!\w){re.escape(other)}(?!\w)"
+    for sent in _SENTENCE_SPLIT_RE.split(cleaned):
+        sc = sent.strip()
+        if not sc or _is_question_sentence(sc) or _HYPOTHETICAL_RE.search(sc):
+            continue
+        # Relative consumption-order disclosure: "H2 is completely consumed before O2."
+        if re.search(
+            rf"{esc_lim}\s+(?:is\s+|will\s+be\s+)?(?:completely\s+)?(?:consumed|used\s+up|exhausted|finishes?)\s+before\s+{esc_oth}",
+            sc,
+            re.I,
+        ):
+            return True
+    for clause in assertions(cleaned):
+        # General limiting-reactant word order: "The limiting reactant in this reaction is H2."
+        if re.search(rf"\blimiting\s+(?:reactant|reagent)\b.{{0,32}}\b(?:is|hai|है)\s+{esc_lim}", clause, re.I):
+            return True
         for species, role in ((pred, _LIMITING_ROLE), (other, _EXCESS_ROLE)):
             entity = rf"(?<!\w){re.escape(species)}(?!\w)"
-            # Keep the role adjacent to its subject, in either word order.
             if re.search(
-                rf"{entity} (?:is |will be |remains )?(?:present )?(?:the |in )?{role}|"
-                rf"{role} (?:is |hai |है )?{entity}", clause, re.I
+                rf"{entity}\s+(?:is\s+|will\s+be\s+|remains\s+)?(?:present\s+)?(?:the\s+|in\s+)?{role}|"
+                rf"{role}\s+(?:is\s+|hai\s+|है\s+)?{entity}",
+                clause,
+                re.I,
             ):
                 return True
     return False
@@ -349,7 +416,7 @@ def _reaction_entity_patterns(s: Reaction) -> Iterable[str]:
 
 def _reaction_associations_ok(text: str, s: Reaction) -> bool:
     norm = text.translate(_DEVANAGARI_DIGITS)
-    if re.search(r"(?<!\d)\d+(?:\.\d+)?\s*(?:g|grams?|kg|L|mL)\b", norm, re.I):
+    if _MASS_VOL_RE.search(norm):
         return False
     if s.equation not in norm:
         return False
@@ -390,25 +457,38 @@ def _reaction_validated_application(pair: Pair) -> str:
     return _reaction_canonical_prompt(s)
 
 
-def _extract_claimed_limiting(text: str, s: Reaction) -> set[str]:
-    claims: set[str] = set()
-    active = _CORRECTION_RE.split(text)[-1] if _CORRECTION_RE.search(text) else text
-    for clause in re.split(r"[.;!?।\n]+", active):
-        c = clause.strip()
-        if not c or _HYPOTHETICAL_RE.search(c) or _NEG_RE.search(c):
+def _species_in_clause(clause: str, s: Reaction) -> set[str]:
+    found: set[str] = set()
+    for sp in (s.reactant_a, s.reactant_b):
+        esc = rf"(?<!\w){re.escape(sp)}(?!\w)"
+        if re.search(
+            rf"{esc}\s*(?:is\s+(?:not\s+)?(?:the\s+)?(?:limiting|completely\s+consumed)|runs?\s+out\s+first|"
+            rf"(?:सीमांत|पहले\s+(?:खत्म|समाप्त))|(?:limiting|pehle\s+(?:khatam|khatm)))|"
+            rf"\blimiting\s+(?:reactant\s+|reagent\s+)?(?:is\s+(?:not\s+)?|hai\s+|है\s+)?{esc}",
+            clause,
+            re.I,
+        ):
+            found.add(sp)
+    return found
+
+
+def _extract_active_claims(text: str, s: Reaction) -> tuple[set[str], set[str]]:
+    """Collect asserted and negated limiting-reactant claims from the active segment."""
+    asserted: set[str] = set()
+    denied: set[str] = set()
+    for sent in _iter_active_sentences(text):
+        if _is_question_sentence(sent):
             continue
-        if _TIE_TOKENS_RE.search(c):
-            claims.add("tie")
-        for sp in (s.reactant_a, s.reactant_b):
-            esc = re.escape(sp)
-            if re.search(
-                rf"(?<!\w){esc}(?!\w)\s*(?:is\s+(?:the\s+)?limiting|runs?\s+out\s+first|सीमांत|limiting\s+hai)|"
-                rf"\blimiting\s+(?:reactant\s+)?(?:is\s+)?{esc}(?!\w)",
-                c,
-                re.I,
-            ):
-                claims.add(sp)
-    return claims
+        # Sentence-level tie claim before conjunction splitting ("Both H2 and O2 run out together.")
+        if _TIE_CLAIM.search(sent):
+            if NEGATED.search(sent) and not re.search(r"\bneither\b.{0,32}\blimiting\b", sent, re.I):
+                denied.add("tie")
+            else:
+                asserted.add("tie")
+        for clause, is_neg in claims(sent):
+            dest = denied if is_neg else asserted
+            dest.update(_species_in_clause(clause, s))
+    return asserted, denied
 
 
 def _reaction_verify(scenario: Reaction, obs: Any, text: str | None) -> ScenarioVerdict:
@@ -419,21 +499,21 @@ def _reaction_verify(scenario: Reaction, obs: Any, text: str | None) -> Scenario
         return ScenarioVerdict(override="ambiguous")
     answer = obs.student_answer_span or ""
     body = text or answer
-    # Reject incompatible mass/volume units in the prediction span or non-negated quantitative claims,
-    # while allowing valid explanatory notes (e.g. "16 g cannot be used without molar mass").
-    mass_vol_re = re.compile(r"(?<!\d)\d+(?:\.\d+)?\s*(?:g|grams?|kg|L|mL)\b", re.I)
-    if mass_vol_re.search(answer) or mass_vol_re.search(obs.prediction or ""):
+    # Reject incompatible standalone mass/volume units (allowing molar-mass g/mol, g mol⁻¹),
+    # while permitting valid explanatory notes (e.g. "16 g cannot be used without molar mass").
+    if _MASS_VOL_RE.search(answer) or _MASS_VOL_RE.search(obs.prediction or ""):
         return ScenarioVerdict(override="contradictory", correct=False)
-    active = _CORRECTION_RE.split(body)[-1] if _CORRECTION_RE.search(body) else body
-    for clause in re.split(r"[.;!?।\n]+", active):
-        c = clause.strip()
-        if not c or _HYPOTHETICAL_RE.search(c) or _NEG_RE.search(c):
+    for sent in _iter_active_sentences(body):
+        if _NEG_RE.search(sent):
             continue
-        if re.search(r"\b(?:cannot|can't|without\s+molar\s+mass|nahi|nahin)\b|नहीं|मोलर\s+द्रव्यमान", c, re.I):
+        if re.search(r"\b(?:cannot|can't|without\s+molar\s+mass|nahi|nahin)\b|नहीं|मोलर\s+द्रव्यमान", sent, re.I):
             continue
-        if mass_vol_re.search(c):
+        if _MASS_VOL_RE.search(sent):
             return ScenarioVerdict(override="contradictory", correct=False)
-    if re.search(r"\b(?:maybe|not\s+sure|either)\b|शायद", answer, re.I):
+
+    # Check uncertainty across the active body (not only the extracted span).
+    active_text = _CORRECTION_RE.split(body)[-1] if _CORRECTION_RE.search(body) else body
+    if _UNCERTAINTY_RE.search(active_text):
         return ScenarioVerdict(override="ambiguous")
 
     pred_raw = (obs.prediction or "").strip()
@@ -448,9 +528,15 @@ def _reaction_verify(scenario: Reaction, obs: Any, text: str | None) -> Scenario
     if target is None:
         return ScenarioVerdict(override="ambiguous")
 
-    # Reject competing limiting-reactant claims across the active response.
-    claims = _extract_claimed_limiting(body, scenario)
-    if any(c.casefold() != target.casefold() for c in claims):
+    asserted, denied = _extract_active_claims(body, scenario)
+    # If a learner gave only a bare prediction token (no verb clause), allow it only if not negated.
+    if not asserted and not denied:
+        return ScenarioVerdict(correct=target.casefold() == expected.casefold())
+    # Never award credit if the target prediction was negated or absent from active assertions.
+    if target in denied or target not in asserted:
+        return ScenarioVerdict(override="ambiguous")
+    # Competing active claims or stale extracted prediction vs active correction → contradictory.
+    if asserted != {target}:
         return ScenarioVerdict(override="contradictory")
 
     return ScenarioVerdict(correct=target.casefold() == expected.casefold())

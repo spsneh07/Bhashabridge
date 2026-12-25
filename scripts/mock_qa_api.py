@@ -62,7 +62,7 @@ class OfflineMockGemini:
                 terminology="What term describes instantaneous rate of change of position? A) integral B) derivative C) mean",
                 expected_application=f"Derivative gives {vel} m/s at {t} s.",
                 term="derivative", variants=["derivative"],
-                misconceptions={"distance_as_speed": "Position equals velocity."},
+                misconceptions={"confuse_position_with_velocity": "Using position value directly as velocity."},
                 rubric="Application and terminology scored independently.",
                 excerpt_id=page["excerpt_id"], quote=page["text"],
             ))
@@ -101,7 +101,7 @@ class OfflineMockGemini:
                     "student_answer_span": f"{pos} m/s",
                     "prediction": str(pos), "prediction_correct": False,
                     "reasoning_present": True, "reasoning_quote": "Position hi velocity hai",
-                    "reasoning": "wrong", "misconception": "distance_as_speed",
+                    "reasoning": "wrong", "misconception": "confuse_position_with_velocity",
                     "contradictory": False, "unsupported_guess": False,
                 })
             return schema.model_validate({

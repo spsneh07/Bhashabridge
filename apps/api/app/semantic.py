@@ -5,7 +5,7 @@ from typing import Literal
 
 from pydantic import create_model
 
-from .adapters import adapter_for_scenario, get_adapter
+from .adapters import adapter_for_scenario, canonicalize_misconception, get_adapter
 from .materials import FailureKind, Problem
 from .models import Application, Observation, Strict
 
@@ -244,7 +244,7 @@ def observe(pair, text, extra, ai, applied):
     data = dict(axis=axis, prompt=getattr(pair, axis), answer=text, clarification=extra,
                 sources={"S1": source})
     if applied:
-        adapter = get_adapter(pair.term)
+        adapter = get_adapter(pair.concept) or get_adapter(pair.term)
         ctx = adapter.rule_context(pair.quote) if adapter else None
         if ctx:
             # Include the explicit distinction without leaking the worked predictions.
@@ -273,7 +273,13 @@ def observe(pair, text, extra, ai, applied):
         return TermEvidence(status=obs.status if obs.student_answer_span else "ambiguous", **fields)
     if obs.misconception and obs.misconception not in pair.misconceptions:
         raise Problem(502, "Unrecognized misconception", kind=FailureKind.MISCONCEPTION)
+    canonical_obs_error = canonicalize_misconception(pair.concept, obs.misconception)
+    if canonical_obs_error != obs.misconception:
+        obs = obs.model_copy(update={"misconception": canonical_obs_error})
     turn = extra if extra and obs.student_answer_span and obs.student_answer_span in extra else text
     status = verdict(pair, obs, turn)
-    return AppliedEvidence(status=status, **fields,
-                           misconception=obs.misconception if status == "incorrect" else None)
+    return AppliedEvidence(
+        status=status,
+        **fields,
+        misconception=canonical_obs_error if status == "incorrect" else None,
+    )

@@ -2,7 +2,7 @@
 from time import time
 from typing import get_args
 
-from .adapters import get_adapter
+from .adapters import get_adapter, misconception_description
 from .languages import localize
 from .live import Gemini
 from .materials import Problem
@@ -59,7 +59,7 @@ def check_snapshot(s):
             responses=dict(application=s.application, terminology=s.terminology,
                            clarification=s.clarification, axis=s.axis),
             reasoning=details.reasoning_quote if details and details.reasoning_present else None,
-            misconception=s.pair.misconceptions.get(s.finding.concept.misconception),
+            misconception=misconception_description(s.pair, s.finding.concept.misconception),
             selected=s.selected, format=s.format, readOnly=bool(s.transfer),
             concept=s.finding.concept.score, terminology=s.finding.terminology.score,
             outcome=s.finding.outcome, uncertain=s.finding.outcome == "INCONCLUSIVE",

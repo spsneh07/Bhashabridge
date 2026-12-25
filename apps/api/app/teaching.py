@@ -1,7 +1,7 @@
 """Grounded lesson assembly from a closed multilingual teaching library."""
 from typing import Literal
 
-from .adapters import get_adapter
+from .adapters import canonicalize_misconception, get_adapter, misconception_description
 from .diagrams import draw
 from .materials import FailureKind, Problem, has_invalid_unicode, suspicious
 from .models import Strict
@@ -67,7 +67,7 @@ def verified_pack(s):
 
 
 def plan_for(s, mode, ai, sources):
-    error = s.finding.concept.misconception
+    error = canonicalize_misconception(s.pair.concept, s.finding.concept.misconception)
     focus = error or "relationship"
     if ai is None:
         if s.live:
@@ -76,7 +76,7 @@ def plan_for(s, mode, ai, sources):
                     emphasis="contrast" if error else "rule", supported=True)
     data = dict(mode=mode, language=s.language, source_id=s.pair.excerpt_id,
                 concept=s.pair.concept, excerpts=sources, focus=focus,
-                target_error=s.pair.misconceptions.get(error),
+                target_error=misconception_description(s.pair, s.finding.concept.misconception),
                 worked_application=s.pair.expected_application,
                 scenario=s.pair.scenario.model_dump(),
                 application_status=s.evidence.application.status,
@@ -125,7 +125,7 @@ def lesson(s, mode, ai=None):
     adapter = get_adapter(p.concept)
     if adapter is None:
         raise Problem(422, "No verified lesson or transfer template for this source")
-    error = s.finding.concept.misconception
+    error = canonicalize_misconception(p.concept, s.finding.concept.misconception)
     sources = excerpts(p)
     page = adapter.document.pages[0]
     context_text = page.text if (p.excerpt_id == page.excerpt_id and p.quote in page.text) else p.quote
@@ -157,7 +157,12 @@ def lesson(s, mode, ai=None):
                 "अपने तर्क की उदाहरण से तुलना करें। आप कौन सी बात जोड़ेंगे?",
                 "Apne logic ko example se compare karein. Aap kya detail jodenge?")
         else:
-            result["focus_prompt"] = adapter.focus_prompts(s.language, p.scenario)[error]
+            focus = adapter.focus_prompts(s.language, p.scenario).get(error)
+            result["focus_prompt"] = focus or tr(
+                "Compare your explanation with the example. Which detail would you add?",
+                "अपने तर्क की उदाहरण से तुलना करें। आप कौन सी बात जोड़ेंगे?",
+                "Apne logic ko example se compare karein. Aap kya detail jodenge?",
+            )
         result["reflection"] = adapter.reflection_prompt(s.language, p.scenario)
     if mode == "term_only":
         if s.finding.concept.score == 2:

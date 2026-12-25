@@ -4,7 +4,7 @@ Active adapters migrate the verified osmosis (Biology) and derivative (Mathemati
 flows with zero behavior change. Future Phase 5D subjects are registered as
 typed extension-point descriptors in ``PLANNED_CONCEPTS`` only.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import hashlib
 import json
 import re
@@ -170,6 +170,7 @@ class ConceptAdapter:
     offline_transfer_verdict: Callable[[Any, str], tuple[str, str | None] | None]
     canonical_expected_application: Callable[[Any], str | None]
     sample_scenario: Callable[[Iterable[str]], Any]
+    misconception_aliases: dict[str, str] = field(default_factory=dict)
 
 
 # --- Osmosis (Biology) ---
@@ -1117,6 +1118,9 @@ ADAPTERS: dict[str, ConceptAdapter] = {
         offline_transfer_verdict=_derivative_offline_transfer,
         canonical_expected_application=_derivative_canonical_expected,
         sample_scenario=_derivative_sample_scenario,
+        misconception_aliases={
+            "confuse_position_with_velocity": "distance_as_speed",
+        },
     ),
 }
 
@@ -1179,3 +1183,52 @@ def adapter_for_scenario(scenario: Any) -> ConceptAdapter | None:
 
 def list_active_concepts() -> tuple[str, ...]:
     return tuple(ADAPTERS)
+
+
+def canonicalize_misconception(
+    adapter_or_concept: ConceptAdapter | str | None,
+    error: str | None,
+) -> str | None:
+    """Map known misconception aliases to canonical adapter IDs; leave unknown IDs unchanged."""
+    if not error:
+        return None
+    adapter = (
+        adapter_or_concept
+        if isinstance(adapter_or_concept, ConceptAdapter)
+        else get_adapter(adapter_or_concept or "")
+    )
+    if adapter is not None and error in adapter.misconception_aliases:
+        return adapter.misconception_aliases[error]
+    return error
+
+
+def misconception_in_pair(pair: Any, error: str | None) -> bool:
+    """Return True if error or an alias mapping to error exists in pair.misconceptions."""
+    if not error or not getattr(pair, "misconceptions", None):
+        return False
+    if error in pair.misconceptions:
+        return True
+    adapter = get_adapter(pair.concept)
+    if adapter is None:
+        return False
+    canonical = canonicalize_misconception(adapter, error)
+    return any(
+        canonicalize_misconception(adapter, key) == canonical
+        for key in pair.misconceptions
+    )
+
+
+def misconception_description(pair: Any, error: str | None) -> str | None:
+    """Resolve pair.misconceptions text for canonical or aliased misconception IDs."""
+    if not error or not getattr(pair, "misconceptions", None):
+        return None
+    if error in pair.misconceptions:
+        return pair.misconceptions[error]
+    adapter = get_adapter(pair.concept)
+    if adapter is None:
+        return None
+    canonical = canonicalize_misconception(adapter, error)
+    for key, text in pair.misconceptions.items():
+        if canonicalize_misconception(adapter, key) == canonical:
+            return text
+    return None

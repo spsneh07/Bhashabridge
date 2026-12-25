@@ -3,7 +3,7 @@ from typing import Annotated, Literal
 
 from pydantic import Field
 
-from .adapters import get_adapter
+from .adapters import canonicalize_misconception, get_adapter, misconception_in_pair
 from .languages import Language
 from .learning import recommendation
 from .models import Outcome, Point, Strict
@@ -138,10 +138,13 @@ def evidence(s, axis):
 def attempt(s):
     f = s.finding
     app = evidence(s, "application")
-    error = f.concept.misconception
+    raw_error = f.concept.misconception
+    error = canonicalize_misconception(s.pair.concept, raw_error)
+    ev_raw = s.evidence.application.misconception if s.evidence else None
+    ev_error = canonicalize_misconception(s.pair.concept, ev_raw)
     reliable = (app and app.excerpt and app.source and app.status == "incorrect"
-                and f.concept.score == 0 and error in s.pair.misconceptions
-                and error == s.evidence.application.misconception)
+                and f.concept.score == 0 and misconception_in_pair(s.pair, raw_error)
+                and error == ev_error)
     return Attempt(concept=f.concept.score, terminology=f.terminology.score, outcome=f.outcome,
                    applicationEvidence=app, terminologyEvidence=evidence(s, "terminology"),
                    misconception=error if reliable else None, clarificationSkipped=s.clarification_skipped)

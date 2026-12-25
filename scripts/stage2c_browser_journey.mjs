@@ -206,12 +206,47 @@ async function run() {
       sourcePage: insData.sourcePage,
     };
     await page.screenshot({ path: resolve(QA_DIR, `stage2c-${MODE}-insights.png`), fullPage: true });
+
+    // Trigger dedicated BridgeReport print-to-PDF export (not Insights page.pdf())
+    await page.evaluate(() => {
+      window.__qaPrintCalls = 0;
+      window.__qaOrigPrint = window.print;
+      window.print = () => {
+        window.__qaPrintCalls += 1;
+      };
+    });
+    await page.getByRole("button", { name: /Export PDF|PDF निर्यात करें|PDF export karein/i }).click();
+    await page.getByRole("button", { name: /Continue to Save as PDF|PDF सहेजने के लिए आगे बढ़ें|PDF save karne ke liye aage badhein/i }).click();
+    await page.locator(".bridge-report-root .br-print-shell").waitFor({ state: "attached", timeout: 15000 });
+    await page.waitForFunction(() => window.__qaPrintCalls === 1, { timeout: 10000 });
     await page.evaluate(() => document.fonts.ready);
+    await page.emulateMedia({ media: "print" });
+    const reportChecks = await page.evaluate(() => {
+      const root = document.querySelector(".bridge-report-root");
+      const text = root ? root.innerText : "";
+      return {
+        hasReportRoot: Boolean(root),
+        hasPrintingClass: document.body.classList.contains("bridge-report-printing"),
+        printCalls: window.__qaPrintCalls,
+        textLength: text.length,
+      };
+    });
     await page.pdf({
       path: resolve(QA_DIR, `stage2c-${MODE}-report.pdf`),
       format: "A4",
       printBackground: true,
+      preferCSSPageSize: true,
     });
+    await page.emulateMedia({ media: "screen" });
+    const cleanedUp = await page.evaluate(() => {
+      window.dispatchEvent(new Event("afterprint"));
+      if (window.__qaOrigPrint) window.print = window.__qaOrigPrint;
+      return !document.body.classList.contains("bridge-report-printing");
+    });
+    summary.steps.bridgeReport = { ...reportChecks, cleanedUp };
+    if (!reportChecks.hasReportRoot || !reportChecks.hasPrintingClass || reportChecks.printCalls !== 1) {
+      throw new Error(`Dedicated BridgeReport export failed: ${JSON.stringify(summary.steps.bridgeReport)}`);
+    }
     summary.status = "PASS";
   } catch (err) {
     summary.status = "FAIL";

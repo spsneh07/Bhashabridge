@@ -4,7 +4,7 @@ import pytest
 from app.adapters import get_adapter
 from app.content import DEMOS
 from app.materials import Problem
-from app.questions import Review, RUBRIC, _fresh_task, generate_fresh
+from app.questions import Review, RUBRIC, generate_fresh
 
 _OK_REVIEW = Review(grounded=True, independent=True, safe=True)
 
@@ -46,7 +46,9 @@ class DynamicMathAI:
 
 
 def test_fresh_task_explicitly_requests_velocity_units():
-    assert "m/s" in _fresh_task()
+    ai = DynamicMathAI(lambda vel, t: f"Derivative gives {vel} m/s at {t} s.")
+    generate_fresh(DEMOS["derivative"], "derivative", 1, ai)
+    assert "m/s" in ai.prompts[0][0]
 
 
 def test_missing_units_rejected_before_review():

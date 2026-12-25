@@ -90,9 +90,10 @@ def test_pair_lookup_helpers_support_aliased_keys():
     assert misconception_description(pair, "nonexistent") is None
 
 
-def test_semantic_observe_canonicalizes_verified_alias_preserving_scores_and_evidence():
+@pytest.mark.parametrize("stored_id", ["confuse_position_with_velocity", "distance_as_speed"])
+def test_semantic_observe_canonicalizes_verified_alias_preserving_scores_and_evidence(stored_id):
     pair = predefined("derivative").model_copy(
-        update={"misconceptions": {"confuse_position_with_velocity": "Using position value directly as velocity"}}
+        update={"misconceptions": {stored_id: "Using position value directly as velocity"}}
     )
 
     class _FakeAI:

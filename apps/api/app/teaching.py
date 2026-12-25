@@ -30,7 +30,8 @@ def is_supported_demo(s) -> bool:
         return False
     page = adapter.document.pages[0]
     if not s.generated:
-        return True
+        original = predefined(pair.concept)
+        return pair.model_dump(exclude={"application"}) == original.model_dump(exclude={"application"})
     if s.fresh_demo is False or not (s.live and s.seen_signatures):
         return False
     return (
@@ -47,16 +48,8 @@ def is_supported_demo(s) -> bool:
 
 def verified_pack(s):
     pair = s.pair
-    adapter = get_adapter(pair.concept)
-    if adapter is None:
+    if not is_supported_demo(s):
         raise Problem(422, "No verified lesson or transfer template for this source")
-    if s.generated:
-        if not is_supported_demo(s):
-            raise Problem(422, "No verified lesson or transfer template for this source")
-    else:
-        original = predefined(pair.concept)
-        if pair.model_dump(exclude={"application"}) != original.model_dump(exclude={"application"}):
-            raise Problem(422, "Source or scenario changed")
     if any(has_invalid_unicode(v) for v in (pair.application, pair.terminology, pair.expected_application, pair.term, pair.quote)):
         raise Problem(422, "Question contains invalid or corrupted characters", kind=FailureKind.SCHEMA)
     if (s.finding.source_id != pair.excerpt_id or s.evidence.source_quote != pair.quote

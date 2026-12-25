@@ -112,6 +112,14 @@ def check(pair, page, concept):
         raise Problem(422, "Unsupported, unsafe or leaking question pair")
 
 
+def _canonical_errors(pair, adapter):
+    from .adapters import canonicalize_misconception
+    errors = {canonicalize_misconception(adapter, k): v for k, v in pair.misconceptions.items()}
+    if len(errors) != len(pair.misconceptions) or not errors.keys() <= set(adapter.misconception_ids):
+        raise Problem(422, "Unknown or duplicate misconception ID", kind=FailureKind.MISCONCEPTION)
+    return errors
+
+
 def generate(doc: Document, concept, page_number, ai):
     if page_number > len(doc.pages) or page_number < 1:
         raise Problem(422, "Select a valid source page")
@@ -123,7 +131,11 @@ def generate(doc: Document, concept, page_number, ai):
     else:
         if len(page.text) > 12000:
             raise Problem(422, "Paste a shorter source section")
+        from .adapters import get_adapter
+        adapter = get_adapter(concept)
         data = dict(concept=concept, source=page.model_dump())
+        if adapter:
+            data.update(scientific_rules=adapter.generation_rules, misconception_ids=adapter.misconception_ids)
         # The caller owns these identifiers. Constrain generation as well as
         # checking the returned pair before independent grounding review.
         scoped_pair = create_model(
@@ -132,16 +144,14 @@ def generate(doc: Document, concept, page_number, ai):
         pair = ai.ask(
             "Construct a diagnostic pair strictly within source.text. No outside "
             "examples or facts. Use ONLY the scenario and quantities from this page. "
-            "scenario: for two sugar solutions give label to percentage concentrations, "
-            "water_passes, solute_passes and equal_pressure. For position a*t²+b*t+c "
-            "give integer coefficients a,b,c and seconds. Otherwise null. "
+            "Follow scientific_rules and use only listed misconception_ids when supplied. "
+            "Include the matching typed scenario where supported. Otherwise null. "
             "application: ask a concrete prediction or calculation AND why, ending "
             "with a question mark. Do not provide the solution or technical term. "
             "terminology: a separate English definition question containing all "
             "three options in this same string, formatted 'Which ...? A) ... B) ... C) ...'. "
             "Use three terms found in source.text, including the exact target term. "
             "expected_application: worked answer with reasoning to application ONLY. "
-        "For Motion, always include explicit velocity units in m/s (e.g., '11 m/s'). "
             "term: correct English option without letter. variants: include term itself, "
             "no distractors. misconceptions: map short snake_case IDs to errors. "
             "rubric: criteria for both dimensions. Copy concept and excerpt_id exactly. "
@@ -149,8 +159,13 @@ def generate(doc: Document, concept, page_number, ai):
             "covering both questions and worked reasoning. If inadequate use 'unsupported'.",
             data, scoped_pair)
         check(pair, page, concept)
-        if pair.scenario and pair.scenario.prediction() is None:
-            raise Problem(422, "Unsupported gradient conditions")
+        if adapter:
+            if not isinstance(pair.scenario, adapter.scenario_type) or pair.term.casefold() != concept:
+                raise Problem(422, "Scenario does not match concept", kind=FailureKind.SEMANTIC)
+            adapter.validated_application(pair)
+            pair = pair.model_copy(update={"misconceptions": _canonical_errors(pair, adapter)})
+        elif pair.scenario and pair.scenario.prediction() is None:
+            raise Problem(422, "Unsupported scenario conditions")
         review = ai.ask(
             "Independently verify every claim and expected answer against the quote "
             "in context. Verify scenario labels, conditions and coefficients match the prompt. Check misconception descriptions are errors. Require a solvable "
@@ -171,26 +186,11 @@ def scenario_fingerprint(scenario) -> str | None:
     """Canonical fingerprint of scenario parameters independent of dict key order or wording."""
     if scenario is None:
         return None
-    if isinstance(scenario, Gradient):
-        # Sort concentration values + conditions so swapping labels A/B with same numbers is distinct
-        # only if labels differ, wait: order-independent on dict keys means sorted items.
-        payload = {
-            "kind": "gradient",
-            "concentrations": sorted(scenario.concentrations.items()),
-            "water_passes": scenario.water_passes,
-            "solute_passes": scenario.solute_passes,
-            "equal_pressure": scenario.equal_pressure,
-        }
-    elif isinstance(scenario, Motion):
-        payload = {
-            "kind": "motion",
-            "a": scenario.a,
-            "b": scenario.b,
-            "c": scenario.c,
-            "seconds": scenario.seconds,
-        }
-    else:
-        payload = scenario.model_dump(mode="json")
+    from .adapters import adapter_for_scenario
+    adapter = adapter_for_scenario(scenario)
+    if not adapter:
+        raise Problem(422, "Unsupported scenario", kind=FailureKind.SEMANTIC)
+    payload = (adapter.concept_id, adapter.scientific_key(scenario))
     return sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()).hexdigest()[:20]
 
 
@@ -282,7 +282,7 @@ def validate_dynamic_structure(pair: Pair) -> str:
     from .adapters import adapter_for_scenario, get_adapter
     adapter = adapter_for_scenario(pair.scenario)
     selected = get_adapter(pair.concept)
-    if selected and adapter is not selected:
+    if selected and (adapter is not selected or pair.term.casefold() != selected.concept_id.casefold()):
         raise Problem(422, "Scenario does not match concept", kind=FailureKind.SEMANTIC)
     return adapter.validated_application(pair) if adapter else app
 
@@ -291,12 +291,9 @@ def _fresh_task(extra_note: str = "") -> str:
     base = (
         "Construct a FRESH, novel diagnostic pair strictly grounded in source.text. "
         "Do NOT repeat standard textbook numbers or previously seen scenarios; vary "
-        "the scenario context, labels and/or quantities while staying 100% consistent "
+        "the scientific quantities while staying 100% consistent "
         "with the rule in source.text. "
-        "scenario: for two sugar solutions give label to percentage concentrations "
-        "(unequal integers 0-100), water_passes=true, solute_passes=false, equal_pressure=true. "
-        "For position a*t²+b*t+c give integer coefficients a,b,c (not both a and b zero) "
-        "and integer seconds (1-20). Otherwise null. "
+        "Use the supplied typed scenario when present. "
         "application: ask a concrete prediction or calculation AND why, ending with '?'. "
         "Do NOT leak the solution, predicted numeric value with units, or technical term. "
         "terminology: a complete, self-contained English definition question ending with '?' "
@@ -305,7 +302,6 @@ def _fresh_task(extra_note: str = "") -> str:
         "target term inside the question stem. Use three terms found in source.text, with the "
         "exact target term appearing once among the three options and two clear distractors. "
         "expected_application: worked answer with reasoning to application ONLY. "
-        "For Motion, always include explicit velocity units in m/s (e.g., '11 m/s'). "
         "term: correct English option without letter. variants: include term itself, "
         "no distractors. misconceptions: map short snake_case IDs to errors. "
         "rubric: criteria for both dimensions. Copy concept and excerpt_id exactly. "
@@ -359,6 +355,9 @@ def generate_fresh(
         if concept_adapter is not None and required_scenario is not None
         else None
     )
+    if concept_adapter and (not isinstance(required_scenario, concept_adapter.scenario_type)
+                            or not authoritative_answer or required_scenario.prediction() in (None, "none")):
+        raise Problem(422, "Scenario lacks a verified solution", kind=FailureKind.SEMANTIC)
     scoped_pair = create_model(
         "SelectedPair",
         __base__=Pair,
@@ -381,10 +380,8 @@ def generate_fresh(
             note_parts.append(
                 "CRITICAL: Copy `required_scenario` EXACTLY into `scenario` without changing any "
                 "label, concentration, coefficient, condition, or time. "
-                "For Gradient, use BOTH exact labels from `required_scenario.concentrations` verbatim "
-                "in `application` and `expected_application` (never substitute left/right). Use LABEL (N% sugar) for each side. "
-                "For Motion, use x(t) = a*t² + b*t + c and ask at N seconds. Use proper Unicode "
-                "superscript ² (never control characters). Copy authoritative_answer exactly as expected_application. "
+                f"{concept_adapter.generation_rules} Copy authoritative_answer exactly as expected_application. "
+                f"Use only these misconception IDs: {', '.join(concept_adapter.misconception_ids)}."
             )
         if extra_instruction:
             note_parts.append(extra_instruction)
@@ -419,6 +416,7 @@ def generate_fresh(
             if adapter:
                 canonical = adapter.canonical_expected_application(pair.scenario)
                 pair = pair.model_copy(update={"application": application,
+                                               "misconceptions": _canonical_errors(pair, adapter),
                                                "expected_application": canonical or pair.expected_application})
                 check(pair, page, concept)
             if is_duplicate(pair, seen_sigs, seen_scens):

@@ -1,0 +1,82 @@
+{
+  "live": false,
+  "state": "CLARIFICATION_PENDING",
+  "application": "A to B",
+  "terminology": "osmosis",
+  "clarification": null,
+  "axis": "application",
+  "calls": [],
+  "language": "en",
+  "started": 1000,
+  "finished": null,
+  "selected": null,
+  "format": null,
+  "active_lesson": null,
+  "lessons": {},
+  "history": [],
+  "generated": false,
+  "seen_signatures": [],
+  "pair": {
+    "scenario": {
+      "concentrations": {
+        "A": 1,
+        "B": 5
+      },
+      "water_passes": true,
+      "solute_passes": false,
+      "equal_pressure": true
+    },
+    "concept": "osmosis",
+    "application": "At equal pressure a membrane passes water only. A has 1% sugar and B 5%. Which way is net water flow and why?",
+    "terminology": "Which term names the net movement of water across a selectively permeable membrane due to a solute gradient: osmosis, evaporation or filtration?",
+    "expected_application": "A to B because B has more sugar.",
+    "term": "osmosis",
+    "variants": [
+      "osmosis",
+      "osmozis",
+      "ऑस्मोसिस"
+    ],
+    "misconceptions": {
+      "reversed_gradient": "Water moves to lower sugar",
+      "solute_crosses": "Sugar crosses the membrane"
+    },
+    "rubric": "Application: correct prediction with reason, partial for a correct result with insufficient reasoning, incorrect for an explicit listed misconception. Term: correct equivalent, partial related idea, incorrect wrong term. Otherwise abstain.",
+    "excerpt_id": "21fe3778296e3c727462f5867a48f8698c2bc579a91b05ca3573fb64cc1fe01f:p1:21fe3778296e3c72",
+    "quote": "Osmosis and selective permeability\nA selectively permeable membrane lets some substances cross while blocking others.\nConsider two sugar solutions at the same temperature and pressure. If only water\ncan pass, net water movement is from the more dilute solution to the more\nconcentrated sugar solution. This process is called osmosis. Water moves in both\ndirections, but more crosses toward the higher sugar concentration initially.\nFor example, with 1% sugar on the left and 5% on the right, net water movement is\nleft to right. Sugar cannot cross this membrane. Predicting that water goes to\nthe less sugary side reverses the gradient. Evaporation is liquid becoming gas.\nFiltration separates material through a barrier using a pressure difference."
+  },
+  "finding": {
+    "concept_id": "osmosis",
+    "concept": {
+      "score": 1,
+      "misconception": null
+    },
+    "terminology": {
+      "score": 2
+    },
+    "outcome": "INCONCLUSIVE",
+    "intervention": "clarify",
+    "clarification": "How did you reach your answer using the information above?",
+    "source_id": "21fe3778296e3c727462f5867a48f8698c2bc579a91b05ca3573fb64cc1fe01f:p1:21fe3778296e3c72",
+    "policy": {
+      "concept_min": 2,
+      "concept_low": 0,
+      "term_min": 2,
+      "term_low": 0
+    },
+    "provider": "synthetic-lookup"
+  },
+  "evidence": {
+    "application": {
+      "status": "partial",
+      "quote": "A to B",
+      "source_id": "21fe3778296e3c727462f5867a48f8698c2bc579a91b05ca3573fb64cc1fe01f:p1:21fe3778296e3c72",
+      "misconception": null
+    },
+    "terminology": {
+      "status": "correct",
+      "quote": "osmosis",
+      "source_id": "21fe3778296e3c727462f5867a48f8698c2bc579a91b05ca3573fb64cc1fe01f:p1:21fe3778296e3c72"
+    },
+    "source_quote": "Osmosis and selective permeability\nA selectively permeable membrane lets some substances cross while blocking others.\nConsider two sugar solutions at the same temperature and pressure. If only water\ncan pass, net water movement is from the more dilute solution to the more\nconcentrated sugar solution. This process is called osmosis. Water moves in both\ndirections, but more crosses toward the higher sugar concentration initially.\nFor example, with 1% sugar on the left and 5% on the right, net water movement is\nleft to right. Sugar cannot cross this membrane. Predicting that water goes to\nthe less sugary side reverses the gradient. Evaporation is liquid becoming gas.\nFiltration separates material through a barrier using a pressure difference."
+  }
+}

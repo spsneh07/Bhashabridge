@@ -163,6 +163,7 @@ def test_bounded_retry_on_u0010_and_explicit_failure_on_exhaustion():
     ai = ScriptedAI([bad.model_dump(), good.model_dump(), _OK_REVIEW])
     result = generate_fresh(DEMOS["derivative"], "derivative", 1, ai)
     assert "\x10" not in result.application and "t²" in result.application
+    assert result.misconceptions == {"average": "Dividing position by elapsed time."}
 
     exhausted = ScriptedAI([bad.model_dump(), bad.model_dump()])
     with pytest.raises(Problem) as exc:

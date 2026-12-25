@@ -5,16 +5,16 @@ flows with zero behavior change. Future Phase 5D subjects are registered as
 typed extension-point descriptors in ``PLANNED_CONCEPTS`` only.
 """
 from dataclasses import dataclass, field
-import hashlib
+from hashlib import sha256
 import json
 import re
 from fractions import Fraction
-from typing import Any, Callable, Iterable, Literal
+from typing import Any, Callable, Iterable, Literal, get_args
 
 from .content import BIO, DEMOS, MATH
 from .diagrams import Membrane, Tangent
 from .materials import Document, FailureKind, Problem
-from .questions import Gradient, Motion, Pair, RUBRIC
+from .questions import Gradient, Motion, Pair, RUBRIC, scenario_fingerprint
 from .synthetic import PACKS
 
 SubjectArea = Literal[
@@ -170,7 +170,12 @@ class ConceptAdapter:
     offline_transfer_verdict: Callable[[Any, str], tuple[str, str | None] | None]
     validated_application: Callable[[Pair], str]
     canonical_expected_application: Callable[[Any], str | None]
-    sample_scenario: Callable[[Iterable[str]], Any]
+    sample_scenario: Callable[..., Gradient | Motion]
+    scientific_key: Callable[[Any], tuple]
+    entity_patterns: Callable[[Any], Iterable[str]]
+    associations_ok: Callable[[str, Any], bool]
+    leaks_prediction: Callable[[str, Any], bool]
+    generation_rules: str
     misconception_aliases: dict[str, str] = field(default_factory=dict)
 
 
@@ -649,8 +654,14 @@ _OSMOSIS_CONC_PAIRS = (
 )
 
 
-def _scenario_fp(payload: dict) -> str:
-    return hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()).hexdigest()[:20]
+def _legacy_fingerprint(**payload):
+    # Pre-D histories included vessel names and the constant position offset.
+    return sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()).hexdigest()[:20]
+
+
+def _exhausted():
+    raise Problem(422, "No unused scientific scenario remains", code="scenario_exhausted",
+                  kind=FailureKind.SEMANTIC)
 
 
 _OSMOSIS_CURSOR = 0
@@ -659,27 +670,68 @@ _OSMOSIS_CURSOR = 0
 def _osmosis_sample_scenario(exclude_fingerprints: Iterable[str] = (), *, advance: bool = False) -> Gradient:
     global _OSMOSIS_CURSOR
     excluded = set(exclude_fingerprints)
-    total = len(_OSMOSIS_LABEL_PAIRS) * len(_OSMOSIS_CONC_PAIRS)
+    total = len(_OSMOSIS_CONC_PAIRS)
     start = _OSMOSIS_CURSOR
     for i in range(total):
         idx = (start + i) % len(_OSMOSIS_LABEL_PAIRS)
         cidx = (start * 3 + i) % len(_OSMOSIS_CONC_PAIRS)
         l1, l2 = _OSMOSIS_LABEL_PAIRS[idx]
         c1, c2 = _OSMOSIS_CONC_PAIRS[cidx]
-        conc = {l1: c1, l2: c2}
-        fp = _scenario_fp({
-            "kind": "gradient",
-            "concentrations": sorted(conc.items()),
-            "water_passes": True,
-            "solute_passes": False,
-            "equal_pressure": True,
-        })
-        if fp not in excluded:
+        scenario = Gradient(concentrations={l1: c1, l2: c2}, water_passes=True,
+                            solute_passes=False, equal_pressure=True)
+        if excluded and any(_legacy_fingerprint(
+                kind="gradient", concentrations=sorted(((left, c1), (right, c2))),
+                water_passes=True, solute_passes=False, equal_pressure=True) in excluded
+                for left, right in _OSMOSIS_LABEL_PAIRS):
+            continue
+        if scenario_fingerprint(scenario) not in excluded:
             if advance:
                 _OSMOSIS_CURSOR = (start + i + 1) % total
-            return Gradient(concentrations=conc, water_passes=True, solute_passes=False, equal_pressure=True)
-    l1, l2 = _OSMOSIS_LABEL_PAIRS[0]
-    return Gradient(concentrations={l1: 2, l2: 9}, water_passes=True, solute_passes=False, equal_pressure=True)
+            return scenario
+    _exhausted()
+
+
+def _gradient_entities(scenario: Gradient):
+    for label in sorted(scenario.concentrations, key=len, reverse=True):
+        yield r"(?<!\w)" + re.escape(_display_side(label)) + r"(?!\w)"
+    for pct in sorted(set(scenario.concentrations.values()), reverse=True):
+        yield rf"(?<!\d){pct}\s*(?:%|percent\b)"
+
+
+def _gradient_association_ok(norm: str, scenario: Gradient) -> bool:
+    """Verify each typed Gradient label stays paired with its own concentration value."""
+    label_pos: dict[str, int] = {}
+    for label in scenario.concentrations:
+        match = re.search(r"(?<!\w)" + re.escape(_display_side(label)) + r"(?!\w)", norm, re.I)
+        if not match:
+            return False
+        label_pos[label] = match.start()
+    pct_matches = [(m.start(), int(m.group(1))) for m in re.finditer(r"(?<!\d)([0-9]+)%", norm)]
+    expected_vals = sorted(scenario.concentrations.values())
+    if sorted(v for _, v in pct_matches) != expected_vals or len(pct_matches) != 2:
+        return False
+    (l1, l2) = list(scenario.concentrations.keys())
+    # Assign each percentage to its closest label; reject swapped pairings.
+    p_a, p_b = pct_matches[0], pct_matches[1]
+    d_direct = abs(label_pos[l1] - p_a[0]) + abs(label_pos[l2] - p_b[0])
+    d_cross = abs(label_pos[l1] - p_b[0]) + abs(label_pos[l2] - p_a[0])
+    if d_direct == d_cross:
+        return False
+    if d_direct < d_cross:
+        paired = {l1: p_a[1], l2: p_b[1]}
+    else:
+        paired = {l1: p_b[1], l2: p_a[1]}
+    return paired == scenario.concentrations
+
+
+def _gradient_leak(text: str, scenario: Gradient) -> bool:
+    labels = "|".join(re.escape(" ".join(k.replace("_", " ").split())) for k in scenario.concentrations)
+    names = rf"(?:{labels})"
+    return bool(re.search(
+        rf"\b(?:towards?|to|into|from)\s+(?:the\s+)?{names}\b|→|->|"
+        rf"\b{names}\s+(?:से|se)\s+{names}\b|{names}\s+(?:की ओर|की तरफ|ki taraf|ki aur)|"
+        r"\b(?:higher|lower|more concentrated|more dilute)\b",
+        " ".join(text.replace("_", " ").split()), re.I))
 
 
 def _osmosis_application(pair: Pair) -> str:
@@ -707,9 +759,7 @@ def _osmosis_application(pair: Pair) -> str:
         raise Problem(422, detail, kind=FailureKind.SEMANTIC)
     if not n_low or not n_high or n_low == n_high:
         raise Problem(422, "Expected two distinct labelled concentrations", kind=FailureKind.SEMANTIC)
-    names = rf"(?:{esc_low}|{esc_high})"
-    if re.search(rf"(?:\b(?:towards?|to|into|from)\s+(?:the\s+)?{names}\b|→|->|"
-                 r"\b(?:higher|lower|more concentrated|more dilute)\b)", norm_app):
+    if _gradient_leak(app, scenario):
         raise Problem(422, "Application prompt leaks water direction", kind=FailureKind.SEMANTIC)
     if (
         "left" not in (n_low, n_high)
@@ -1186,12 +1236,25 @@ def _derivative_sample_scenario(exclude_fingerprints: Iterable[str] = (), *, adv
     start = _MOTION_CURSOR
     for i in range(total):
         a, b, c, seconds = _MOTION_TUPLES[(start + i) % total]
-        fp = _scenario_fp({"kind": "motion", "a": a, "b": b, "c": c, "seconds": seconds})
-        if fp not in excluded:
+        scenario = Motion(a=a, b=b, c=c, seconds=seconds)
+        if (scenario_fingerprint(scenario) not in excluded
+                and _legacy_fingerprint(kind="motion", **scenario.model_dump()) not in excluded):
             if advance:
                 _MOTION_CURSOR = (start + i + 1) % total
-            return Motion(a=a, b=b, c=c, seconds=seconds)
-    return Motion(a=1, b=2, c=1, seconds=4)
+            return scenario
+    _exhausted()
+
+
+_VELOCITY_UNITS = r"(?:m\s*/\s*s|m\s*s(?:⁻¹|\^-1|-1)|metres per second|meters per second)"
+
+
+def _motion_leak(text: str, scenario: Motion) -> bool:
+    return bool(re.search(rf"\d\s*{_VELOCITY_UNITS}|(?:velocity|speed|slope|वेग)\s+(?:is\s+)?"
+                          r"(?:positive|negative|zero|धनात्मक|ऋणात्मक|शून्य)\b", text, re.I))
+
+
+def _motion_association_ok(text: str, scenario: Motion) -> bool:
+    return bool(re.search(rf"(?<!\d){scenario.seconds}\s*(?:seconds?\b|s\b|सेकंड|सेकण्ड)", text, re.I))
 
 
 def _motion_application(pair: Pair) -> str:
@@ -1199,8 +1262,8 @@ def _motion_application(pair: Pair) -> str:
     if (s.a == 0 and s.b == 0) or not 1 <= s.seconds <= 20:
         raise Problem(422, "Motion scenario parameters out of supported range", kind=FailureKind.SEMANTIC)
     app = pair.application.replace("−", "-").replace("^2", "²")
-    units = r"(?:m\s*/\s*s|m\s*s(?:⁻¹|\^-1|-1)|metres per second|meters per second)"
-    if re.search(rf"\d\s*{units}", app, re.I):
+    units = _VELOCITY_UNITS
+    if _motion_leak(app, s):
         raise Problem(422, "Application prompt leaks velocity", kind=FailureKind.SEMANTIC)
     equations = list(re.finditer(
         r"\bx(?:\s*\(\s*t\s*\))?\s*=\s*([+\-0-9t²* \t]+)"
@@ -1232,7 +1295,7 @@ def _motion_application(pair: Pair) -> str:
     context, count = re.subn(time, "", context, flags=re.I)
     if count != 1:
         raise Problem(422, "Motion evaluation time mismatch", kind=FailureKind.SEMANTIC)
-    if re.search(r"\d|[=²]|(?:velocity|speed|slope)\s+is\s+(?:positive|negative|zero)\b", context, re.I):
+    if re.search(r"\d|[=²]", context, re.I):
         raise Problem(422, "Application prompt leaks velocity or adds quantities", kind=FailureKind.SEMANTIC)
 
     _, t, _, velocity, _, equation_text, derivative, _, _ = _motion_metrics(s)
@@ -1284,13 +1347,50 @@ def _derivative_offline_transfer(scenario: Motion, candidate: str) -> tuple[str,
 
 # --- Registry & extension points ---
 
-ADAPTERS: dict[str, ConceptAdapter] = {
-    "osmosis": ConceptAdapter(
+ADAPTERS: dict[str, ConceptAdapter] = {}
+
+
+def register_adapter(adapter: ConceptAdapter) -> None:
+    key = adapter.concept_id
+    if not isinstance(key, str) or not re.fullmatch(r"[a-z][a-z0-9_]*", key) or key in ADAPTERS:
+        raise ValueError("Invalid or duplicate adapter concept")
+    model = adapter.scenario_type
+    if (model not in get_args(Pair.model_fields["scenario"].annotation)
+            or not callable(getattr(model, "prediction", None))
+            or any(issubclass(model, other.scenario_type) or issubclass(other.scenario_type, model)
+                   for other in ADAPTERS.values())):
+        raise ValueError("Invalid or ambiguous scenario type")
+    ids = set(adapter.misconception_ids)
+    aliases = adapter.misconception_aliases
+    if (not ids or any(not re.fullmatch(r"[a-z][a-z0-9_]*", name) for name in (*ids, *aliases))
+            or len(ids) != len(adapter.misconception_ids) or ids.intersection(aliases)
+            or not set(aliases.values()) <= ids):
+        raise ValueError("Ambiguous misconception IDs")
+    if not adapter.generation_rules or not adapter.generation_rules.strip() or not all(map(callable, (
+        adapter.validated_application, adapter.canonical_expected_application,
+        adapter.sample_scenario, adapter.scientific_key, adapter.entity_patterns,
+        adapter.associations_ok, adapter.leaks_prediction, adapter.verify_verdict,
+        adapter.build_transfer_pair, adapter.offline_transfer_verdict, adapter.build_predefined_pair,
+        adapter.localized_application, adapter.clarification_application, adapter.clarification_terminology,
+    ))):
+        raise ValueError("Incomplete scientific adapter")
+    ADAPTERS[key] = adapter
+
+
+register_adapter(
+    ConceptAdapter(
         concept_id="osmosis",
         subject="biology",
         title="Biology",
         document=DEMOS["osmosis"],
         scenario_type=Gradient,
+        scientific_key=lambda s: (sorted(s.concentrations.values()), s.water_passes,
+                                  s.solute_passes, s.equal_pressure),
+        entity_patterns=_gradient_entities,
+        associations_ok=_gradient_association_ok,
+        leaks_prediction=_gradient_leak,
+        generation_rules="Use BOTH exact labels verbatim in application and expected_application. "
+                         "Use LABEL (N% sugar) for each side. Never substitute left/right.",
         misconception_ids=("reversed_gradient", "solute_crosses"),
         diagram_kind="membrane",
         build_predefined_pair=_osmosis_pair,
@@ -1314,13 +1414,20 @@ ADAPTERS: dict[str, ConceptAdapter] = {
         validated_application=_osmosis_application,
         canonical_expected_application=_osmosis_canonical_expected,
         sample_scenario=_osmosis_sample_scenario,
-    ),
-    "derivative": ConceptAdapter(
+    )
+)
+register_adapter(
+    ConceptAdapter(
         concept_id="derivative",
         subject="mathematics",
         title="Mathematics",
         document=DEMOS["derivative"],
         scenario_type=Motion,
+        scientific_key=lambda s: (s.a, s.b, s.seconds),
+        entity_patterns=lambda s: (rf"(?<!\d){s.seconds}\s*(?:seconds?|s\b)",),
+        associations_ok=_motion_association_ok,
+        leaks_prediction=_motion_leak,
+        generation_rules="Use x(t) = a*t² + b*t + c with Unicode ², ask at N seconds and give velocity in m/s.",
         misconception_ids=("distance_as_speed", "average"),
         diagram_kind="tangent",
         build_predefined_pair=_derivative_pair,
@@ -1346,9 +1453,10 @@ ADAPTERS: dict[str, ConceptAdapter] = {
         sample_scenario=_derivative_sample_scenario,
         misconception_aliases={
             "confuse_position_with_velocity": "distance_as_speed",
+            "divided_position": "average",
         },
-    ),
-}
+    )
+)
 
 # Prepared extension points for Phase 5D multi-subject expansion (not active yet).
 PLANNED_CONCEPTS: dict[str, PlannedConcept] = {
@@ -1385,13 +1493,6 @@ PLANNED_CONCEPTS: dict[str, PlannedConcept] = {
         core_misconceptions=("slope_as_elasticity", "ignore_percentage_change"),
     ),
 }
-
-
-def register_adapter(adapter: ConceptAdapter) -> None:
-    """Register a typed ConceptAdapter by concept_id."""
-    if not adapter.concept_id or not adapter.concept_id.strip():
-        raise ValueError("Adapter concept_id must be non-empty")
-    ADAPTERS[adapter.concept_id] = adapter
 
 
 def get_adapter(concept_id: str) -> ConceptAdapter | None:

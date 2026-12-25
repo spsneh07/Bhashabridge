@@ -124,10 +124,15 @@ def transfer_pair(s):
     adapter = get_adapter(p.concept)
     if adapter is None:
         raise Problem(422, "No verified lesson or transfer template for this source")
-    return adapter.build_transfer_pair(p, s.language)
+    transfer = adapter.build_transfer_pair(p, s.language)
+    if scenario_fingerprint(transfer.scenario) == scenario_fingerprint(p.scenario):
+        raise Problem(422, "Transfer repeats the original scenario", code="scenario_exhausted")
+    return transfer
 
 
 def can_start(s):
+    if not is_supported_demo(s):
+        return False
     term = "term_only" in s.lessons
     concept = s.format in s.lessons
     return {"term_only": term, "concept": concept, "both": term and concept,
@@ -140,9 +145,7 @@ def bridge(s, action, answer=""):
         if s.transfer or not finished(s) or not can_start(s):
             raise Problem(409, "Complete selected support once before BridgeBack")
         if s.live and s.generated:
-            adapter = get_adapter(s.pair.concept)
-            if adapter is None:
-                raise Problem(422, "No verified lesson or transfer template for this source")
+            adapter = get_adapter(verified_pack(s).concept)
             ai = Gemini()
             try:
                 fresh_pair = generate_fresh_transfer(

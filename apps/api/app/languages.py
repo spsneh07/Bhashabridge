@@ -9,7 +9,7 @@ from pydantic import Field
 from .adapters import adapter_for_scenario, get_adapter
 from .materials import Problem, has_invalid_unicode, suspicious
 from .models import Strict
-from .questions import Gradient, Motion, Review
+from .questions import Review
 
 logger = logging.getLogger(__name__)
 Language = Literal["en", "hi", "hinglish"]
@@ -47,27 +47,10 @@ def _protect_entities(text: str, pair) -> tuple[str, dict[str, str]]:
         placeholders[token] = value
         return token
 
-    if isinstance(scenario, Gradient):
-        # Protect longer labels first so substrings cannot collide.
-        for label in sorted(scenario.concentrations, key=len, reverse=True):
-            pat = re.compile(r"(?<!\w)" + re.escape(label) + r"(?!\w)", re.I)
-            match = pat.search(protected)
-            if match:
-                token = _alloc(match.group(0))
-                protected = pat.sub(token, protected, count=1)
-        for pct in sorted(set(scenario.concentrations.values()), reverse=True):
-            pat = re.compile(rf"(?<!\d){pct}\s*(?:%|percent\b)", re.I)
-            match = pat.search(protected)
-            if match:
-                token = _alloc(match.group(0))
-                protected = pat.sub(token, protected, count=1)
-    elif isinstance(scenario, Motion):
-        t = scenario.seconds
-        pat = re.compile(rf"(?<!\d){t}\s*(?:seconds?|s\b)", re.I)
-        match = pat.search(protected)
-        if match:
-            token = _alloc(match.group(0))
-            protected = pat.sub(token, protected, count=1)
+    adapter = adapter_for_scenario(scenario)
+    if adapter:
+        for pattern in adapter.entity_patterns(scenario):
+            protected = re.sub(pattern, lambda m: _alloc(m[0]), protected, count=1, flags=re.I)
 
     return protected, placeholders
 
@@ -126,31 +109,6 @@ def _normalize_quantity_text(text: str) -> str:
 def _quantity_counts(text: str) -> Counter[str]:
     norm = _normalize_quantity_text(text)
     return Counter(re.findall(r"[0-9]+%?", norm))
-
-
-def _gradient_association_ok(translated: str, scenario: Gradient) -> bool:
-    """Verify each typed Gradient label stays paired with its own concentration value."""
-    norm = _normalize_quantity_text(translated)
-    label_pos: dict[str, int] = {}
-    for label in scenario.concentrations:
-        match = re.search(r"(?<!\w)" + re.escape(label) + r"(?!\w)", norm, re.I)
-        if not match:
-            return False
-        label_pos[label] = match.start()
-    pct_matches = [(m.start(), int(m.group(1))) for m in re.finditer(r"(?<!\d)([0-9]+)%", norm)]
-    expected_vals = sorted(scenario.concentrations.values())
-    if sorted(v for _, v in pct_matches) != expected_vals or len(pct_matches) != 2:
-        return True  # Handled by quantity multiset check when counts/values differ
-    (l1, l2) = list(scenario.concentrations.keys())
-    # Assign each percentage to its closest label; reject swapped pairings.
-    p_a, p_b = pct_matches[0], pct_matches[1]
-    d_direct = abs(label_pos[l1] - p_a[0]) + abs(label_pos[l2] - p_b[0])
-    d_cross = abs(label_pos[l1] - p_b[0]) + abs(label_pos[l2] - p_a[0])
-    if d_direct <= d_cross:
-        paired = {l1: p_a[1], l2: p_b[1]}
-    else:
-        paired = {l1: p_b[1], l2: p_a[1]}
-    return paired == scenario.concentrations
 
 
 def clarification_question(pair, axis, evidence, language):
@@ -268,8 +226,12 @@ def localize(pair, language, ai=None):
         if actual_q != expected_q:
             reason = "changed_quantities"
             extra = f" expected_n={sum(expected_q.values())} actual_n={sum(actual_q.values())}"
-        elif isinstance(pair.scenario, Gradient) and not _gradient_association_ok(translated, pair.scenario):
-            reason = "swapped_label_quantity"
+        elif adapter := adapter_for_scenario(pair.scenario):
+            normalized = _normalize_quantity_text(translated)
+            if adapter.leaks_prediction(normalized, pair.scenario):
+                reason = "prediction_leak"
+            elif not adapter.associations_ok(normalized, pair.scenario):
+                reason = "swapped_label_quantity"
     if reason is not None:
         logger.warning(
             "localization_rejection concept=%s language=%s reason=%s%s",

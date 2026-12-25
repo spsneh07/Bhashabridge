@@ -1,11 +1,14 @@
 """Independent observation contracts and server-side evidence checks."""
 import re
-from fractions import Fraction
 from typing import Literal
 
 from pydantic import create_model
 
-from .adapters import adapter_for_scenario, canonicalize_misconception, get_adapter
+from .adapters import (
+    _destination as destination, _motion_conflict as motion_conflict,
+    _number as number, _velocity as velocity,
+    adapter_for_scenario, canonicalize_misconception, get_adapter, misconception_in_pair,
+)
 from .materials import FailureKind, Problem
 from .models import Application, Observation, Strict
 
@@ -57,80 +60,6 @@ def passage(pair, applied):
     return body
 
 
-def destination(raw, labels):
-    """Match a complete destination or route, never a substring of a claim."""
-    value = " ".join(raw.strip(" .।!").split()).casefold()
-    if value == "none":
-        return "none"
-    for end in labels:
-        name = end.casefold()
-        if value in {name, f"to {name}", f"toward {name}", f"towards {name}",
-                     f"{name} की ओर", f"{name} की तरफ", f"{name} में",
-                     f"{name} ki taraf", f"{name} ki or", f"{name} ki aur"}:
-            return end
-        for start in labels:
-            if start != end and re.fullmatch(
-                re.escape(start.casefold()) + r"(?:\s+(?:to|से|se)\s+|\s*(?:→|->)\s*)"
-                + re.escape(name), value
-            ):
-                return end
-    return None
-
-
-_NUMBER = r"[+-]?\d{1,12}(?:\.\d{1,8})?"
-_SPEED = r"m\s*(?:/\s*s|s(?:⁻¹|\^-1|-1))"
-_CORRECTION = re.compile(r"(?:\b(?:correction|i meant|i mean|actually|sudhar)\b|सुधार|मेरा मतलब)\s*[:,]?\s*", re.I)
-
-
-def number(raw):
-    """Bounded signed decimal or a single exact numeric ratio."""
-    match = re.fullmatch(rf"({_NUMBER})(?:\s*/\s*({_NUMBER}))?", raw.strip())
-    if match:
-        denominator = Fraction(match[2] or "1")
-        if denominator:
-            return Fraction(match[1]) / denominator
-    return None
-
-
-def velocity(raw):
-    literal = raw.replace("−", "-").strip().rstrip(".।!")
-    literal = re.sub(rf"\s*{_SPEED}$", "", literal)
-    parts = literal.split("=")
-    if parts[0].strip().casefold() in {"v", "velocity", "वेग", "veg"}:
-        parts = parts[1:]
-    if not 1 <= len(parts) <= 3:
-        return None
-    result = number(parts[-1])
-    if result is not None and all(number(part) == result for part in parts[:-1]):
-        return result
-    return None
-
-
-def motion_conflict(text, span, literal):
-    # Check the active claim, not unrelated position or time values.
-    active = _CORRECTION.split(text)[-1].replace("−", "-")
-    if not active.strip() or span.replace("−", "-") not in active:
-        return True
-    # Treat explicit denials conservatively even when extraction drops the negation.
-    denied = r"(?:not|never|nahin?|नहीं|नही)"
-    quantity = rf"{_NUMBER}(?:\s*/\s*{_NUMBER})?"
-    # Unitless denial must refer to the extracted velocity, not a position or time.
-    for match in re.finditer(rf"(?<![\w./])({quantity})\s*({_SPEED})?(?![\d/])", active):
-        if not match[2] and number(match[1]) != literal:
-            continue
-        if (re.search(rf"(?<!\w){denied}\s+$", active[:match.start()], re.I)
-                or re.match(rf"\s*{denied}(?!\w)", active[match.end():], re.I)):
-            return True
-    if re.search(rf"{_NUMBER}\s*(?:km/h|mph|m/s(?:²|\^?2)|cm/s)\b", active):
-        return True
-    values = re.findall(rf"(?<![\d./])({_NUMBER}(?:\s*/\s*{_NUMBER})?)\s*{_SPEED}(?![\w/])", active)
-    # Do not confuse a formula's coefficient or a time value with the result.
-    values.extend(re.findall(
-        rf"\b(?:v|velocity|veg|वेग)\s*(?:is|=|:)\s*({_NUMBER})(?=\s*(?:$|[,;।!]|[.](?:$|\s)|or\b|but\b))",
-        active, re.I))
-    return any(number(v) != literal for v in values)
-
-
 def verdict(pair, obs, text=None):
     if obs.contradictory:
         return "contradictory"
@@ -140,6 +69,9 @@ def verdict(pair, obs, text=None):
     answer = obs.student_answer_span
     correct = obs.prediction_correct
     scenario = pair.scenario
+    selected = get_adapter(pair.concept)
+    if selected and not isinstance(scenario, selected.scenario_type):
+        return "ambiguous"
     if scenario:
         adapter = adapter_for_scenario(scenario)
         if adapter:
@@ -268,7 +200,7 @@ def observe(pair, text, extra, ai, applied):
                     spans[field] = f"{turn}:{start}:{start+len(value)}"
                     break
     if applied:
-        if obs.misconception and obs.misconception not in pair.misconceptions:
+        if obs.misconception and not misconception_in_pair(pair, obs.misconception):
             raise Problem(502, "Unrecognized misconception", kind=FailureKind.MISCONCEPTION)
         canonical_obs_error = canonicalize_misconception(pair.concept, obs.misconception)
         if canonical_obs_error != obs.misconception:

@@ -1,0 +1,160 @@
+{
+  "live": true,
+  "state": "INTERVENTION_READY",
+  "application": "Position is velocity so 9 m/s",
+  "terminology": "integral",
+  "clarification": null,
+  "axis": null,
+  "calls": [],
+  "language": "en",
+  "started": 1000,
+  "finished": 1100,
+  "selected": "both",
+  "format": "steps",
+  "active_lesson": null,
+  "lessons": {},
+  "history": [],
+  "generated": true,
+  "seen_signatures": [
+    "sig-1"
+  ],
+  "pair": {
+    "scenario": {
+      "a": 1,
+      "b": 0,
+      "c": 0,
+      "seconds": 3
+    },
+    "concept": "derivative",
+    "application": "Position x=t² metres at time t seconds. How fast and in which direction is the object moving at 3 seconds? Explain.",
+    "terminology": "Which means instantaneous rate of change: derivative, integral or mean?",
+    "expected_application": "Slope 2t at 3 gives +6 m/s.",
+    "term": "derivative",
+    "variants": [
+      "derivative",
+      "first derivative",
+      "डेरिवेटिव"
+    ],
+    "misconceptions": {
+      "confuse_position_with_velocity": "Position equals velocity"
+    },
+    "rubric": "Application: correct prediction with reason, partial for a correct result with insufficient reasoning, incorrect for an explicit listed misconception. Term: correct equivalent, partial related idea, incorrect wrong term. Otherwise abstain.",
+    "excerpt_id": "4091c8e1cf40affc3b0e9dd4ff9103485d9b8ef809221b423eef5da2661cd6ff:p1:4091c8e1cf40affc",
+    "quote": "Derivatives and instantaneous rate of change\nFor motion along a line, position x in metres changes with time t in seconds.\nThe derivative of position with respect to time is instantaneous velocity, in m/s.\nIt is the slope of the tangent to the position-time graph. For x(t) = t²,\nthe power rule gives dx/dt = 2t. At 2 seconds the position is 4 m and\nthe velocity is 4 m/s. At 3 seconds the position is 9 m and velocity is 6 m/s.\nPosition itself is not velocity. Dividing position by elapsed time here gives\naverage velocity from zero, not instantaneous velocity.\nAn integral accumulates changes. A mean averages values.\nPosition graph (points on x = t²)    Velocity graph (v = 2t)\nx(m) |                              v(m/s) |\n9    |         *                    6      |         *\n4    |      *                       4      |      *\n1    |   *                          2      |   *\n0    *--1--2--3 t(s)                0      *--1--2--3 t(s)\nBoth graphs start at the origin. The position curve steepens while velocity\nrises along a straight line. Vertical labels on the left are schematic."
+  },
+  "finding": {
+    "concept_id": "derivative",
+    "concept": {
+      "score": 0,
+      "misconception": "confuse_position_with_velocity"
+    },
+    "terminology": {
+      "score": 0
+    },
+    "outcome": "POSSIBLE_MIXED_GAP",
+    "intervention": "both",
+    "clarification": null,
+    "source_id": "4091c8e1cf40affc3b0e9dd4ff9103485d9b8ef809221b423eef5da2661cd6ff:p1:4091c8e1cf40affc",
+    "policy": {
+      "concept_min": 2,
+      "concept_low": 0,
+      "term_min": 2,
+      "term_low": 0
+    },
+    "provider": "test"
+  },
+  "evidence": {
+    "application": {
+      "status": "incorrect",
+      "quote": "Position is velocity so 9 m/s",
+      "source_id": "4091c8e1cf40affc3b0e9dd4ff9103485d9b8ef809221b423eef5da2661cd6ff:p1:4091c8e1cf40affc",
+      "misconception": "confuse_position_with_velocity"
+    },
+    "terminology": {
+      "status": "incorrect",
+      "quote": "integral",
+      "source_id": "4091c8e1cf40affc3b0e9dd4ff9103485d9b8ef809221b423eef5da2661cd6ff:p1:4091c8e1cf40affc"
+    },
+    "source_quote": "Derivatives and instantaneous rate of change\nFor motion along a line, position x in metres changes with time t in seconds.\nThe derivative of position with respect to time is instantaneous velocity, in m/s.\nIt is the slope of the tangent to the position-time graph. For x(t) = t²,\nthe power rule gives dx/dt = 2t. At 2 seconds the position is 4 m and\nthe velocity is 4 m/s. At 3 seconds the position is 9 m and velocity is 6 m/s.\nPosition itself is not velocity. Dividing position by elapsed time here gives\naverage velocity from zero, not instantaneous velocity.\nAn integral accumulates changes. A mean averages values.\nPosition graph (points on x = t²)    Velocity graph (v = 2t)\nx(m) |                              v(m/s) |\n9    |         *                    6      |         *\n4    |      *                       4      |      *\n1    |   *                          2      |   *\n0    *--1--2--3 t(s)                0      *--1--2--3 t(s)\nBoth graphs start at the origin. The position curve steepens while velocity\nrises along a straight line. Vertical labels on the left are schematic."
+  },
+  "transfer": {
+    "live": true,
+    "state": "INTERVENTION_READY",
+    "application": "Position is velocity so 36 m/s",
+    "terminology": "integral",
+    "clarification": null,
+    "axis": null,
+    "calls": [],
+    "language": "en",
+    "started": 1000,
+    "finished": 1100,
+    "selected": null,
+    "format": null,
+    "active_lesson": null,
+    "lessons": {},
+    "history": [],
+    "generated": true,
+    "seen_signatures": [
+      "sig-1"
+    ],
+    "pair": {
+      "scenario": {
+        "a": 1,
+        "b": 0,
+        "c": 0,
+        "seconds": 6
+      },
+      "concept": "derivative",
+      "application": "A trolley has position x=t² metres. At 6 seconds find its signed velocity and explain.",
+      "terminology": "Which operation gives instantaneous velocity from position versus time? Mean, derivative or integral?",
+      "expected_application": "Evaluate slope 2t to get +12 m/s.",
+      "term": "derivative",
+      "variants": [
+        "derivative",
+        "first derivative",
+        "डेरिवेटिव"
+      ],
+      "misconceptions": {
+        "distance_as_speed": "Position equals velocity"
+      },
+      "rubric": "Application: correct prediction with reason, partial for a correct result with insufficient reasoning, incorrect for an explicit listed misconception. Term: correct equivalent, partial related idea, incorrect wrong term. Otherwise abstain.",
+      "excerpt_id": "4091c8e1cf40affc3b0e9dd4ff9103485d9b8ef809221b423eef5da2661cd6ff:p1:4091c8e1cf40affc",
+      "quote": "Derivatives and instantaneous rate of change\nFor motion along a line, position x in metres changes with time t in seconds.\nThe derivative of position with respect to time is instantaneous velocity, in m/s.\nIt is the slope of the tangent to the position-time graph. For x(t) = t²,\nthe power rule gives dx/dt = 2t. At 2 seconds the position is 4 m and\nthe velocity is 4 m/s. At 3 seconds the position is 9 m and velocity is 6 m/s.\nPosition itself is not velocity. Dividing position by elapsed time here gives\naverage velocity from zero, not instantaneous velocity.\nAn integral accumulates changes. A mean averages values.\nPosition graph (points on x = t²)    Velocity graph (v = 2t)\nx(m) |                              v(m/s) |\n9    |         *                    6      |         *\n4    |      *                       4      |      *\n1    |   *                          2      |   *\n0    *--1--2--3 t(s)                0      *--1--2--3 t(s)\nBoth graphs start at the origin. The position curve steepens while velocity\nrises along a straight line. Vertical labels on the left are schematic."
+    },
+    "finding": {
+      "concept_id": "derivative",
+      "concept": {
+        "score": 0,
+        "misconception": "distance_as_speed"
+      },
+      "terminology": {
+        "score": 0
+      },
+      "outcome": "POSSIBLE_MIXED_GAP",
+      "intervention": "both",
+      "clarification": null,
+      "source_id": "4091c8e1cf40affc3b0e9dd4ff9103485d9b8ef809221b423eef5da2661cd6ff:p1:4091c8e1cf40affc",
+      "policy": {
+        "concept_min": 2,
+        "concept_low": 0,
+        "term_min": 2,
+        "term_low": 0
+      },
+      "provider": "test"
+    },
+    "evidence": {
+      "application": {
+        "status": "incorrect",
+        "quote": "Position is velocity so 36 m/s",
+        "source_id": "4091c8e1cf40affc3b0e9dd4ff9103485d9b8ef809221b423eef5da2661cd6ff:p1:4091c8e1cf40affc",
+        "misconception": "distance_as_speed"
+      },
+      "terminology": {
+        "status": "incorrect",
+        "quote": "integral",
+        "source_id": "4091c8e1cf40affc3b0e9dd4ff9103485d9b8ef809221b423eef5da2661cd6ff:p1:4091c8e1cf40affc"
+      },
+      "source_quote": "Derivatives and instantaneous rate of change\nFor motion along a line, position x in metres changes with time t in seconds.\nThe derivative of position with respect to time is instantaneous velocity, in m/s.\nIt is the slope of the tangent to the position-time graph. For x(t) = t²,\nthe power rule gives dx/dt = 2t. At 2 seconds the position is 4 m and\nthe velocity is 4 m/s. At 3 seconds the position is 9 m and velocity is 6 m/s.\nPosition itself is not velocity. Dividing position by elapsed time here gives\naverage velocity from zero, not instantaneous velocity.\nAn integral accumulates changes. A mean averages values.\nPosition graph (points on x = t²)    Velocity graph (v = 2t)\nx(m) |                              v(m/s) |\n9    |         *                    6      |         *\n4    |      *                       4      |      *\n1    |   *                          2      |   *\n0    *--1--2--3 t(s)                0      *--1--2--3 t(s)\nBoth graphs start at the origin. The position curve steepens while velocity\nrises along a straight line. Vertical labels on the left are schematic."
+    }
+  }
+}

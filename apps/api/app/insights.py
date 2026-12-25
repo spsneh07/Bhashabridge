@@ -6,6 +6,7 @@ from pydantic import Field
 from .adapters import canonicalize_misconception, get_adapter, misconception_in_pair
 from .languages import Language
 from .learning import recommendation
+from .questions import scenario_fingerprint
 from .models import Outcome, Point, Strict
 from .teaching import Choice, Format, is_supported_demo, safe_quote
 from .workflow import Session, State
@@ -176,7 +177,7 @@ def insights(s: Session) -> Insights:
     same_source = demo_match if s.generated or child.generated else child.pair.quote == s.pair.quote
     if (not same_source
             or child is s or not s.pair.scenario or not child.pair.scenario
-            or child.pair.scenario == s.pair.scenario
+            or scenario_fingerprint(child.pair.scenario) == scenario_fingerprint(s.pair.scenario)
             or child.language != s.language
             or any(not x.finding or x.pair.concept != s.pair.concept
                    or x.finding.concept_id != s.pair.concept

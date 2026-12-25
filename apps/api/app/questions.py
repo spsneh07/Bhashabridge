@@ -225,8 +225,8 @@ def is_duplicate(
     return fp is not None and fp in set(seen_scenarios)
 
 
-def validate_dynamic_structure(pair: Pair, *, require_raw_units: bool = True) -> None:
-    """Strict structural, anti-leakage and scientific validation for freshly generated pairs."""
+def validate_dynamic_structure(pair: Pair) -> str:
+    """Validate raw fields before returning a safe application for review and display."""
     app = pair.application.strip()
     if len(app) < 15 or not app.endswith("?"):
         raise Problem(422, "Application prompt must be a concrete question ending with '?'",
@@ -279,117 +279,12 @@ def validate_dynamic_structure(pair: Pair, *, require_raw_units: bool = True) ->
         raise Problem(422, "Terminology options must contain the exact target term exactly once",
                       kind=FailureKind.SCHEMA)
 
-    scenario = pair.scenario
-    if isinstance(scenario, Gradient):
-        vals = list(scenario.concentrations.values())
-        if not scenario.water_passes or scenario.solute_passes or not scenario.equal_pressure:
-            raise Problem(422, "Unsupported gradient conditions", kind=FailureKind.SEMANTIC)
-        if len(vals) != 2 or vals[0] == vals[1] or scenario.prediction() is None:
-            raise Problem(422, "Gradient concentrations must differ with a solvable prediction",
-                          kind=FailureKind.SEMANTIC)
-        low, high = sorted(scenario.concentrations, key=scenario.concentrations.get)
-        n_low = " ".join(low.replace("_", " ").casefold().split())
-        n_high = " ".join(high.replace("_", " ").casefold().split())
-        norm_app = " ".join(app.replace("_", " ").casefold().split())
-        norm_exp = " ".join(expected.replace("_", " ").casefold().split())
-        esc_low, esc_high = re.escape(n_low), re.escape(n_high)
-        missing_labels = [
-            lbl for lbl, esc in ((low, esc_low), (high, esc_high))
-            if not re.search(rf"(?<!\w){esc}(?!\w)", norm_app)
-        ]
-        if missing_labels:
-            detail = f"Gradient application prompt does not match scenario labels (missing: {', '.join(missing_labels)})"
-            logger.warning("dynamic_validation_rejection concept=%s reason=label_mismatch missing=%s", pair.concept, missing_labels)
-            raise Problem(422, detail, kind=FailureKind.SEMANTIC)
-        missing_pcts = [
-            str(pct) for pct in (scenario.concentrations[low], scenario.concentrations[high])
-            if not re.search(rf"(?<!\d){pct}(?!\d)", app)
-        ]
-        if missing_pcts:
-            detail = f"Gradient application prompt does not match scenario concentrations (missing: {', '.join(missing_pcts)})"
-            logger.warning("dynamic_validation_rejection concept=%s reason=concentration_mismatch missing=%s", pair.concept, missing_pcts)
-            raise Problem(422, detail, kind=FailureKind.SEMANTIC)
-        if (
-            "left" not in (n_low, n_high)
-            and "right" not in (n_low, n_high)
-            and re.search(r"\b(?:left|right)\s+side\b|\bleft\s+(?:to|→|->)\s+right\b|\bright\s+(?:to|→|->)\s+left\b", norm_exp)
-        ):
-            raise Problem(422, "Gradient expected answer invents left/right labels not in scenario",
-                          kind=FailureKind.SEMANTIC)
-        forward = re.search(
-            rf"(?<!\w)(?:{esc_low}\s+(?:to|toward|towards|→|->)\s+{esc_high}|(?:to|toward|towards)\s+{esc_high})(?!\w)",
-            norm_exp,
-        )
-        reversed_dir = re.search(
-            rf"(?<!\w){esc_high}\s+(?:to|toward|towards|→|->)\s+{esc_low}(?!\w)",
-            norm_exp,
-        )
-        if reversed_dir or not forward:
-            raise Problem(422, "Gradient expected answer must state the correct scenario label direction",
-                          kind=FailureKind.SEMANTIC)
-        if re.search(
-            r"\b(?:toward|towards|to)\s+(?:the\s+)?(?:lower\s+sugar|less\s+sugary|more\s+dilute|lower\s+concentration)\b"
-            r"|\bsugar\s+(?:crosses|moves\s+across|passes\s+through)\b",
-            norm_exp,
-        ):
-            raise Problem(422, "Gradient expected answer contains a contradictory osmosis explanation",
-                          kind=FailureKind.SEMANTIC)
-    elif isinstance(scenario, Motion):
-        if (scenario.a == 0 and scenario.b == 0) or not 1 <= scenario.seconds <= 20:
-            raise Problem(422, "Motion scenario parameters out of supported range",
-                          kind=FailureKind.SEMANTIC)
-        pred = scenario.prediction()
-        if pred is None:
-            raise Problem(422, "Motion scenario has no solvable prediction", kind=FailureKind.SEMANTIC)
-        if re.search(rf"(?<![\w.])[+-]?{re.escape(pred)}\s*m\s*/\s*s\b", app, re.I):
-            raise Problem(422, "Application prompt leaks predicted velocity", kind=FailureKind.SEMANTIC)
-        if scenario.a != 0 and not re.search(r"t\s*(?:²|\^2)", app):
-            raise Problem(422, "Motion application prompt is missing the quadratic exponent (t²)",
-                          kind=FailureKind.SEMANTIC)
-        norm_app = app.replace("−", "-")
-        # Verify displayed quadratic (a), linear (b) and constant (c) coefficients match scenario.
-        if scenario.a != 0:
-            q_match = re.search(r"(?<![\w.])([+-]?\s*\d*)\s*\*?\s*t\s*(?:²|\^2)", norm_app)
-            if q_match:
-                raw_a = q_match.group(1).replace(" ", "")
-                parsed_a = 1 if raw_a in ("", "+") else -1 if raw_a == "-" else int(raw_a)
-                if parsed_a != scenario.a:
-                    raise Problem(422, "Motion application quadratic coefficient does not match scenario",
-                                  kind=FailureKind.SEMANTIC)
-        if scenario.b != 0:
-            sign_b = r"\+" if scenario.b > 0 else r"-"
-            b_pat = (
-                rf"(?:{sign_b})\s*t(?!\s*(?:²|\^2)|[a-zA-Z0-9])"
-                if abs(scenario.b) == 1
-                else rf"(?:{sign_b})\s*{abs(scenario.b)}\s*\*?\s*t(?!\s*(?:²|\^2)|[a-zA-Z0-9])"
-            )
-            if scenario.b > 0 and scenario.a == 0:
-                b_pat = (
-                    r"(?<![\w.])(?:\+\s*)?t(?!\s*(?:²|\^2)|[a-zA-Z0-9])"
-                    if scenario.b == 1
-                    else rf"(?<![\w.])(?:\+\s*)?{scenario.b}\s*\*?\s*t(?!\s*(?:²|\^2)|[a-zA-Z0-9])"
-                )
-            if not re.search(b_pat, norm_app):
-                raise Problem(422, "Motion application linear coefficient does not match scenario",
-                              kind=FailureKind.SEMANTIC)
-        if scenario.c != 0:
-            sign_c = r"\+" if scenario.c > 0 else r"-"
-            if not re.search(rf"{sign_c}\s*{abs(scenario.c)}(?!\s*(?:\*?\s*t|\d|s\b|sec|second))", norm_app, re.I):
-                raise Problem(422, "Motion application constant term does not match scenario",
-                              kind=FailureKind.SEMANTIC)
-        if not re.search(rf"(?<!\d){scenario.seconds}(?!\d)", app):
-            raise Problem(422, "Motion application prompt does not match scenario time",
-                          kind=FailureKind.SEMANTIC)
-        norm_exp = expected.replace("−", "-")
-        if not re.search(rf"(?<![\w.])[+]?{re.escape(pred)}\b", norm_exp):
-            raise Problem(422, "Motion expected answer does not match calculated velocity",
-                          kind=FailureKind.SEMANTIC)
-        if re.search(r"\b(?:km\s*/\s*h|mph|cm\s*/\s*s|m\s*/\s*s\s*(?:²|\^2))\b", norm_exp, re.I):
-            raise Problem(422, "Motion expected answer has incorrect velocity units",
-                          kind=FailureKind.SEMANTIC)
-        if require_raw_units and not re.search(r"\b(?:m\s*/\s*s|m\s*s(?:⁻¹|\^-1|-1)|metres per second|meters per second)\b", norm_exp, re.I):
-            raise Problem(422, "Motion expected answer is missing velocity units",
-                          kind=FailureKind.SEMANTIC)
+    from .adapters import adapter_for_scenario, get_adapter
+    adapter = adapter_for_scenario(pair.scenario)
+    selected = get_adapter(pair.concept)
+    if selected and adapter is not selected:
+        raise Problem(422, "Scenario does not match concept", kind=FailureKind.SEMANTIC)
+    return adapter.validated_application(pair) if adapter else app
 
 
 def _fresh_task(extra_note: str = "") -> str:
@@ -487,9 +382,9 @@ def generate_fresh(
                 "CRITICAL: Copy `required_scenario` EXACTLY into `scenario` without changing any "
                 "label, concentration, coefficient, condition, or time. "
                 "For Gradient, use BOTH exact labels from `required_scenario.concentrations` verbatim "
-                "in `application` and `expected_application` (never substitute left/right). "
-                "For Motion, write the exact equation coefficients and `seconds` using proper Unicode "
-                "superscript ² (never control characters)."
+                "in `application` and `expected_application` (never substitute left/right). Use LABEL (N% sugar) for each side. "
+                "For Motion, use x(t) = a*t² + b*t + c and ask at N seconds. Use proper Unicode "
+                "superscript ² (never control characters). Copy authoritative_answer exactly as expected_application. "
             )
         if extra_instruction:
             note_parts.append(extra_instruction)
@@ -517,15 +412,15 @@ def generate_fresh(
                     kind=FailureKind.SEMANTIC,
                 )
             check(pair, page, concept)
-            # When an adapter supplies an authoritative canonical key with exact m/s units,
-            # allow omitting units in the redundant raw key while STILL strictly rejecting
-            # incorrect units (km/h, m/s², etc.), wrong values, wrong signs or mutations.
-            raw_adapter = adapter_for_scenario(pair.scenario)
-            has_canonical = (
-                raw_adapter is not None
-                and raw_adapter.canonical_expected_application(pair.scenario) is not None
-            )
-            validate_dynamic_structure(pair, require_raw_units=not has_canonical)
+            if required_scenario is not None:
+                pair = pair.model_copy(update={"scenario": required_scenario})
+            application = validate_dynamic_structure(pair)
+            adapter = adapter_for_scenario(pair.scenario)
+            if adapter:
+                canonical = adapter.canonical_expected_application(pair.scenario)
+                pair = pair.model_copy(update={"application": application,
+                                               "expected_application": canonical or pair.expected_application})
+                check(pair, page, concept)
             if is_duplicate(pair, seen_sigs, seen_scens):
                 raise Problem(
                     422,
@@ -535,14 +430,6 @@ def generate_fresh(
         except Problem as exc:
             last_error = exc
             continue
-
-        # Canonicalize expected_application strictly AFTER validating the raw generated
-        # question and answer key against the typed scenario (never mask bad outputs).
-        adapter = adapter_for_scenario(pair.scenario)
-        if adapter is not None:
-            canonical = adapter.canonical_expected_application(pair.scenario)
-            if canonical is not None:
-                pair = pair.model_copy(update={"expected_application": canonical})
 
         review = ai.ask(
             "Independently verify every claim and expected answer against the quote "
@@ -563,7 +450,6 @@ def generate_fresh(
             )
             continue
 
-        check(pair, page, concept)
         return pair
 
     if last_error is not None:

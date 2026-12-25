@@ -106,3 +106,12 @@ One authorized synthetic Hindi Biology BridgeCheck on 5cfbde8 failed during appl
 ## Dec 23 - BUG-004 recovery mitigation (P1, open)
 
 BridgeCheck and BridgeBack reread saved progress on explicit evaluation retry. Only the same pending assessment with both answers locked can retry. A completed result renders directly. A failed read blocks evaluation. English, Hindi and Hinglish guidance covers timeouts, outages and quota limits. Upstream availability still requires authorized live verification.
+
+## Dec 25 — Batch A, fixed offline against 770db07
+
+- BUG-019. Story Mode and average-velocity feedback use displacement divided by elapsed time. The sign of the quadratic coefficient determines whether the slope increases or decreases.
+- BUG-020. Fresh gradient applications must bind each label to its own percentage. Raw answers giving percentages must preserve the same associations.
+- BUG-021. Fresh motion applications must match the full polynomial and explicit evaluation time. Raw keys must include the correct signed velocity with units before canonicalization. This supersedes the BUG-013 missing-unit allowance.
+- BUG-022. Adapters check prediction leaks and render fresh application questions from typed givens before semantic review and localization. The generated terminology item and source trace remain intact.
+
+See apps/api/tests/test_batch_a.py. All 16 sampled motions are covered in English, Hindi and Hinglish. Provider acceptance of the stricter raw formats remains unverified.

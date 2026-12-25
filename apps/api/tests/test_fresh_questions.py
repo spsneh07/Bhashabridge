@@ -90,7 +90,7 @@ def _math_pair(*, a=2, b=0, c=0, seconds=4, app_text=None, expected=None):
         application=app_text
         or f"A runner moves along x={a}t² metres in t seconds. How fast is the runner moving at {seconds} seconds and why?",
         terminology="Which concept gives instantaneous rate of change? A) derivative B) integral C) mean",
-        expected_application=expected or f"Rate is {2*a}t, giving +{pred} m/s at {seconds} s.",
+        expected_application=expected or f"Derivative gives {pred} m/s at {seconds} s.",
         term="derivative",
         variants=["derivative", "first derivative"],
         misconceptions={

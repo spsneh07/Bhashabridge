@@ -200,3 +200,7 @@ unexplained. See [PHASE4G.md](PHASE4G.md) and
 [MVP_ACCEPTANCE_CROSSWALK.md](MVP_ACCEPTANCE_CROSSWALK.md). No code, tests,
 hosted operations, Gemini calls or deployment were part of this documentation
 update.
+
+## Dec 25 — Audit Batch A
+
+BUG-019 through BUG-022 implemented against 770db07. Fresh BridgeCheck and BridgeBack use adapter validation and deterministic application rendering. No persisted schema changes. Targeted offline checks passed (284). One full backend run passed 657 with 19 Windows temporary-directory setup errors. All 19 passed on isolated retries. No live or hosted verification. Scoring contradictions and localization language drift remain separate audit work.

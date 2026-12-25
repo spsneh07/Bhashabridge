@@ -13,7 +13,7 @@ from typing import Any, Callable, Iterable, Literal
 
 from .content import BIO, DEMOS, MATH
 from .diagrams import Membrane, Tangent
-from .materials import Document
+from .materials import Document, FailureKind, Problem
 from .questions import Gradient, Motion, Pair, RUBRIC
 from .synthetic import PACKS
 
@@ -168,6 +168,7 @@ class ConceptAdapter:
     build_lesson_blocks: Callable[..., tuple[list[tuple[str, str, str, str | None]], dict[str, Any]]]
     build_transfer_pair: Callable[[Pair, str], Pair]
     offline_transfer_verdict: Callable[[Any, str], tuple[str, str | None] | None]
+    validated_application: Callable[[Pair], str]
     canonical_expected_application: Callable[[Any], str | None]
     sample_scenario: Callable[[Iterable[str]], Any]
     misconception_aliases: dict[str, str] = field(default_factory=dict)
@@ -609,6 +610,78 @@ def _osmosis_sample_scenario(exclude_fingerprints: Iterable[str] = (), *, advanc
     return Gradient(concentrations={l1: 2, l2: 9}, water_passes=True, solute_passes=False, equal_pressure=True)
 
 
+def _osmosis_application(pair: Pair) -> str:
+    scenario = pair.scenario
+    app = pair.application
+    expected = pair.expected_application
+    vals = list(scenario.concentrations.values())
+    if not scenario.water_passes or scenario.solute_passes or not scenario.equal_pressure:
+        raise Problem(422, "Unsupported gradient conditions", kind=FailureKind.SEMANTIC)
+    if len(vals) != 2 or vals[0] == vals[1] or scenario.prediction() is None:
+        raise Problem(422, "Gradient concentrations must differ with a solvable prediction",
+                      kind=FailureKind.SEMANTIC)
+    low, high = sorted(scenario.concentrations, key=scenario.concentrations.get)
+    n_low = " ".join(low.replace("_", " ").casefold().split())
+    n_high = " ".join(high.replace("_", " ").casefold().split())
+    norm_app = " ".join(app.replace("_", " ").casefold().split())
+    norm_exp = " ".join(expected.replace("_", " ").casefold().split())
+    esc_low, esc_high = re.escape(n_low), re.escape(n_high)
+    missing_labels = [
+        lbl for lbl, esc in ((low, esc_low), (high, esc_high))
+        if not re.search(rf"(?<!\w){esc}(?!\w)", norm_app)
+    ]
+    if missing_labels:
+        detail = f"Gradient application prompt does not match scenario labels (missing: {', '.join(missing_labels)})"
+        raise Problem(422, detail, kind=FailureKind.SEMANTIC)
+    if not n_low or not n_high or n_low == n_high:
+        raise Problem(422, "Expected two distinct labelled concentrations", kind=FailureKind.SEMANTIC)
+    names = rf"(?:{esc_low}|{esc_high})"
+    if re.search(rf"(?:\b(?:towards?|to|into|from)\s+(?:the\s+)?{names}\b|→|->|"
+                 r"\b(?:higher|lower|more concentrated|more dilute)\b)", norm_app):
+        raise Problem(422, "Application prompt leaks water direction", kind=FailureKind.SEMANTIC)
+    if (
+        "left" not in (n_low, n_high)
+        and "right" not in (n_low, n_high)
+        and re.search(r"\b(?:left|right)\s+side\b|\bleft\s+(?:to|→|->)\s+right\b|\bright\s+(?:to|→|->)\s+left\b", norm_exp)
+    ):
+        raise Problem(422, "Gradient expected answer invents left/right labels not in scenario",
+                      kind=FailureKind.SEMANTIC)
+    forward = re.search(
+        rf"(?<!\w)(?:{esc_low}\s+(?:to|toward|towards|→|->)\s+{esc_high}|(?:to|toward|towards)\s+{esc_high})(?!\w)",
+        norm_exp,
+    )
+    reversed_dir = re.search(
+        rf"(?<!\w){esc_high}\s+(?:to|toward|towards|→|->)\s+{esc_low}(?!\w)",
+        norm_exp,
+    )
+    if reversed_dir or not forward or re.search(rf"\b(?:to|towards?)\s+{esc_low}(?!\w)", norm_exp):
+        raise Problem(422, "Gradient expected answer must state the correct scenario label direction",
+                      kind=FailureKind.SEMANTIC)
+    if re.search(
+        r"\b(?:toward|towards|to)\s+(?:the\s+)?(?:lower\s+sugar|less\s+sugary|more\s+dilute|lower\s+concentration)\b"
+        r"|\bsugar\s+(?:crosses|moves\s+across|passes\s+through)\b",
+        norm_exp,
+    ):
+        raise Problem(422, "Gradient expected answer contains a contradictory osmosis explanation",
+                      kind=FailureKind.SEMANTIC)
+    texts = [norm_app]
+    if re.search(r"%|\bpercent\b", norm_exp):
+        texts.append(norm_exp)
+    for text in texts:
+        if len(re.findall(r"%|\bpercent\b", text)) != 2:
+            raise Problem(422, "Expected exactly two concentrations", kind=FailureKind.SEMANTIC)
+        for label, escaped in ((low, esc_low), (high, esc_high)):
+            binding = (rf"(?<!\w){escaped}(?!\w)\s*(?:(?:has|contains|containing|with|at|is)\s+|[:=(]\s*)?"
+                       rf"{scenario.concentrations[label]}\s*(?:%|percent\b)")
+            if not re.search(binding, text):
+                raise Problem(422, "Gradient label and concentration mismatch", kind=FailureKind.SEMANTIC)
+    givens = " and ".join(f"{_display_side(label)} ({pct}% sugar)" for label, pct in scenario.concentrations.items())
+    question = ("Which way is the net flow of water and why?" if vals[0] % 2
+                else "In which direction will water move overall, and why?")
+    return (f"A membrane separates {givens}. Temperature and pressure are equal on both sides. "
+            f"Only water can cross. {question}")
+
+
 def _osmosis_canonical_expected(scenario: Gradient) -> str | None:
     if not scenario.water_passes:
         return "No net water movement because water cannot cross the membrane."
@@ -740,7 +813,6 @@ def _motion_metrics(scenario: Motion | None) -> tuple[Motion, int, int, int, int
     t = s.seconds
     pos = s.a * t * t + s.b * t + s.c
     vel = 2 * s.a * t + s.b
-    avg_str = f"{pos}/{t} = {pos // t}" if pos % t == 0 else f"{pos}/{t} ≈ {pos / t:.1f}"
     vel_sign = f"+{vel}" if vel > 0 else str(vel)
     if (s.a, s.b, s.c) == (1, 0, 0):
         eq_plain = "x = t²"
@@ -778,8 +850,28 @@ def _motion_metrics(scenario: Motion | None) -> tuple[Motion, int, int, int, int
     return s, t, pos, vel, int(vel > 0), eq_plain, deriv_plain, latex_eq, latex_eval
 
 
+def _average_explanation(s: Motion, language: str) -> str:
+    t = s.seconds
+    displacement = s.a * t * t + s.b * t
+    average = f"{displacement}/{t} = {displacement // t} m/s"
+    change = {
+        1: ("increases", "बढ़ती है", "badhti hai"),
+        -1: ("decreases", "घटती है", "ghatti hai"),
+        0: ("stays constant", "स्थिर रहती है", "constant rehti hai"),
+    }[(s.a > 0) - (s.a < 0)]
+    return _local(
+        language,
+        f"Subtract the initial position ({s.c} m) from the final position. Average velocity is {average}. "
+        f"The slope {change[0]}. Use the tangent for instantaneous velocity.",
+        f"अंतिम स्थिति से आरंभिक स्थिति ({s.c} m) घटाएँ। औसत वेग {average} है। "
+        f"ढाल {change[1]}। तात्कालिक वेग के लिए स्पर्शरेखा देखें।",
+        f"Final position se initial position ({s.c} m) ghatao. Average velocity {average} hai. "
+        f"Slope {change[2]}. Instantaneous velocity ke liye tangent dekho.",
+    )
+
+
 def _derivative_focus_prompts(language: str, scenario: Motion | None = None) -> dict[str, str]:
-    _, t, pos, _, _, _, _, _, _ = _motion_metrics(scenario)
+    s, t, pos, _, _, _, _, _, _ = _motion_metrics(scenario)
     return {
         "distance_as_speed": _local(
             language,
@@ -787,12 +879,7 @@ def _derivative_focus_prompts(language: str, scenario: Motion | None = None) -> 
             f"{t} s पर स्थिति {pos} m है। मीटर जगह बताते हैं। वेग के लिए प्रति सेकंड स्थिति का बदलाव देखें।",
             f"{t} s par position {pos} m hai. Metres jagah batate hain. Velocity ke liye per second position ka change dekhein.",
         ),
-        "average": _local(
-            language,
-            f"Dividing {pos} m by {t} s gives an average from the start. The slope changes, so this average cannot give the final instant’s slope.",
-            f"{pos} m को {t} s से भाग देने पर शुरू से औसत मिलता है। ढाल बदलती है, इसलिए यह औसत आखिरी क्षण की ढाल नहीं देता।",
-            f"{pos} m ko {t} s se divide karne par start se average milta hai. Slope badalti hai, isliye yeh last instant ki slope nahi hai.",
-        ),
+        "average": _average_explanation(s, language),
     }
 
 
@@ -868,7 +955,6 @@ def _derivative_blocks(
     tr = lambda *args: _local(language, *args)
     s, t, pos, vel, is_pos, eq_plain, deriv_plain, latex_eq, latex_eval = _motion_metrics(scenario)
     vel_sign = f"+{vel}" if vel > 0 else str(vel)
-    avg_str = f"{pos}/{t} = {pos // t}" if pos % t == 0 else f"{pos}/{t} ≈ {pos / t:.1f}"
     sign_word = tr(
         "positive" if is_pos else "negative" if vel < 0 else "zero",
         "धनात्मक" if is_pos else "ऋणात्मक" if vel < 0 else "शून्य",
@@ -881,7 +967,7 @@ def _derivative_blocks(
                     setting
                     + tr(
                         f", Arun freezes a cart video at {t} s. The marker reads {pos} m. His partner needs a velocity caption for that frame. Would dividing by the clip length work?",
-                        f" अरुण गाड़ी का वीडियो {t} s पर रोकता है। निशान {pos} m दिखाता है। उसके साथी को इस फ़्रेम पर वेग लिखना है। क्या दूरी को वीडियो के समय से भाग देना सही होगा?",
+                        f" अरुण गाड़ी का वीडियो {t} s पर रोकता है। निशान {pos} m दिखाता है। उसके साथी को इस फ़्रेम पर वेग लिखना है। क्या अंतिम स्थिति को वीडियो की अवधि से भाग देना सही होगा?",
                         f", Arun cart ka video {t} s par rokta hai. Marker {pos} m dikhata hai. Partner ko us frame ki velocity likhni hai. Kya clip ki duration se divide karna sahi hoga?",
                     ),
                     "example",
@@ -890,10 +976,10 @@ def _derivative_blocks(
                 ),
                 (
                     tr(
-                        f"He plots {eq_plain}. The line from the start gives {avg_str} m/s for the whole clip. The curve gets steeper, so he draws a tangent just at the paused frame.",
-                        f"वह {eq_plain} बनाता है। आरंभ से खींची रेखा पूरे वीडियो का औसत {avg_str} m/s देती है। वक्र की ढाल बढ़ती है, इसलिए वह उस क्षण पर स्पर्शरेखा बनाता है।",
-                        f"Woh {eq_plain} plot karta hai. Start se line ka slope {avg_str} m/s poori clip ka average hai. Curve steeper hota hai, toh woh paused frame par tangent banata hai.",
-                    ),
+                        f"He plots {eq_plain}. ",
+                        f"वह {eq_plain} का ग्राफ़ बनाता है। ",
+                        f"Woh {eq_plain} plot karta hai. ",
+                    ) + _average_explanation(s, language),
                     "rule example",
                     "fact",
                     None,
@@ -1036,6 +1122,72 @@ def _derivative_sample_scenario(exclude_fingerprints: Iterable[str] = (), *, adv
     return Motion(a=1, b=2, c=1, seconds=4)
 
 
+def _motion_application(pair: Pair) -> str:
+    s = pair.scenario
+    if (s.a == 0 and s.b == 0) or not 1 <= s.seconds <= 20:
+        raise Problem(422, "Motion scenario parameters out of supported range", kind=FailureKind.SEMANTIC)
+    app = pair.application.replace("−", "-").replace("^2", "²")
+    units = r"(?:m\s*/\s*s|m\s*s(?:⁻¹|\^-1|-1)|metres per second|meters per second)"
+    if re.search(rf"\d\s*{units}", app, re.I):
+        raise Problem(422, "Application prompt leaks velocity", kind=FailureKind.SEMANTIC)
+    equations = list(re.finditer(
+        r"\bx(?:\s*\(\s*t\s*\))?\s*=\s*([+\-0-9t²* \t]+)"
+        r"(?=[,;?)]|\.(?!\d)|\b(?:metres|meters|m|where|and|for|at|in|with)\b)", app, re.I))
+    if len(equations) != 1:
+        raise Problem(422, "Expected one complete motion equation", kind=FailureKind.SEMANTIC)
+    equation = equations[0]
+    if re.search(r"\d\s+\d", equation[1]):
+        raise Problem(422, "Invalid motion coefficient", kind=FailureKind.SEMANTIC)
+    rhs = re.sub(r"\s+", "", equation[1])
+    if s.a and "t²" not in rhs:
+        raise Problem(422, "Motion application is missing the quadratic exponent", kind=FailureKind.SEMANTIC)
+    # Require the whole polynomial, including the absence of unexpected terms.
+    if not re.fullmatch(r"[+-]?(?:\d+\*?)?t²(?:[+-](?:\d+\*?)?t)?(?:[+-]\d+)?|"
+                        r"[+-]?(?:\d+\*?)?t(?:[+-]\d+)?", rhs):
+        raise Problem(422, "Invalid motion polynomial", kind=FailureKind.SEMANTIC)
+    coeff = {"t²": 0, "t": 0, "": 0}
+    for term in re.findall(r"[+-]?[^+-]+", rhs):
+        power = "t²" if term.endswith("t²") else "t" if term.endswith("t") else ""
+        number = term.removesuffix(power).removesuffix("*")
+        coeff[power] = int(number + "1" if number in ("", "+", "-") else number)
+    for power, value, name in (("t²", s.a, "quadratic coefficient"), ("t", s.b, "linear coefficient"),
+                               ("", s.c, "constant term")):
+        if coeff[power] != value:
+            raise Problem(422, f"Motion {name} mismatch", kind=FailureKind.SEMANTIC)
+
+    context = app[:equation.start()] + " " + app[equation.end():]
+    time = rf"\b(?:at\s+(?:time\s+)?(?:t\s*=\s*)?|t\s*=\s*){s.seconds}\s*(?:s|seconds?)\b"
+    context, count = re.subn(time, "", context, flags=re.I)
+    if count != 1:
+        raise Problem(422, "Motion evaluation time mismatch", kind=FailureKind.SEMANTIC)
+    if re.search(r"\d|[=²]|(?:velocity|speed|slope)\s+is\s+(?:positive|negative|zero)\b", context, re.I):
+        raise Problem(422, "Application prompt leaks velocity or adds quantities", kind=FailureKind.SEMANTIC)
+
+    _, t, _, velocity, _, equation_text, derivative, _, _ = _motion_metrics(s)
+    key = pair.expected_application.strip().replace("−", "-")
+    if key != _derivative_canonical_expected(s):
+        if re.search(r"km/h|mph|cm/s|m\s*/\s*s\s*(?:²|\^2|/)", key, re.I):
+            raise Problem(422, "Incorrect velocity units", kind=FailureKind.SEMANTIC)
+        if not re.search(units, key):
+            raise Problem(422, "Missing velocity units", kind=FailureKind.SEMANTIC)
+        prefix = (rf"(?:Derivative gives|Velocity is|v\s*=|Slope at {t} s gives|"
+                  rf"dx/dt = {re.escape(derivative)} gives|Rate is {re.escape(derivative)}, giving)")
+        # Older worked keys can include the equation, derivative and substitution.
+        if "Substituting" in key:
+            substitution = derivative.replace("t", f"({t})")
+            worked = (rf"[a-zA-Z ,]+{re.escape(equation_text)}[a-zA-Z ,]+v = {re.escape(derivative)}\. "
+                      rf"Substituting t = {t} seconds[a-zA-Z ,]+{re.escape(substitution)} = ")
+            key = re.sub("^" + worked, "", key)
+        result = re.fullmatch(rf"(?:{prefix}\s*)?([+-]?\d+)\s*{units}(?: at {t} (?:s|seconds?))?\.?", key)
+        if not result or int(result[1]) != velocity:
+            raise Problem(422, "Motion key does not match calculated velocity", kind=FailureKind.SEMANTIC)
+    if t % 2:
+        return (f"A cart moves along a line. Its position in metres is {equation_text}, with t in seconds. "
+                f"What is its instantaneous velocity at {t} seconds and why?")
+    return (f"A robot travels along a track. Its position in metres is {equation_text}, with t in seconds. "
+            f"At {t} seconds, what velocity should its sensor show at that instant, and why?")
+
+
 def _derivative_canonical_expected(scenario: Motion) -> str | None:
     if scenario.a == 0 and scenario.b == 0:
         return None
@@ -1087,6 +1239,7 @@ ADAPTERS: dict[str, ConceptAdapter] = {
         build_lesson_blocks=_osmosis_blocks,
         build_transfer_pair=_osmosis_transfer,
         offline_transfer_verdict=_osmosis_offline_transfer,
+        validated_application=_osmosis_application,
         canonical_expected_application=_osmosis_canonical_expected,
         sample_scenario=_osmosis_sample_scenario,
     ),
@@ -1116,6 +1269,7 @@ ADAPTERS: dict[str, ConceptAdapter] = {
         build_lesson_blocks=_derivative_blocks,
         build_transfer_pair=_derivative_transfer,
         offline_transfer_verdict=_derivative_offline_transfer,
+        validated_application=_motion_application,
         canonical_expected_application=_derivative_canonical_expected,
         sample_scenario=_derivative_sample_scenario,
         misconception_aliases={

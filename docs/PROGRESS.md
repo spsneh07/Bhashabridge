@@ -279,3 +279,11 @@ Resolved `D-01`, `D-02`, `D-03`, and `D-04` in `apps/api/app/limiting_reactant.p
   - `hi-second`: `Reaction C → D`, `0/2` `POSSIBLE_CONCEPT_GAP` → `PersonaClass (नामांकित चित्र)` → `2/2` `UNDERSTANDING_DEMONSTRATED`, `misconception="no_longer_evidenced"`.
   - `hinglish-tie`: `Reaction E → F`, `0/0` `POSSIBLE_MIXED_GAP` → `PersonaClass (Steps) + TermBridge` → `2/2` `UNDERSTANDING_DEMONSTRATED`, `misconception="no_longer_evidenced"`.
 - **Remaining gates:** Independent closure review of 5D.3E, qualified educator approval of both packets, authorized live Gemini QA across EN/HI/Hinglish, and `BUG-004` upstream reliability. Both subjects remain dev/test-only (`NO-GO` for production activation).
+
+## Dec 25 — Phase 5D.3F: Independent Chemistry Closure & Phase 5D Closeout
+
+Independent read-only audit of `bcc783d` closed `D-01`, `D-02`, `D-03`, and `D-04` with zero confirmed P0–P2 defects. All 48 localized Chemistry templates passed association and leak checks (`0/48` failures). Existing Chromium artifacts (`chem-en-first`, `chem-hi-second`, `chem-hinglish-tie`) confirmed first-reactant limiting (`Reaction A`, `Reaction E`), second-reactant limiting (`Reaction B`, `Reaction D`), and exact tie (`Reaction C`, `Reaction F`) with independent transfers and `insightsState="complete"`. Reused `1060 passed, 0 failed, 0 skipped, 1 warning` backend regression at `bcc783d`.
+
+- **Offline technical status:** **Physics (`ohms_law`) — `GO` (offline technically accepted)**; **Chemistry (`limiting_reactant`) — `GO` (offline technically accepted)**. **Neither is production-approved**; both remain dev/test-only.
+- **Bounded grammar limitations (non-blocking):** `"Neither reactant is in excess."` is not currently matched by `_TIE_CLAIM` (checks `neither ... limiting`); full-word `"32 g/mole"` safely rejects as `contradictory` (`g/mol`, `g mol⁻¹`, `g mol^-1` pass).
+- **Remaining external gates (Production remains `NO-GO`):** Qualified educator sign-off on both review packets, authorized live Gemini QA across EN/HI/Hinglish, `BUG-004` upstream provider reliability, and separate owner approval before removing dev/test-only opt-in gates.

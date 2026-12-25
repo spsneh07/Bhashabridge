@@ -38,3 +38,10 @@ Updated in Phase 5D.2B (`d9fc9b4` baseline). **Normal learner activation remains
 ## Phase 5D.3E Chemistry note
 
 Chemistry now mirrors Physics active-assertion reconciliation using `claims.py`, performs sentence-level tie-disclosure checks before conjunction splitting, blocks direct and relative consumption-order disclosures, and distinguishes molar-mass units (`g/mol`, `g mol⁻¹`) from standalone incompatible mass/volume quantities.
+
+## Phase 5D closeout status (`bcc783d`)
+
+- **Physics (`ohms_law`):** **Offline technically accepted (`GO`)** — dev/test opt-in only, **not production-approved**.
+- **Chemistry (`limiting_reactant`):** **Offline technically accepted (`GO`)** — dev/test opt-in only, **not production-approved**.
+- **Bounded grammar limitations:** Chemistry's `_TIE_CLAIM` matches `neither ... limiting` but not `"Neither reactant is in excess."`; molar-mass allowance covers `g/mol`, `g mol⁻¹`, and `g mol^-1` (full-word `"g/mole"` safely rejects as `contradictory`). Arbitrary natural-language paraphrases remain outside the deterministic grammar.
+- **Production activation:** Remains **`NO-GO`** pending qualified educator review, authorized live Gemini QA across EN/HI/Hinglish, `BUG-004` upstream reliability, and explicit owner approval.

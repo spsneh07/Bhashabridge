@@ -196,6 +196,101 @@
   background: #142b45;
   color: white;
 }
+.stepCounter {
+  display: block;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #08756e;
+  margin-bottom: 6px;
+}
+.stepDeck {
+  display: grid;
+  gap: 12px;
+  margin: 16px 0;
+  padding: 16px;
+  border: 1px solid #d5e3e9;
+  border-radius: 16px;
+  background: #fafdfd;
+}
+.stepDeckHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.stepDeckHeader .stepCounter {
+  margin-bottom: 0;
+}
+.stepToggleBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #075b53;
+  min-height: 36px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid #bcdbd6;
+  background: #fff;
+}
+.stepProgress {
+  height: 5px;
+  border-radius: 999px;
+  background: #e1ecef;
+  overflow: hidden;
+}
+.stepProgress span {
+  display: block;
+  height: 100%;
+  background: #087f78;
+  transition: width 0.2s ease;
+}
+.stepDeckBody section {
+  margin-top: 0;
+}
+.stepDeckControls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 6px;
+}
+.stepDeckControls button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1px solid #c6d7df;
+  background: #fff;
+  color: #142b45;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.stepDeckControls .stepPrimaryBtn {
+  background: #087970;
+  border-color: #087970;
+  color: #fff;
+}
+.stepDeckControls button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.termPracticeActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 8px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .stepProgress span {
+    transition: none;
+  }
+}
 .studio figure img {
   width: 100%;
   border-radius: 16px;

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import katex from "katex";
 import "katex/dist/katex.min.css";
-import { BookOpen } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, Eye, RotateCcw } from "lucide-react";
 import { SourceTrace } from "../check/results";
 import { feedback } from "../check/feedback";
 import type { Lesson, Ref, Support } from "./contracts";
@@ -77,18 +77,173 @@ function Diagram({ lesson, w }: { lesson: Lesson; w: Support }) {
             : t("Enlarge", "बड़ा करें", "Zoom karein")}
         </button>
       </figcaption>
-      <div className="explore">
+      <div
+        className="explore"
+        role="group"
+        aria-label={t("Diagram labels", "चित्र के लेबल", "Diagram labels")}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowRight") {
+            e.preventDefault();
+            choose((s) => (s + 1) % facts.length);
+          } else if (e.key === "ArrowLeft") {
+            e.preventDefault();
+            choose((s) => (s - 1 + facts.length) % facts.length);
+          }
+        }}
+      >
         {facts.map((b, i) => (
-          <button key={i} aria-pressed={step === i} onClick={() => choose(i)}>
+          <button key={i} type="button" aria-pressed={step === i} onClick={() => choose(i)}>
             {lesson.labels?.[i] ?? b.text.split(" ").slice(0, 4).join(" ")}
           </button>
         ))}
       </div>
       <div aria-live="polite" className="insight">
+        <span className="stepCounter">
+          {t(`Label ${step + 1} of ${facts.length}`, `संकेत ${step + 1} / ${facts.length}`, `Label ${step + 1} / ${facts.length}`)}
+        </span>
         {facts[step].text}
         {facts[step].math && <Equation math={facts[step].math} />}
       </div>
     </figure>
+  );
+}
+
+export function ProgressiveBlocks({
+  blocks,
+  term,
+  mode,
+  language,
+  renderEquation,
+}: {
+  blocks: Lesson["blocks"];
+  term: string;
+  mode: Lesson["mode"];
+  language: Support["language"];
+  renderEquation?: (math: string) => React.ReactNode;
+}) {
+  const { t } = feedback(language);
+  const [index, setIndex] = useState(0);
+  const [showAll, setShowAll] = useState(false);
+  const total = blocks.length;
+  const visible = showAll ? blocks : [blocks[Math.min(index, total - 1)]];
+
+  if (total <= 1) {
+    return (
+      <div className={mode === "steps" ? "numbered" : ""}>
+        {blocks.map((b, i) => (
+          <section className={b.kind} key={i}>
+            <p>
+              {b.text.split(term).map((part, j) => (
+                <span key={j}>
+                  {j > 0 && <mark>{term}</mark>}
+                  {part}
+                </span>
+              ))}
+            </p>
+            {b.math && renderEquation?.(b.math)}
+          </section>
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className="stepDeck"
+      aria-label={
+        mode === "story"
+          ? t("Guided story steps", "क्रमिक कहानी चरण", "Guided story steps")
+          : t("Guided reasoning steps", "क्रमिक तर्क चरण", "Guided reasoning steps")
+      }
+      onKeyDown={(e) => {
+        if (showAll) return;
+        if (e.key === "ArrowRight" && index < total - 1) {
+          e.preventDefault();
+          setIndex((i) => i + 1);
+        } else if (e.key === "ArrowLeft" && index > 0) {
+          e.preventDefault();
+          setIndex((i) => i - 1);
+        }
+      }}
+    >
+      <div className="stepDeckHeader">
+        <span className="stepCounter">
+          {showAll
+            ? t(`All ${total} steps`, `सभी ${total} चरण`, `Sabhi ${total} steps`)
+            : t(`Step ${index + 1} of ${total}`, `चरण ${index + 1} / ${total}`, `Step ${index + 1} / ${total}`)}
+        </span>
+        <button
+          type="button"
+          className="stepToggleBtn"
+          aria-pressed={showAll}
+          onClick={() => setShowAll((v) => !v)}
+        >
+          <Eye size={14} aria-hidden="true" />
+          {showAll
+            ? t("Step-by-step", "एक-एक चरण", "Step-by-step")
+            : t("Show all", "सभी दिखाएँ", "Sab dikhayein")}
+        </button>
+      </div>
+      {!showAll && (
+        <div className="stepProgress" aria-hidden="true">
+          <span style={{ width: `${((index + 1) / total) * 100}%` }} />
+        </div>
+      )}
+      <div className={mode === "steps" ? "numbered stepDeckBody" : "stepDeckBody"} aria-live="polite">
+        {visible.map((b, i) => {
+          const actualIndex = showAll ? i : index;
+          return (
+            <section className={b.kind} key={actualIndex}>
+              {b.kind === "illustration" ? (
+                <strong>
+                  {t("Illustrative scene", "काल्पनिक दृश्य", "Example scene")}
+                </strong>
+              ) : mode === "story" && actualIndex === 1 ? (
+                <strong>
+                  {t("How the science works", "वैज्ञानिक संबंध", "Science se connection")}
+                </strong>
+              ) : null}
+              <p>
+                {b.text.split(term).map((part, j) => (
+                  <span key={j}>
+                    {j > 0 && <mark>{term}</mark>}
+                    {part}
+                  </span>
+                ))}
+              </p>
+              {b.math && renderEquation?.(b.math)}
+            </section>
+          );
+        })}
+      </div>
+      {!showAll && (
+        <div className="stepDeckControls">
+          <button
+            type="button"
+            disabled={index === 0}
+            onClick={() => setIndex((i) => Math.max(0, i - 1))}
+          >
+            <ArrowLeft size={15} aria-hidden="true" />
+            {t("Previous", "पिछला", "Pichhla")}
+          </button>
+          {index < total - 1 ? (
+            <button
+              type="button"
+              className="stepPrimaryBtn"
+              onClick={() => setIndex((i) => Math.min(total - 1, i + 1))}
+            >
+              {t("Next step", "अगला चरण", "Agla step")}
+              <ArrowRight size={15} aria-hidden="true" />
+            </button>
+          ) : (
+            <button type="button" onClick={() => setIndex(0)}>
+              <RotateCcw size={15} aria-hidden="true" />
+              {t("Replay", "दोबारा देखें", "Replay")}
+            </button>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 export function Content({
@@ -214,34 +369,13 @@ export function Content({
           {l.visual ? (
             <Diagram lesson={l} w={w} />
           ) : (
-            <div className={l.mode === "steps" ? "numbered" : ""}>
-              {l.blocks.map((b, i) => (
-                <section className={b.kind} key={i}>
-                  {b.kind === "illustration" ? (
-                    <strong>
-                      {t("Illustrative scene", "काल्पनिक दृश्य", "Example scene")}
-                    </strong>
-                  ) : l.mode === "story" && i === 1 ? (
-                    <strong>
-                      {t(
-                        "How the science works",
-                        "वैज्ञानिक संबंध",
-                        "Science se connection",
-                      )}
-                    </strong>
-                  ) : null}
-                  <p>
-                    {b.text.split(w.term).map((part, j) => (
-                      <span key={j}>
-                        {j > 0 && <mark>{w.term}</mark>}
-                        {part}
-                      </span>
-                    ))}
-                  </p>
-                  {b.math && <Equation math={b.math} />}
-                </section>
-              ))}
-            </div>
+            <ProgressiveBlocks
+              blocks={l.blocks}
+              term={w.term}
+              mode={l.mode}
+              language={w.language}
+              renderEquation={(math) => <Equation math={math} />}
+            />
           )}
           {l.example && <p className="worked">{l.example}</p>}
           {l.mode === "steps" && summary && (
@@ -366,16 +500,33 @@ export function Content({
             </label>
           )}
           {cover && (
-            <button
-              disabled={!draft.trim()}
-              onClick={() => setPractice("review")}
-            >
-              {t(
-                "Submit and compare",
-                "उत्तर देकर तुलना करें",
-                "Submit aur compare karein",
-              )}
-            </button>
+            <div className="termPracticeActions">
+              <button
+                type="button"
+                disabled={!draft.trim()}
+                onClick={() => setPractice("review")}
+              >
+                {t(
+                  "Submit and compare",
+                  "उत्तर देकर तुलना करें",
+                  "Submit aur compare karein",
+                )}
+              </button>
+            </div>
+          )}
+          {practice === "review" && term && (
+            <div className="termPracticeActions">
+              <button
+                type="button"
+                onClick={() => {
+                  write("");
+                  setPractice("recall");
+                }}
+              >
+                <RotateCcw size={14} aria-hidden="true" />
+                {t("Try again", "फिर कोशिश करें", "Dobara try karein")}
+              </button>
+            </div>
           )}
         </section>
       )}

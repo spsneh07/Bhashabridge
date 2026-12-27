@@ -144,6 +144,7 @@
   color: #142b45;
   font-size: clamp(28px, 3.2vw, 38px);
   line-height: 1.15;
+  scroll-margin-top: 96px;
 }
 
 .offline-stage-heading > p:last-child {
@@ -531,6 +532,78 @@
 
 .offline-candidate-badge strong {
   color: #7c4a00;
+}
+
+.offline-step-deck {
+  display: grid;
+  gap: 10px;
+  margin-top: 8px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid #d5e3e9;
+  background: #f8fcfc;
+}
+
+.offline-step-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 750;
+  color: #08756e;
+}
+
+.offline-step-dots {
+  display: flex;
+  gap: 6px;
+}
+
+.offline-step-dots span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #cbe0df;
+}
+
+.offline-step-dots span.is-active {
+  background: #087970;
+  width: 20px;
+  border-radius: 999px;
+}
+
+.offline-step-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.offline-chip.is-primary {
+  background: #087970;
+  border-color: #087970;
+  color: #fff;
+}
+
+.offline-chip:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.offline-recall-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px dashed #8bc2bb;
+  background: #f1faf8;
+}
+
+.offline-recall-card p {
+  margin: 4px 0 0;
+  color: #142b45;
+  font-size: 14px;
 }
 
 @media (max-width: 700px) {

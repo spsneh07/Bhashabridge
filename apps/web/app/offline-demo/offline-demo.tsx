@@ -382,11 +382,14 @@ function OfflineLesson({
   term: string;
 }) {
   const { t } = feedback(language);
+  const [stepIdx, setStepIdx] = useState(0);
+  const [revealed, setRevealed] = useState(false);
   const [open, setOpen] = useState<Record<LessonControl, boolean>>({
     definition: false,
     worked: true,
     terms: false,
   });
+  const totalSteps = lesson.paragraphs.length;
   const sections: {
     id: LessonControl;
     title: string;
@@ -428,9 +431,95 @@ function OfflineLesson({
       <div className="offline-story">
         <p className="offline-kicker">{lesson.kicker}</p>
         <h2 id="offline-story-title" dir="auto">{lesson.title}</h2>
-        {lesson.paragraphs.map((paragraph, idx) => (
-          <p key={idx} dir="auto">{paragraph}</p>
-        ))}
+        {totalSteps > 1 ? (
+          <div className="offline-step-deck">
+            <div className="offline-step-meta">
+              <span>
+                {t(
+                  `Part ${stepIdx + 1} of ${totalSteps}`,
+                  `भाग ${stepIdx + 1} / ${totalSteps}`,
+                  `Part ${stepIdx + 1} / ${totalSteps}`,
+                )}
+              </span>
+              <div className="offline-step-dots" aria-hidden="true">
+                {lesson.paragraphs.map((_, idx) => (
+                  <span
+                    key={idx}
+                    className={idx === stepIdx ? "is-active" : undefined}
+                  />
+                ))}
+              </div>
+            </div>
+            <p dir="auto" aria-live="polite">
+              {lesson.paragraphs[Math.min(stepIdx, totalSteps - 1)]}
+            </p>
+            <div className="offline-step-actions">
+              <button
+                type="button"
+                className="offline-chip"
+                disabled={stepIdx === 0}
+                onClick={() => setStepIdx((i) => Math.max(0, i - 1))}
+              >
+                <ArrowLeft size={14} aria-hidden="true" />
+                {t("Previous", "पिछला", "Pichhla")}
+              </button>
+              {stepIdx < totalSteps - 1 ? (
+                <button
+                  type="button"
+                  className="offline-chip is-primary"
+                  onClick={() => setStepIdx((i) => Math.min(totalSteps - 1, i + 1))}
+                >
+                  {t("Next part", "अगला भाग", "Agla part")}
+                  <ArrowRight size={14} aria-hidden="true" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="offline-chip"
+                  onClick={() => setStepIdx(0)}
+                >
+                  <RotateCcw size={14} aria-hidden="true" />
+                  {t("Replay", "दोबारा देखें", "Replay")}
+                </button>
+              )}
+            </div>
+          </div>
+        ) : (
+          lesson.paragraphs.map((paragraph, idx) => (
+            <p key={idx} dir="auto">{paragraph}</p>
+          ))
+        )}
+      </div>
+
+      <div className="offline-recall-card" aria-label={t("Quick term recall", "त्वरित शब्द अभ्यास", "Quick term recall")}>
+        <div>
+          <span className="offline-control-label">
+            {t("Recall before reveal · local only", "पहले याद करें, फिर देखें · केवल स्थानीय", "Pehle yaad karein, phir dekhein · local only")}
+          </span>
+          <p>
+            {revealed
+              ? t(
+                  `English technical term: ${term}`,
+                  `अंग्रेज़ी तकनीकी शब्द: ${term}`,
+                  `English technical term: ${term}`,
+                )
+              : t(
+                  "Before opening BridgeBack, can you name the English technical term for this idea?",
+                  "BridgeBack खोलने से पहले, क्या आप इस विचार का अंग्रेज़ी तकनीकी शब्द याद कर सकते हैं?",
+                  "BridgeBack kholne se pehle, kya aap is idea ka English technical term yaad kar sakte hain?",
+                )}
+          </p>
+        </div>
+        <button
+          type="button"
+          className="offline-chip"
+          aria-expanded={revealed}
+          onClick={() => setRevealed((r) => !r)}
+        >
+          {revealed
+            ? t("Hide term", "शब्द छिपाएँ", "Term chhipayein")
+            : t("Reveal term", "शब्द देखें", "Term dekhein")}
+        </button>
       </div>
 
       <div

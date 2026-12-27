@@ -333,3 +333,17 @@ Modernized the frontend visual layer against `152ea41` while retaining the teal 
   - Frontend `typecheck`, `lint`, and `next build --webpack`: **passed (exit 0)**.
   - Playwright `tests/offline-demo.spec.ts`: **`4 passed (4.3s)`**.
   - Before/after screenshots captured in `.runtime/phase5e5/{before,after}/` across `/`, `/learn`, and `/offline-demo` at `1440px` and `390px` — **zero horizontal overflow (`scrollWidth === viewport`)** on all 6 captures.
+
+
+## Dec 27 — Phase 5E.6: Interactive Guided Learning Experience
+
+Introduced reusable progressive guided learning interactions across both the lesson workspace (`apps/web/app/learn/lesson/`) and the offline synthetic walkthrough (`apps/web/app/offline-demo/`). Zero backend changes, zero new dependencies, zero Gemini calls, zero hosted writes, and unchanged scoring/assessment/production gates.
+
+- **`ProgressiveBlocks` (`content.tsx`, `lesson.css`):** Reusable keyboard-accessible stepper (`ArrowLeft` / `ArrowRight`, `Previous` / `Next step` / `Replay`, progress bar, `Step X of N`, and `Show all` toggle) for `story` and `steps` modes — reducing text density while preserving full readability.
+- **`Diagram` (`content.tsx`):** Added `ArrowLeft` / `ArrowRight` keyboard cycling across label annotations and a localized `Label X of N` counter.
+- **`TermBridge` recall-before-reveal (`content.tsx`):** Added a `Try again` control on `practice === "review"` for repeated local-only recall attempts without altering grading or persistence.
+- **Offline walkthrough (`offline-demo.tsx`, `offline-demo.css`):** Added progressive `Part X of N` narrative stepper (`Previous`/`Next part`/`Replay` with pill dot indicator), localized `Recall before reveal · local only` flashcard (`Reveal term` / `Hide term` masking the target term until clicked), and `scroll-margin-top: 96px` on stage headings for clean scroll jumps below the sticky header.
+- **Verification:**
+  - Frontend `typecheck`, `lint`, and `next build --webpack`: **passed (exit 0)**.
+  - Playwright `tests/offline-demo.spec.ts`: **`4 passed (4.8s)`**.
+  - Interactive Chrome verification (`.runtime/phase5e6/`): EN step deck + `Reveal term`/`Hide term` + `Replay`, Hindi Physics `भाग 1 / 2` at **`390px` (`scrollW === 390`)**, and Hinglish Chemistry recall card — **all `PASS`**.

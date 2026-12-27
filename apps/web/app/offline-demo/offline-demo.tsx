@@ -399,6 +399,12 @@ function OfflineLesson({
     terms: isTermOnly,
   });
   const totalSteps = lesson.paragraphs.length;
+  const concealTerm = isTermOnly && !revealed;
+  const maskTerm = (text: string) => {
+    if (!concealTerm) return text;
+    const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return text.replace(new RegExp(escaped, "gi"), "_____");
+  };
   const sections: {
     id: LessonControl;
     title: string;
@@ -410,18 +416,20 @@ function OfflineLesson({
           title: t("Related terms", "संबंधित शब्द", "Related terms"),
           content: (
             <ul className="offline-terms">
-              {lesson.terms.map(([name, desc]) => (
-                <li key={name} dir="auto">
-                  <strong>{name}:</strong> {desc}
-                </li>
-              ))}
+              {lesson.terms
+                .filter(([name]) => !concealTerm || !name.toLowerCase().includes(term.toLowerCase()))
+                .map(([name, desc]) => (
+                  <li key={name} dir="auto">
+                    <strong>{name}:</strong> {maskTerm(desc)}
+                  </li>
+                ))}
             </ul>
           ),
         },
         {
           id: "definition",
           title: t("Definition", "परिभाषा", "Definition"),
-          content: <p dir="auto">{lesson.definition}</p>,
+          content: <p dir="auto">{maskTerm(lesson.definition)}</p>,
         },
       ]
     : [
@@ -471,7 +479,9 @@ function OfflineLesson({
         </p>
         <h2 id="offline-story-title" dir="auto">
           {isTermOnly
-            ? t(`Target English term: ${term}`, `अंग्रेज़ी तकनीकी शब्द: ${term}`, `Target English term: ${term}`)
+            ? revealed
+              ? t(`English technical term: ${term}`, `अंग्रेज़ी तकनीकी शब्द: ${term}`, `English technical term: ${term}`)
+              : t("Identify the English technical term", "अंग्रेज़ी तकनीकी शब्द पहचानें", "English technical term pehchanein")
             : lesson.title}
         </h2>
         {!isTermOnly &&
@@ -480,17 +490,88 @@ function OfflineLesson({
               {topic === "osmosis" && <OsmosisSimulation language={language} />}
               {topic === "derivative" && <DerivativeSimulation language={language} />}
               {topic === "ohms_law" && (
-                <svg className="sim-svg" viewBox="0 0 380 120" role="img" aria-label={t("Ohm's law circuit relationship V equals I times R", "ओम का नियम परिपथ संबंध V = I × R", "Ohm's law circuit relationship V = I × R")}>
-                  <rect x="20" y="20" width="340" height="80" rx="14" fill="#eefaf6" stroke="#087f78" strokeWidth="2" />
-                  <text x="190" y="54" textAnchor="middle" fill="#10243b" fontSize="18" fontWeight="800">V = I × R</text>
-                  <text x="190" y="78" textAnchor="middle" fill="#42566b" fontSize="12" fontWeight="600">I = V / R   ·   R = V / I   (constant T)</text>
+                <svg
+                  className="sim-svg"
+                  data-testid="visual-ohms-law"
+                  viewBox="0 0 380 176"
+                  role="img"
+                  aria-label={t(
+                    "Closed circuit practice example: 15 V voltage source connected to a 3 Ω resistor, driving current I = V / R = 15 / 3 = 5 A clockwise.",
+                    "बंद परिपथ अभ्यास उदाहरण: 15 V वोल्टता स्रोत 3 Ω प्रतिरोधक से जुड़ा है, जिससे I = V / R = 15 / 3 = 5 A धारा बहती है।",
+                    "Closed circuit practice example: 15 V voltage source 3 Ω resistor se juda hai, isse I = V / R = 15 / 3 = 5 A current behta hai.",
+                  )}
+                >
+                  {/* Closed wire loop */}
+                  <rect x="64" y="34" width="252" height="106" rx="14" fill="none" stroke="#10243b" strokeWidth="3" />
+                  {/* Voltage source (left side) */}
+                  <rect x="44" y="64" width="40" height="46" rx="8" fill="#e6f6f2" stroke="#087f78" strokeWidth="2.5" />
+                  <line x1="54" y1="80" x2="74" y2="80" stroke="#075b53" strokeWidth="3" />
+                  <line x1="58" y1="92" x2="70" y2="92" stroke="#075b53" strokeWidth="3" />
+                  <rect x="34" y="42" width="60" height="17" rx="4" fill="#fff" />
+                  <text x="64" y="54" textAnchor="middle" fill="#075b53" fontSize="11" fontWeight="700">V = 15 V</text>
+                  <rect x="36" y="114" width="56" height="16" rx="4" fill="#fff" />
+                  <text x="64" y="126" textAnchor="middle" fill="#42566b" fontSize="10" fontWeight="600">
+                    {t("Source", "स्रोत", "Source")}
+                  </text>
+                  {/* Resistor (right side) */}
+                  <rect x="294" y="64" width="44" height="46" rx="8" fill="#fff4df" stroke="#c98110" strokeWidth="2.5" />
+                  <polyline points="304,74 328,79 304,86 328,93 304,100" fill="none" stroke="#8a5200" strokeWidth="2.5" strokeLinejoin="round" />
+                  <rect x="286" y="42" width="60" height="17" rx="4" fill="#fff" />
+                  <text x="316" y="54" textAnchor="middle" fill="#8a5200" fontSize="11" fontWeight="700">R = 3 Ω</text>
+                  <rect x="284" y="114" width="64" height="16" rx="4" fill="#fff" />
+                  <text x="316" y="126" textAnchor="middle" fill="#42566b" fontSize="10" fontWeight="600">
+                    {t("Resistor", "प्रतिरोधक", "Resistor")}
+                  </text>
+                  {/* Current direction arrow (top wire) */}
+                  <line x1="145" y1="22" x2="230" y2="22" stroke="#087f78" strokeWidth="3" strokeLinecap="round" />
+                  <polygon points="236,22 224,16 224,28" fill="#087f78" />
+                  <text x="190" y="14" textAnchor="middle" fill="#075b53" fontSize="11.5" fontWeight="750">
+                    {t("Current I = V / R = 5 A", "धारा I = V / R = 5 A", "Current I = V / R = 5 A")}
+                  </text>
+                  {/* Center practice note */}
+                  <text x="190" y="84" textAnchor="middle" fill="#10243b" fontSize="13.5" fontWeight="800">V = I × R</text>
+                  <text x="190" y="102" textAnchor="middle" fill="#42566b" fontSize="10.5" fontWeight="600">
+                    {t("Practice circuit · constant T", "अभ्यास परिपथ · स्थिर ताप", "Practice circuit · constant T")}
+                  </text>
+                  <text x="190" y="162" textAnchor="middle" fill="#42566b" fontSize="10.5" fontWeight="600">
+                    {t("I = 15 V ÷ 3 Ω = 5 A  (not 15 × 3)", "I = 15 V ÷ 3 Ω = 5 A  (15 × 3 नहीं)", "I = 15 V ÷ 3 Ω = 5 A  (15 × 3 nahi)")}
+                  </text>
                 </svg>
               )}
               {topic === "limiting_reactant" && (
-                <svg className="sim-svg" viewBox="0 0 380 120" role="img" aria-label={t("Compare moles divided by stoichiometric coefficient", "मोल बटा गुणांक अनुपात की तुलना करें", "Moles divided by coefficient ratio compare karein")}>
-                  <rect x="20" y="20" width="340" height="80" rx="14" fill="#eefaf6" stroke="#087f78" strokeWidth="2" />
-                  <text x="190" y="54" textAnchor="middle" fill="#10243b" fontSize="16" fontWeight="800">moles ÷ coefficient</text>
-                  <text x="190" y="78" textAnchor="middle" fill="#42566b" fontSize="12" fontWeight="600">{t("Smaller ratio = limiting · Equal = exact tie", "छोटा अनुपात = सीमांत · बराबर = सटीक बराबरी", "Chhota ratio = limiting · Equal = exact tie")}</text>
+                <svg
+                  className="sim-svg"
+                  data-testid="visual-limiting-reactant"
+                  viewBox="0 0 380 184"
+                  role="img"
+                  aria-label={t(
+                    "Practice equation CH4 + 2O2 → CO2 + 2H2O. With 2 mol CH4 (2 ÷ 1 = 2) and 3 mol O2 (3 ÷ 2 = 1.5), O2 has the smaller ratio and is limiting. With 2 mol CH4 and 4 mol O2, both ratios equal 2 (exact tie).",
+                    "अभ्यास समीकरण CH4 + 2O2 → CO2 + 2H2O। 2 mol CH4 (2 ÷ 1 = 2) और 3 mol O2 (3 ÷ 2 = 1.5) में O2 का अनुपात छोटा है, इसलिए O2 सीमांत है। 2 mol CH4 और 4 mol O2 होने पर दोनों अनुपात बराबर 2 होते हैं (सटीक बराबरी)।",
+                    "Practice equation CH4 + 2O2 → CO2 + 2H2O. 2 mol CH4 (2 ÷ 1 = 2) aur 3 mol O2 (3 ÷ 2 = 1.5) mein O2 ka ratio chhota hai, isliye O2 limiting hai. 2 mol CH4 aur 4 mol O2 par dono ratio 2 hote hain (exact tie).",
+                  )}
+                >
+                  <rect x="14" y="12" width="352" height="160" rx="14" fill="#f8fcfc" stroke="#bcdbd6" strokeWidth="1.5" />
+                  <text x="190" y="34" textAnchor="middle" fill="#10243b" fontSize="13" fontWeight="800">
+                    {t("Practice: CH4 + 2O2 → CO2 + 2H2O", "अभ्यास: CH4 + 2O2 → CO2 + 2H2O", "Practice: CH4 + 2O2 → CO2 + 2H2O")}
+                  </text>
+                  {/* CH4 bar: 2 / 1 = 2.0 */}
+                  <text x="28" y="64" fill="#10243b" fontSize="11.5" fontWeight="700">CH4: 2 mol ÷ 1 = 2.0</text>
+                  <rect x="28" y="72" width="200" height="18" rx="6" fill="#e1ecef" />
+                  <rect x="28" y="72" width="180" height="18" rx="6" fill="#5b4ec4" />
+                  <text x="238" y="85" fill="#493c91" fontSize="11" fontWeight="700">
+                    {t("Excess", "अतिरिक्त", "Excess")}
+                  </text>
+                  {/* O2 bar: 3 / 2 = 1.5 */}
+                  <text x="28" y="114" fill="#10243b" fontSize="11.5" fontWeight="700">O2: 3 mol ÷ 2 = 1.5</text>
+                  <rect x="28" y="122" width="200" height="18" rx="6" fill="#e1ecef" />
+                  <rect x="28" y="122" width="135" height="18" rx="6" fill="#087f78" />
+                  <text x="238" y="135" fill="#075b53" fontSize="11" fontWeight="700">
+                    {t("Limiting (smaller)", "सीमांत (छोटा)", "Limiting (chhota)")}
+                  </text>
+                  {/* Exact tie comparison note */}
+                  <text x="190" y="160" textAnchor="middle" fill="#42566b" fontSize="10.5" fontWeight="600">
+                    {t("Exact tie check: 2 mol CH4 & 4 mol O2 → both ratios = 2.0", "बराबरी जाँच: 2 mol CH4 व 4 mol O2 → दोनों अनुपात = 2.0", "Exact tie check: 2 mol CH4 & 4 mol O2 → dono ratio = 2.0")}
+                  </text>
                 </svg>
               )}
               <p dir="auto">{lesson.paragraphs[0]}</p>
@@ -623,10 +704,12 @@ function OfflineLesson({
         ))}
       </div>
 
-      <details className="offline-reflection">
-        <summary dir="auto">{lesson.reflectionQuestion}</summary>
-        <p dir="auto">{lesson.reflectionAnswer}</p>
-      </details>
+      {!concealTerm && (
+        <details className="offline-reflection">
+          <summary dir="auto">{lesson.reflectionQuestion}</summary>
+          <p dir="auto">{lesson.reflectionAnswer}</p>
+        </details>
+      )}
 
       <div className="offline-source">
         <h3>
@@ -643,13 +726,23 @@ function OfflineLesson({
             "Yeh source disclosure upar diye Definition, Worked example aur Related terms se independent hai.",
           )}
         </p>
-        <SourceTrace
-          language={language}
-          title={source.title}
-          page={source.page}
-          source={{ id: source.id, quote: source.quote, term }}
-          provenance="bhashabridge_demo"
-        />
+        {concealTerm ? (
+          <p className="offline-controls-note">
+            {t(
+              "SourceTrace is hidden until the English term above is revealed.",
+              "ऊपर दिया अंग्रेज़ी शब्द देखने तक SourceTrace छिपा रहता है।",
+              "Upar wala English term reveal karne tak SourceTrace hidden rahega.",
+            )}
+          </p>
+        ) : (
+          <SourceTrace
+            language={language}
+            title={source.title}
+            page={source.page}
+            source={{ id: source.id, quote: source.quote, term }}
+            provenance="bhashabridge_demo"
+          />
+        )}
       </div>
     </section>
   );

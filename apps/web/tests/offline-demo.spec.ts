@@ -156,3 +156,63 @@ test("offline demo service failure offers localized error and no live fallback",
   await expect(page.getByRole("heading", { name: "BridgeCheck" })).toBeVisible();
   expect(requests.every((r) => r === "GET /api/offline-demo")).toBe(true);
 });
+
+test("Physics and Chemistry visual lessons render meaningful distinct SVG diagrams", async ({
+  page,
+}) => {
+  // Physics / HI -> closed-circuit SVG (15 V, 3 Ω, I = 5 A)
+  await page.goto("/offline-demo");
+  await page.getByRole("group", { name: "Select language" }).getByRole("button", { name: "हिन्दी", exact: true }).click();
+  await page.getByRole("group", { name: "Select subject" }).getByRole("button", { name: /ओम का नियम/ }).click();
+  await page.getByRole("navigation", { name: "Offline demo stage navigation" }).locator("button").nth(1).click();
+  const physicsSvg = page.locator('[data-testid="visual-ohms-law"]');
+  await expect(physicsSvg).toBeVisible();
+  await expect(physicsSvg).toContainText("15 V");
+  await expect(physicsSvg).toContainText("3 Ω");
+  await expect(physicsSvg).toContainText("5 A");
+
+  // Chemistry / HI -> stoichiometry ratio comparison SVG (CH4 + 2O2, limiting + tie)
+  await page.getByRole("group", { name: "Select subject" }).getByRole("button", { name: /सीमांत अभिकारक/ }).click();
+  await page.getByRole("navigation", { name: "Offline demo stage navigation" }).locator("button").nth(1).click();
+  const chemSvg = page.locator('[data-testid="visual-limiting-reactant"]');
+  await expect(chemSvg).toBeVisible();
+  await expect(chemSvg).toContainText("CH4 + 2O2");
+  await expect(chemSvg).toContainText("1.5");
+  await expect(chemSvg).toContainText("2.0");
+});
+
+test("all four term_only fixtures conceal target vocabulary everywhere until reveal", async ({
+  page,
+}) => {
+  const cases = [
+    { lang: "हिन्दी", topic: /परासरण/, term: "osmosis", reveal: "शब्द देखें", hide: "शब्द छिपाएँ" },
+    { lang: "हिन्दी", topic: /अवकलज/, term: "derivative", reveal: "शब्द देखें", hide: "शब्द छिपाएँ" },
+    { lang: "English", topic: /Ohm's law/, term: "Ohm's law", reveal: "Reveal term", hide: "Hide term" },
+    { lang: "English", topic: /Limiting reactant/, term: "limiting reactant", reveal: "Reveal term", hide: "Hide term" },
+  ] as const;
+
+  for (const item of cases) {
+    await page.goto("/offline-demo");
+    await page.getByRole("group", { name: "Select language" }).getByRole("button", { name: item.lang, exact: true }).click();
+    await page.getByRole("group", { name: "Select subject" }).getByRole("button", { name: item.topic }).click();
+    await page.getByRole("navigation", { name: "Offline demo stage navigation" }).locator("button").nth(1).click();
+
+    const lesson = page.locator(".offline-lesson");
+    await expect(lesson).toHaveAttribute("data-intervention-choice", "term_only");
+    const escaped = item.term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const termRe = new RegExp(escaped, "i");
+
+    // Must be completely concealed before reveal
+    await expect(lesson).not.toContainText(termRe);
+    await expect(lesson.locator(".offline-step-deck")).toHaveCount(0);
+    await expect(lesson.locator('[data-testid^="sim-"]')).toHaveCount(0);
+
+    // Reveal shows target term
+    await lesson.getByRole("button", { name: item.reveal }).click();
+    await expect(lesson.locator("#offline-story-title")).toContainText(termRe);
+
+    // Hide conceals target term everywhere again
+    await lesson.getByRole("button", { name: item.hide }).click();
+    await expect(lesson).not.toContainText(termRe);
+  }
+});

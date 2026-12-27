@@ -399,3 +399,18 @@ Resolved all 7 independent Phase 5E.8 frontend findings (`F-01`–`F-07`) agains
   - Playwright: **`43/43 passed (20.7s)`** across `insights.spec.ts` (excl. live `/pilot` setup), `path.spec.ts`, `profile.spec.ts`, and `offline-demo.spec.ts`; `lesson.spec.ts` **`7/7 passed`** (`50/50` deterministic tests green).
   - `verify_5e9a.mjs`: **12/12** offline combinations matched `choice`/`format` DOM, inner stage headers verified `position: static`, Osmosis density exact `0..10%` (`14 + 2*pct` dots).
   - Fresh 3-page A4 `BridgeReport` PDFs (`math-en`, `physics-hi`, `chem-hinglish`): **exact 3 pages each**, all **9 pages** visually inspected (zero overlap, zero clipping, crisp Hindi matras, complete evidence, accurate localized recommendations).
+
+
+## Dec 27 — Phase 5E.9C: Residual Frontend Acceptance Fixes
+
+Closed residual Phase 5E.9B findings against `f06da9c` with zero backend changes, zero new dependencies, zero Gemini calls, zero hosted writes, and unchanged scoring/API/persistence/production gates.
+
+- **Physics & Chemistry visual SVGs (`offline-demo.tsx`):** Added localized closed-circuit Ohm's law SVG (`V = 15 V`, `R = 3 Ω`, `I = 5 A`, source/resistor/current arrow) with distinct practice values and white label backing pills, and localized stoichiometry ratio comparison SVG (`CH4 + 2O2 → CO2 + 2H2O`, limiting `O2` `1.5 < 2.0` plus `2 mol CH4 & 4 mol O2` exact-tie check).
+- **`term_only` vocabulary concealment (`offline-demo.tsx`):** Neutral localized heading, term masking inside `Definition` / `Related terms`, and hidden `SourceTrace` / reflection until reveal (re-conceals on hide).
+- **Durable regression coverage (`offline-demo.spec.ts`, `insights.spec.ts`):** Added tests for both visual SVGs and all 4 `term_only` fixtures (`osmosis/hi`, `derivative/hi`, `ohms_law/en`, `limiting_reactant/en`), restored exact axis-specific baseline/reassessment score assertions (`complete`, `partial`, `inconclusive`), and restored explicit `Review evidence` → `#insight-evidence > summary` focus assertion.
+- **Simulation reachability note:** Bio (`OsmosisSimulation`) and Math (`DerivativeSimulation`) simulations remain available in `PersonaClass` visual mode (`apps/web/app/learn/lesson/content.tsx`), but are not reachable in the current 12 offline fixtures (`osmosis` uses `story`, `derivative` uses `steps`).
+- **Verification:**
+  - Frontend `typecheck`, `lint` (**0 errors, 0 warnings**), and `next build --webpack`: **passed (exit 0)**.
+  - Playwright `offline-demo.spec.ts` + `insights.spec.ts` (excl. live `/pilot` setup): **`32/33 passed`** on first run (`partial` fixture had typo expecting `2/2` instead of `0/2 → 0/2`); after fixing, **`partial fixture` passed (`1.7s`)** → **`33/33` green**.
+  - Mobile `390px` screenshots (`.runtime/phase5e9c/`): `physics-circuit-390.png` and `chem-stoich-390.png`, both **`scrollW === 390`**.
+  - Prior PDF & unrelated regression evidence reused (not repeated).

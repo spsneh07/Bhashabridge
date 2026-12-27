@@ -181,3 +181,11 @@ Resolved all 4 Phase 5D.3D Chemistry findings (`D-01`–`D-04`) against `f202b3e
 | `F-05` | Respected `prefers-reduced-motion` (`behavior: reduced ? "auto" : "smooth"`) in `offline-demo.tsx` and `insights/view.tsx` programmatic `scrollIntoView` calls. | Closed |
 | `F-06` | Updated `insights.spec.ts`, `path.spec.ts`, and `profile.spec.ts` for collapsed default disclosures and canonical `/api/offline-demo` responses while retaining full evidence, misconception, incomplete-state, and independent-check coverage. | Closed (`43/43` + `7/7` lesson tests) |
 | `F-07` | Moved `OsmosisSimulation` default/presets to `(3, 7)`, `(5, 5)`, and `(9, 3)` (distinct from all scored pairs `(1,5)`, `(4,2)`, `(2,6)`, `(5,1)`) and rendered exact `2 × pct` dots (`0..20` in 5×4 grid) across `0–10%` with zero clamping. | Closed (verified 0–10%) |
+
+
+## Phase 5E.9C — Residual Frontend Acceptance Fixes
+
+- **`F-01` (Physics & Chemistry visual diagrams):** Replaced formula-only cards with meaningful localized SVGs using distinct teaching examples: Physics closed-circuit diagram (`V = 15 V`, `R = 3 Ω`, `I = 5 A`, clockwise arrow, source/resistor backing pills) and Chemistry stoichiometry ratio comparison (`CH4 + 2O2 → CO2 + 2H2O`, `2 mol ÷ 1 = 2.0` vs `3 mol ÷ 2 = 1.5` limiting, plus `2 mol CH4 & 4 mol O2` exact-tie check).
+- **`F-01` (`term_only` vocabulary concealment):** Neutralized recall heading (`Identify the English technical term`), masked target vocabulary in `Definition` and `Related terms`, and hid `SourceTrace` and reflection until `Reveal term` is clicked (re-concealing on `Hide term`). Verified across all 4 `term_only` fixtures.
+- **`F-06` (exact regression assertions):** Restored exact axis-specific baseline/reassessment score assertions (`complete`, `partial`, `inconclusive`) and explicit `Review evidence` → `#insight-evidence > summary` focus assertion in `apps/web/tests/insights.spec.ts`. Added durable Playwright tests for both visual SVGs and all 4 `term_only` fixtures in `apps/web/tests/offline-demo.spec.ts`.
+- **Simulation reachability note:** `OsmosisSimulation` and `DerivativeSimulation` remain available in `PersonaClass` visual mode (`apps/web/app/learn/lesson/content.tsx`), but are not reachable in the current 12 offline fixtures (because the 3 osmosis fixtures use `format="story"` and the 3 derivative fixtures use `format="steps"`).

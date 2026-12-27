@@ -99,9 +99,16 @@ test("complete dashboard compares both independent checks and captures synthetic
   await expect(page.getByText("Both scores were higher on the new example.")).toBeVisible();
   await expect(page.getByText("cannot tell us what caused a change")).toBeVisible();
   await expect(page.getByText("BridgeBack · new example").first()).toBeVisible();
-  await expect(page.getByText("0 · Reinforcement recommended")).toHaveCount(0);
-  await page.locator(".insights-page > details").nth(1).locator("summary").click();
-  await expect(page.locator(".insights-page")).toContainText("0/2");
+  const conceptRow = page.locator(".insight-compact-row").nth(0);
+  const termRow = page.locator(".insight-compact-row").nth(1);
+  await expect(conceptRow).toContainText("Conceptual reasoning");
+  await expect(conceptRow).toContainText("0/2");
+  await expect(conceptRow).toContainText("2/2");
+  await expect(conceptRow).toContainText("Higher score");
+  await expect(termRow).toContainText("English technical term");
+  await expect(termRow).toContainText("0/2");
+  await expect(termRow).toContainText("2/2");
+  await expect(termRow).toContainText("Higher score");
   await page.locator(".insights-page > details").nth(2).locator("summary").click();
   await expect(page.getByRole("link", { name: /Start a new independent check/ })).toHaveAttribute(
     "href",
@@ -142,7 +149,13 @@ test("partial fixture keeps dimensions separate and does not imply a completed i
   await expect(page.locator(".insight-outcomes article").nth(1)).toContainText(
     "There isn’t enough clear evidence yet. Choose what you’d like to explore.",
   );
-  await expect(page.locator(".insight-compact-scores")).toContainText("1/2");
+  const conceptRow = page.locator(".insight-compact-row").nth(0);
+  const termRow = page.locator(".insight-compact-row").nth(1);
+  await expect(conceptRow).toContainText("0/2");
+  await expect(conceptRow).toContainText("1/2");
+  await expect(termRow).toContainText("0/2→0/2");
+  await expect(conceptRow).toContainText("Higher score");
+  await expect(termRow).toContainText("Same score");
 });
 
 test("persistent misconception is described as evidence from these examples", async ({ page }) => {
@@ -164,8 +177,12 @@ test("inconclusive assessment preserves null instead of rendering it as zero", a
   await page.locator(".insights-page > details").nth(1).locator("summary").click();
   await expect(page.getByText("There is too little evidence to compare specific errors.")).toBeVisible();
   await expect(page.getByText("A clarification was skipped for this check.")).toBeVisible();
-  await expect(page.locator(".insight-compact-scores")).toContainText("N/A");
-  await expect(page.locator(".insight-compact-scores")).toContainText("Cannot compare");
+  const conceptRow = page.locator(".insight-compact-row").nth(0);
+  const termRow = page.locator(".insight-compact-row").nth(1);
+  await expect(conceptRow).toContainText("2/2");
+  await expect(conceptRow).toContainText("N/A");
+  await expect(conceptRow).toContainText("Cannot compare");
+  await expect(termRow).toContainText("2/2");
   await expect(page.getByText("0 · Reinforcement recommended")).toHaveCount(0);
 });
 
@@ -476,8 +493,8 @@ test("responsive dashboard has no horizontal overflow at target widths or 200 pe
 test("keyboard users can expand evidence and follow the named actions", async ({ page }) => {
   await openInsights(page, fixture("complete"));
   await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
-  await page.locator("#insight-evidence > summary").focus();
-  await page.keyboard.press("Enter");
+  await page.locator(".insight-summary-actions").getByRole("button", { name: "Review evidence" }).click();
+  await expect(page.locator("#insight-evidence > summary")).toBeFocused();
   await expect(page.locator("#insight-evidence > summary")).toHaveAttribute(
     "aria-expanded",
     "true",

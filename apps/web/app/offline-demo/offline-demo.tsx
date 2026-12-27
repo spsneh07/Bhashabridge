@@ -628,74 +628,86 @@ export default function OfflineDemo() {
         </Link>
       </aside>
 
-      <div className="offline-controls panel" aria-label="Demo subject and language selectors">
-        <div className="offline-control-group">
-          <span className="offline-control-label">
-            {t("Subject", "विषय", "Subject")}
-          </span>
-          <div className="offline-chip-row" role="group" aria-label="Select subject">
-            {TOPIC_OPTIONS.map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                className="offline-chip"
-                aria-pressed={topic === opt.id}
-                onClick={() => selectTopic(opt.id)}
-              >
-                <span>{opt.label[lang]}</span>
-                {opt.candidate && (
-                  <em className="offline-chip-tag">
-                    {t("Candidate", "उम्मीदवार", "Candidate")}
-                  </em>
-                )}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="offline-control-group">
-          <span className="offline-control-label">
-            {t("Language", "भाषा", "Language")}
-          </span>
-          <div className="offline-chip-row" role="group" aria-label="Select language">
-            {LANG_OPTIONS.map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                className="offline-chip"
-                aria-pressed={lang === opt.id}
-                onClick={() => selectLang(opt.id)}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-        </div>
-        <p className="offline-controls-note">
-          {t(
-            "Each subject and language combination represents a separate fixed synthetic learner — switching loads a different independent example.",
-            "प्रत्येक विषय और भाषा संयोजन एक अलग स्थिर सिंथेटिक शिक्षार्थी को दर्शाता है — बदलने पर एक अलग स्वतंत्र उदाहरण लोड होता है।",
-            "Har subject aur language combination ek alag fixed synthetic learner ko dikhata hai — switch karne par naya independent example load hota hai.",
-          )}
-        </p>
-        {isCandidate && (
-          <p className="offline-candidate-badge" role="status">
+      <details className="offline-controls panel" open aria-label="Demo subject and language selectors">
+        <summary className="offline-controls-summary">
+          <span>
+            {t("Switch synthetic example", "सिंथेटिक उदाहरण बदलें", "Synthetic example badlein")}:{" "}
             <strong>
-              {t(
-                "Offline accepted · Not production-approved",
-                "ऑफ़लाइन स्वीकृत · उत्पादन के लिए अनुमोदित नहीं",
-                "Offline accepted · Production-approved nahi",
-              )}
-            </strong>{" "}
-            <span>
-              {t(
-                "This subject stays behind dev/test-only gates in live workspaces pending educator sign-off and live QA.",
-                "यह विषय शिक्षक अनुमोदन और लाइव QA तक उत्पादन से बाहर सुरक्षित है।",
-                "Yeh subject educator sign-off aur live QA tak prod-gated hai.",
-              )}
+              {TOPIC_OPTIONS.find((o) => o.id === topic)?.label[lang]} ·{" "}
+              {LANG_OPTIONS.find((o) => o.id === lang)?.label}
+            </strong>
+          </span>
+          <ChevronDown size={18} aria-hidden="true" />
+        </summary>
+        <div className="offline-controls-body">
+          <div className="offline-control-group">
+            <span className="offline-control-label">
+              {t("Subject", "विषय", "Subject")}
             </span>
+            <div className="offline-chip-row" role="group" aria-label="Select subject">
+              {TOPIC_OPTIONS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  className="offline-chip"
+                  aria-pressed={topic === opt.id}
+                  onClick={() => selectTopic(opt.id)}
+                >
+                  <span>{opt.label[lang]}</span>
+                  {opt.candidate && (
+                    <em className="offline-chip-tag">
+                      {t("Candidate", "उम्मीदवार", "Candidate")}
+                    </em>
+                  )}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="offline-control-group">
+            <span className="offline-control-label">
+              {t("Language", "भाषा", "Language")}
+            </span>
+            <div className="offline-chip-row" role="group" aria-label="Select language">
+              {LANG_OPTIONS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  className="offline-chip"
+                  aria-pressed={lang === opt.id}
+                  onClick={() => selectLang(opt.id)}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <p className="offline-controls-note">
+            {t(
+              "Each subject and language combination represents a separate fixed synthetic learner — switching loads a different independent example.",
+              "प्रत्येक विषय और भाषा संयोजन एक अलग स्थिर सिंथेटिक शिक्षार्थी को दर्शाता है — बदलने पर एक अलग स्वतंत्र उदाहरण लोड होता है।",
+              "Har subject aur language combination ek alag fixed synthetic learner ko dikhata hai — switch karne par naya independent example load hota hai.",
+            )}
           </p>
-        )}
-      </div>
+          {isCandidate && (
+            <p className="offline-candidate-badge" role="status">
+              <strong>
+                {t(
+                  "Offline accepted · Not production-approved",
+                  "ऑफ़लाइन स्वीकृत · उत्पादन के लिए अनुमोदित नहीं",
+                  "Offline accepted · Production-approved nahi",
+                )}
+              </strong>{" "}
+              <span>
+                {t(
+                  "This subject stays behind dev/test-only gates in live workspaces pending educator sign-off and live QA.",
+                  "यह विषय शिक्षक अनुमोदन और लाइव QA तक उत्पादन से बाहर सुरक्षित है।",
+                  "Yeh subject educator sign-off aur live QA tak prod-gated hai.",
+                )}
+              </span>
+            </p>
+          )}
+        </div>
+      </details>
 
       <nav className="offline-stage-nav" aria-label="Offline demo stage navigation">
         {stageNames.map(([key, name, number]) => (

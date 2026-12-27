@@ -319,3 +319,17 @@ Resolved Phase 5E.3 findings (`D-01`, `D-02`, `D-03`, `D-04`, `D-05`, `D-07`) ag
   - All **12/12** subject × language recommendations verified on-screen and in `BridgeReport` (zero osmosis leaks); mobile `scrollWidth === 390`.
   - Representative PDFs (`math-en-report.pdf`, `physics-hi-report.pdf`, `chem-hinglish-report.pdf`) confirmed **exactly 3 A4 pages** each via `pypdf` (visual inspection of `physics-hi-report.pdf` page 3 confirmed accurate Hindi Ohm's law recommendation).
   - Backend untouched — no backend regression run required.
+
+
+## Dec 27 — Phase 5E.5: Student-Friendly Visual Modernization
+
+Modernized the frontend visual layer against `152ea41` while retaining the teal identity, Plus Jakarta Sans, Noto Sans Devanagari, existing APIs, assessment flow, scoring, production capability gates, and 3-page A4 PDF print layout. Zero backend changes, zero new dependencies, zero Gemini calls, and zero hosted writes.
+
+- **Global theme & states (`apps/web/app/globals.css`):** Refined ink/paper/border palette, added sticky frosted header (`backdrop-filter: blur(10px)`), stronger teal+amber hero wash, `journeyStrip`/`journeyCard` layout, `subjectGrid` cards with reduced-motion hover lift, `langCard` native-script previews, distinct left-accented `.notice` cards (`error`/`success`/`loading`/`empty`), and dashed read-only styling for locked BridgeCheck/BridgeBack inputs.
+- **Landing (`apps/web/app/page.tsx`):** Added 4-step **The learning loop** visual strip (`BridgeCheck → TermBridge & PersonaClass → BridgeBack → Insights & Report`) with clearer hero spacing and dual CTA labeling.
+- **Workspace (`apps/web/app/learn/workspace.tsx`):** Upgraded subject selection to an illustrated 2-column card grid (with `FlaskConical`/`ChartSpline`/`Zap`/`Atom` icons and `Dev` badge on dev/test candidates) and language selection to native-script preview cards (EN/HI/Hinglish). Production capability gates unchanged.
+- **Diagnosis & Offline Demo (`results.css`, `offline-demo.tsx`, `offline-demo.css`):** Pill-shaped score level badges with higher contrast, subtle `SourceTrace` hover highlight, compact left-accented provenance banner, and collapsible `<details open>` selector panel showing the active subject/language in its summary.
+- **Verification:**
+  - Frontend `typecheck`, `lint`, and `next build --webpack`: **passed (exit 0)**.
+  - Playwright `tests/offline-demo.spec.ts`: **`4 passed (4.3s)`**.
+  - Before/after screenshots captured in `.runtime/phase5e5/{before,after}/` across `/`, `/learn`, and `/offline-demo` at `1440px` and `390px` — **zero horizontal overflow (`scrollWidth === viewport`)** on all 6 captures.

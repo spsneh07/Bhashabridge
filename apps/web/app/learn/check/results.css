@@ -49,12 +49,12 @@
 .level {
   width: fit-content;
   font-weight: 750;
-  border-radius: 12px;
-  padding: 7px 12px;
+  border-radius: 999px;
+  padding: 6px 13px;
   background: #edf2f7;
-  color: #42566a;
-  margin: 14px 0;
-  font-size: 14px;
+  color: #34485c;
+  margin: 12px 0;
+  font-size: 13.5px;
 }
 .level-2 {
   background: #e5f6f1;
@@ -81,11 +81,16 @@
   padding-left: 14px;
 }
 .trace.panel {
-  padding: 17px 24px;
+  padding: 16px 22px;
   border-radius: 16px;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.trace.panel:hover {
+  border-color: #9ec9c5;
 }
 .trace summary {
   list-style: none;
+  min-height: 36px;
 }
 .trace summary span {
   font-size: 14px;

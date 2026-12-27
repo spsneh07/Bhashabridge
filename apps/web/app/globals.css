@@ -1,29 +1,30 @@
 ﻿@import "tailwindcss";
 @theme {
-  --color-navy: #142b45;
+  --color-navy: #10243b;
   --color-teal: #087f78;
-  --color-mint: #e5f6f1;
-  --color-indigo: #6356c7;
-  --color-amber: #e9a23b;
-  --color-paper: #f8fafc;
+  --color-mint: #e6f6f2;
+  --color-indigo: #5b4ec4;
+  --color-amber: #d98a1c;
+  --color-paper: #f6f9f9;
   --font-sans:
     "Plus Jakarta Sans Variable", "Noto Sans Devanagari Variable", sans-serif;
-  --radius-panel: 22px;
-  --shadow-panel: 0 12px 44px #142b450b, 0 2px 6px #142b4505;
+  --radius-panel: 20px;
+  --shadow-panel: 0 10px 30px #10243b0a, 0 1px 4px #10243b08;
 }
 body {
   color: var(--color-navy);
   background: var(--color-paper);
   font-weight: 500;
+  -webkit-font-smoothing: antialiased;
 }
 .wrap {
-  width: min(1120px, 90%);
+  width: min(1140px, 92%);
   margin: auto;
 }
 :focus-visible,
 label:has(:focus-visible) {
   outline: 3px solid var(--color-indigo);
-  outline-offset: 4px;
+  outline-offset: 3px;
 }
 button,
 summary,
@@ -36,12 +37,16 @@ svg {
 }
 header,
 footer {
-  background: white;
+  background: rgba(255, 255, 255, 0.94);
   font-size: 14px;
   font-weight: 650;
 }
 header {
-  border-bottom: 1px solid #dfe9ec;
+  position: sticky;
+  top: 0;
+  z-index: 15;
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid #d8e4e8;
 }
 header nav {
   min-height: 80px;
@@ -131,17 +136,140 @@ button:disabled {
 }
 .hero {
   background:
-    radial-gradient(ellipse at 78% 50%, #d4f4ed, transparent 51%),
-    linear-gradient(115deg, #fcfdfd, #eff8f8);
-  border-bottom: 1px solid #deeaed;
+    radial-gradient(ellipse at 82% 42%, #cef2ea, transparent 52%),
+    radial-gradient(ellipse at 12% 88%, #fef3df, transparent 40%),
+    linear-gradient(125deg, #ffffff 0%, #f1f9f8 100%);
+  border-bottom: 1px solid #d8e6ea;
   overflow: hidden;
 }
 .split {
   display: grid;
-  grid-template-columns: 1.15fr 1fr;
-  gap: 7%;
-  padding: 74px 0 82px;
+  grid-template-columns: 1.12fr 1fr;
+  gap: 6%;
+  padding: 64px 0 74px;
   align-items: center;
+}
+.journeyStrip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 28px;
+}
+.journeyCard {
+  background: #fff;
+  border: 1px solid #d8e4e8;
+  border-radius: 16px;
+  padding: 18px;
+  box-shadow: 0 4px 16px #10243b06;
+  display: grid;
+  gap: 6px;
+}
+.journeyCard .journeyIcon {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: var(--color-mint);
+  color: var(--color-teal);
+  display: grid;
+  place-items: center;
+  margin-bottom: 4px;
+}
+.journeyCard:nth-child(even) .journeyIcon {
+  background: #efecff;
+  color: var(--color-indigo);
+}
+.journeyCard h3 {
+  font-size: 16px;
+  margin: 0;
+}
+.journeyCard p {
+  font-size: 13.5px;
+  line-height: 1.5;
+  margin: 0;
+}
+.journeyStepNum {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #08756e;
+}
+.subjectGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.subjectGrid .choice {
+  margin: 0;
+  align-items: flex-start;
+  transition:
+    border-color 0.16s ease,
+    background-color 0.16s ease,
+    transform 0.16s ease;
+}
+.subjectGrid .choice:hover {
+  border-color: #087970;
+  background: #f4fcfb;
+  transform: translateY(-1px);
+}
+.choiceBadge {
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #fff3db;
+  color: #7c4a00;
+  margin-left: 6px;
+}
+.langGrid {
+  display: grid;
+  gap: 8px;
+  margin: 16px 0 18px;
+}
+.langCard {
+  display: grid;
+  gap: 2px;
+  border: 1px solid #cad7df;
+  border-radius: 12px;
+  padding: 11px 14px;
+  background: #fff;
+  cursor: pointer;
+  transition:
+    border-color 0.16s ease,
+    background-color 0.16s ease;
+}
+.langCard:hover {
+  border-color: #087970;
+  background: #f4fcfb;
+}
+.langCard strong {
+  font-size: 14.5px;
+  font-weight: 750;
+}
+.langCard span {
+  font-size: 12.5px;
+  color: #50657a;
+}
+@media (max-width: 900px) {
+  .journeyStrip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 600px) {
+  .subjectGrid,
+  .journeyStrip {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .subjectGrid .choice,
+  .langCard,
+  .btn {
+    transition: none !important;
+    transform: none !important;
+  }
 }
 .eyebrow {
   font-size: 12px;
@@ -391,16 +519,37 @@ progress {
 }
 .notice {
   align-items: start;
-  gap: 8px;
+  gap: 10px;
   font-size: 14px;
   margin-top: 16px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid #dce6ed;
+  background: #f8fbfc;
   overflow-wrap: anywhere;
 }
 .error {
-  color: #9c3427;
+  color: #8f2d21;
+  background: #fef4f2;
+  border-color: #f3cbc5;
+  border-left: 4px solid #c24130;
 }
 .success {
-  color: #06665d;
+  color: #065a52;
+  background: #eefaf6;
+  border-color: #b7e6da;
+  border-left: 4px solid #087f78;
+}
+.loading {
+  color: #16445f;
+  background: #f1f7fb;
+  border-color: #cfe0eb;
+  border-left: 4px solid #2b6cb0;
+}
+.empty {
+  color: #42566b;
+  background: #f8fafc;
+  border-style: dashed;
 }
 @media (max-width: 900px) {
   .split {
@@ -517,7 +666,10 @@ body:has(.focusMode) footer {
 }
 .check input[type="text"]:read-only,
 .check textarea:read-only {
-  background: var(--color-paper);
+  background: #f3f7f8;
+  border-style: dashed;
+  border-color: #b6c8d3;
+  color: #243b53;
 }
 @media (max-width: 560px) {
   .workspace > a {

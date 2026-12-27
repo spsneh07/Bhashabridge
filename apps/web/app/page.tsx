@@ -50,7 +50,7 @@ export default function Home() {
                 </Link>
               </Button>
             </div>
-            <p className="text-sm opacity-80 mt-2">
+            <p className="text-sm opacity-80 mt-3 max-w-xl">
               <strong>Start Learning</strong> opens the interactive workspace.{" "}
               <strong>4-Subject Synthetic Demo</strong> runs offline across
               Biology, Math, Physics, and Chemistry with zero API calls.
@@ -60,6 +60,30 @@ export default function Home() {
             </div>
           </div>
           <Example />
+        </div>
+      </section>
+      <section className="wrap spaceBlock" aria-labelledby="journey-title">
+        <div className="eyebrow">The learning loop</div>
+        <h2 id="journey-title">From explanation to confident recall.</h2>
+        <div className="journeyStrip">
+          {[
+            ["01 · Check", "BridgeCheck", "Predict and explain in your language before answering the English term.", BookOpen],
+            ["02 · Bridge", "TermBridge & PersonaClass", "Target only what is needed—vocabulary, reasoning, or both.", Languages],
+            ["03 · Apply", "BridgeBack", "Test the same idea on a fresh, independent scenario.", Repeat2],
+            ["04 · Reflect", "Insights & Report", "Compare separate concept and term scores with SourceTrace.", BookmarkCheck],
+          ].map(([step, title, desc, Icon]) => {
+            const StepIcon = Icon as typeof BookOpen;
+            return (
+              <article className="journeyCard" key={String(step)}>
+                <div className="journeyIcon">
+                  <StepIcon size={19} aria-hidden />
+                </div>
+                <span className="journeyStepNum">{String(step)}</span>
+                <h3>{String(title)}</h3>
+                <p>{String(desc)}</p>
+              </article>
+            );
+          })}
         </div>
       </section>
       <section id="how" className="wrap spaceBlock">

@@ -7,6 +7,8 @@ import {
   Text,
   FlaskConical,
   ChartSpline,
+  Zap,
+  Atom,
   Check,
   ArrowRight,
   Languages,
@@ -159,43 +161,57 @@ export default function Workspace({
           </div>
           {tab === 0 ? (
             <>
-              {subjects.map((id) => (
-                <label className="choice" key={id}>
-                  <input
-                    className="sr-only"
-                    type="radio"
-                    name="subject"
-                    checked={subject === id}
-                    onChange={() => choose(id)}
-                  />
-                  {id === "math" ? (
-                    <ChartSpline />
-                  ) : (
-                    <FlaskConical />
-                  )}
-                  <span>
-                    <b>
-                      {id === "biology"
-                        ? "Biology"
-                        : id === "math"
-                          ? "Mathematics"
-                          : id === "physics"
-                            ? "Physics"
-                            : "Chemistry"}
-                    </b>
-                    <small>
-                      {id === "biology"
-                        ? "Two solutions"
-                        : id === "math"
-                          ? "Motion and time"
-                          : id === "physics"
-                            ? "Ohm's law circuits"
-                            : "Limiting reactant"}
-                    </small>
-                  </span>
-                  {subject === id && <Check />}
-                </label>
-              ))}
+              <div className="subjectGrid">
+                {subjects.map((id) => {
+                  const Icon =
+                    id === "math"
+                      ? ChartSpline
+                      : id === "physics"
+                        ? Zap
+                        : id === "chemistry"
+                          ? Atom
+                          : FlaskConical;
+                  const title =
+                    id === "biology"
+                      ? "Biology"
+                      : id === "math"
+                        ? "Mathematics"
+                        : id === "physics"
+                          ? "Physics"
+                          : "Chemistry";
+                  const subtitle =
+                    id === "biology"
+                      ? "Osmosis · Two solutions"
+                      : id === "math"
+                        ? "Derivative · Motion & time"
+                        : id === "physics"
+                          ? "Ohm's law · Circuits"
+                          : "Limiting reactant · Stoichiometry";
+                  const isCandidate = id === "physics" || id === "chemistry";
+                  return (
+                    <label className="choice" key={id}>
+                      <input
+                        className="sr-only"
+                        type="radio"
+                        name="subject"
+                        checked={subject === id}
+                        onChange={() => choose(id)}
+                      />
+                      <Icon aria-hidden />
+                      <span>
+                        <b>
+                          {title}
+                          {isCandidate && (
+                            <em className="choiceBadge">Dev</em>
+                          )}
+                        </b>
+                        <small>{subtitle}</small>
+                      </span>
+                      {subject === id && <Check aria-hidden />}
+                    </label>
+                  );
+                })}
+              </div>
               <small>
                 You’ll explain your reasoning before seeing the English
                 question.
@@ -242,9 +258,9 @@ export default function Workspace({
         <fieldset className="panel" disabled={busy}>
           <legend className="sr-only">Language and validation</legend>
           <h3>2. Learning language</h3>
-          <div className="flex flex-wrap gap-2 my-5">
+          <div className="langGrid">
             {(Object.keys(languages) as Language[]).map((key) => (
-              <label className="chip" key={key}>
+              <label className="langCard" key={key}>
                 <input
                   type="radio"
                   name="language"
@@ -252,7 +268,14 @@ export default function Workspace({
                   checked={key === lang}
                   onChange={() => select(key)}
                 />
-                {languages[key]}
+                <strong>{languages[key]}</strong>
+                <span lang={key === "hi" ? "hi" : "en"}>
+                  {key === "en"
+                    ? "Explain your reasoning in English."
+                    : key === "hi"
+                      ? "अपना तर्क हिन्दी में समझाएँ।"
+                      : "Apna logic Hinglish mein likhein."}
+                </span>
               </label>
             ))}
           </div>

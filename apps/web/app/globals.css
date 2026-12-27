@@ -11,6 +11,9 @@
   --radius-panel: 20px;
   --shadow-panel: 0 10px 30px #10243b0a, 0 1px 4px #10243b08;
 }
+html {
+  scroll-padding-top: 96px;
+}
 body {
   color: var(--color-navy);
   background: var(--color-paper);
@@ -35,39 +38,45 @@ label.choice,
 svg {
   flex-shrink: 0;
 }
-header,
-footer {
+body > header,
+body > footer {
   background: rgba(255, 255, 255, 0.94);
   font-size: 14px;
   font-weight: 650;
 }
-header {
+body > header {
   position: sticky;
   top: 0;
   z-index: 15;
   backdrop-filter: blur(10px);
   border-bottom: 1px solid #d8e4e8;
 }
-header nav {
+body > header nav {
   min-height: 80px;
   height: auto;
   flex-wrap: wrap;
   gap: 12px 20px;
   padding: 12px 0;
 }
-header nav a,
-header nav button {
+body > header nav a,
+body > header nav button {
   white-space: nowrap;
 }
+@media print {
+  body > header {
+    position: static !important;
+    backdrop-filter: none !important;
+  }
+}
 @media (max-width: 960px) {
-  header nav {
+  body > header nav {
     gap: 10px 14px;
     font-size: 13px;
   }
-  header nav .brand {
+  body > header nav .brand {
     font-size: 20px;
   }
-  header nav .btn {
+  body > header nav .btn {
     padding: 0 14px;
     height: 38px;
     font-size: 13px;

@@ -12,8 +12,8 @@ import "./simulations.css";
  */
 export function OsmosisSimulation({ language }: { language: Language }) {
   const { t } = feedback(language);
-  const [left, setLeft] = useState(2);
-  const [right, setRight] = useState(6);
+  const [left, setLeft] = useState(3);
+  const [right, setRight] = useState(7);
 
   const direction = left < right ? "left-to-right" : left > right ? "right-to-left" : "equilibrium";
   const statusText =
@@ -35,12 +35,13 @@ export function OsmosisSimulation({ language }: { language: Language }) {
             `Dynamic equilibrium: equal concentration (${left}% = ${right}%) — paani dono taraf barabar cross karta hai, net flow nahi.`,
           );
 
-  const leftDots = Math.min(18, left * 2);
-  const rightDots = Math.min(18, right * 2);
+  // Exact 2 dots per 1% concentration across 0..10% (0..20 dots, 5x4 grid, no clamping).
+  const leftDots = left * 2;
+  const rightDots = right * 2;
   const dotCoords = (count: number, offsetX: number) =>
     Array.from({ length: count }, (_, i) => ({
-      x: offsetX + 20 + ((i * 29) % 108),
-      y: 48 + Math.floor(i / 4) * 20,
+      x: offsetX + 22 + (i % 5) * 26,
+      y: 44 + Math.floor(i / 5) * 24,
     }));
 
   return (
@@ -61,8 +62,8 @@ export function OsmosisSimulation({ language }: { language: Language }) {
           type="button"
           className="sim-reset"
           onClick={() => {
-            setLeft(2);
-            setRight(6);
+            setLeft(3);
+            setRight(7);
           }}
         >
           <RotateCcw size={14} aria-hidden="true" />
@@ -149,11 +150,11 @@ export function OsmosisSimulation({ language }: { language: Language }) {
       </div>
 
       <div className="sim-presets" role="group" aria-label={t("Quick presets", "त्वरित विकल्प", "Quick presets")}>
-        <button type="button" onClick={() => { setLeft(2); setRight(6); }}>M &lt; N</button>
-        <button type="button" onClick={() => { setLeft(4); setRight(4); }}>
-          {t("Equal (4% = 4%)", "बराबर (4% = 4%)", "Equal (4% = 4%)")}
+        <button type="button" onClick={() => { setLeft(3); setRight(7); }}>M &lt; N</button>
+        <button type="button" onClick={() => { setLeft(5); setRight(5); }}>
+          {t("Equal (5% = 5%)", "बराबर (5% = 5%)", "Equal (5% = 5%)")}
         </button>
-        <button type="button" onClick={() => { setLeft(8); setRight(2); }}>M &gt; N</button>
+        <button type="button" onClick={() => { setLeft(9); setRight(3); }}>M &gt; N</button>
       </div>
 
       <p className="sim-status" aria-live="polite">{statusText}</p>

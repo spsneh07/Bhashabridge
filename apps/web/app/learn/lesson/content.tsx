@@ -26,12 +26,36 @@ function Equation({ math }: { math: string }) {
   }, [math]);
   return <div className="formula" ref={box} />;
 }
-function Diagram({ lesson, w }: { lesson: Lesson; w: Support }) {
-  const [step, choose] = useState(0);
+export type FormatProgress = {
+  step: number;
+  showAll: boolean;
+  diagramLabel: number;
+};
+
+function Diagram({
+  lesson,
+  w,
+  initialLabel = 0,
+  onLabelChange,
+}: {
+  lesson: Lesson;
+  w: Support;
+  initialLabel?: number;
+  onLabelChange?: (index: number) => void;
+}) {
+  const [step, chooseRaw] = useState(initialLabel);
   const [zoom, enlarge] = useState(false);
+  const choose = (next: number | ((prev: number) => number)) => {
+    chooseRaw((prev) => {
+      const value = typeof next === "function" ? next(prev) : next;
+      onLabelChange?.(value);
+      return value;
+    });
+  };
   const { t } = feedback(w.language);
   const v = lesson.visual!;
   const facts = lesson.blocks.filter((b) => b.kind !== "illustration");
+  const safeStep = Math.min(step, Math.max(0, facts.length - 1));
   return (
     <figure>
       <div
@@ -93,17 +117,17 @@ function Diagram({ lesson, w }: { lesson: Lesson; w: Support }) {
         }}
       >
         {facts.map((b, i) => (
-          <button key={i} type="button" aria-pressed={step === i} onClick={() => choose(i)}>
+          <button key={i} type="button" aria-pressed={safeStep === i} onClick={() => choose(i)}>
             {lesson.labels?.[i] ?? b.text.split(" ").slice(0, 4).join(" ")}
           </button>
         ))}
       </div>
       <div aria-live="polite" className="insight">
         <span className="stepCounter">
-          {t(`Label ${step + 1} of ${facts.length}`, `संकेत ${step + 1} / ${facts.length}`, `Label ${step + 1} / ${facts.length}`)}
+          {t(`Label ${safeStep + 1} of ${facts.length}`, `संकेत ${safeStep + 1} / ${facts.length}`, `Label ${safeStep + 1} / ${facts.length}`)}
         </span>
-        {facts[step].text}
-        {facts[step].math && <Equation math={facts[step].math} />}
+        {facts[safeStep].text}
+        {facts[safeStep].math && <Equation math={facts[safeStep].math} />}
       </div>
     </figure>
   );
@@ -115,16 +139,38 @@ export function ProgressiveBlocks({
   mode,
   language,
   renderEquation,
+  initialStep = 0,
+  initialShowAll = false,
+  onStepChange,
+  onShowAllChange,
 }: {
   blocks: Lesson["blocks"];
   term: string;
   mode: Lesson["mode"];
   language: Support["language"];
   renderEquation?: (math: string) => React.ReactNode;
+  initialStep?: number;
+  initialShowAll?: boolean;
+  onStepChange?: (step: number) => void;
+  onShowAllChange?: (showAll: boolean) => void;
 }) {
   const { t } = feedback(language);
-  const [index, setIndex] = useState(0);
-  const [showAll, setShowAll] = useState(false);
+  const [index, setIndexRaw] = useState(initialStep);
+  const [showAll, setShowAllRaw] = useState(initialShowAll);
+  const setIndex = (next: number | ((prev: number) => number)) => {
+    setIndexRaw((prev) => {
+      const value = typeof next === "function" ? next(prev) : next;
+      onStepChange?.(value);
+      return value;
+    });
+  };
+  const setShowAll = (next: boolean | ((prev: boolean) => boolean)) => {
+    setShowAllRaw((prev) => {
+      const value = typeof next === "function" ? next(prev) : next;
+      onShowAllChange?.(value);
+      return value;
+    });
+  };
   const total = blocks.length;
   const visible = showAll ? blocks : [blocks[Math.min(index, total - 1)]];
 
@@ -252,11 +298,15 @@ export function Content({
   lesson: l,
   title,
   page,
+  progress,
+  onProgressChange,
 }: {
   w: Support;
   lesson: Lesson;
   title: string;
   page: number;
+  progress?: FormatProgress;
+  onProgressChange?: (next: Partial<FormatProgress>) => void;
 }) {
   const { t } = feedback(w.language);
   const [practice, setPractice] = useState<"teach" | "recall" | "review">(
@@ -369,7 +419,12 @@ export function Content({
           {l.focus_prompt && <p className="insight">{l.focus_prompt}</p>}
           {l.visual ? (
             <>
-              <Diagram lesson={l} w={w} />
+              <Diagram
+                lesson={l}
+                w={w}
+                initialLabel={progress?.diagramLabel ?? 0}
+                onLabelChange={(diagramLabel) => onProgressChange?.({ diagramLabel })}
+              />
               {w.term === "osmosis" && <OsmosisSimulation language={w.language} />}
               {w.term === "derivative" && <DerivativeSimulation language={w.language} />}
             </>
@@ -379,6 +434,10 @@ export function Content({
               term={w.term}
               mode={l.mode}
               language={w.language}
+              initialStep={progress?.step ?? 0}
+              initialShowAll={progress?.showAll ?? false}
+              onStepChange={(step) => onProgressChange?.({ step })}
+              onShowAllChange={(showAll) => onProgressChange?.({ showAll })}
               renderEquation={(math) => <Equation math={math} />}
             />
           )}

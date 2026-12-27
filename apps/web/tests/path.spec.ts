@@ -62,7 +62,7 @@ test("BridgePath renders all 5 authoritative outcomes with 3 steps and no /learn
     data.nextStep = item.nextStep;
     await mockInsights(page, data);
     await page.goto("/learn/insights");
-
+    await page.locator(".insights-page > details").nth(2).locator("summary").click();
     const path = page.locator(".bridge-path");
     await expect(path).toHaveAttribute("data-bp-path-outcome", item.outcome);
     await expect(path).toHaveAttribute("data-bp-next-step", item.nextStep);
@@ -86,7 +86,7 @@ test("English desktop BridgePath: workspace warning, evidence disclosure focus, 
   await page.setViewportSize({ width: 1440, height: 1000 });
   await mockInsights(page, data);
   await page.goto("/learn/insights");
-
+  await page.locator(".insights-page > details").nth(2).locator("summary").click();
   const path = page.locator(".bridge-path");
   await path.scrollIntoViewIfNeeded();
   await expect(path).toBeVisible();
@@ -132,7 +132,7 @@ test("Inconclusive BridgePath handles conflicting/null evidence cautiously and p
   await page.setViewportSize({ width: 1440, height: 1000 });
   await mockInsights(page, data);
   await page.goto("/learn/insights");
-
+  await page.locator(".insights-page > details").nth(2).locator("summary").click();
   const path = page.locator(".bridge-path");
   await path.scrollIntoViewIfNeeded();
   await expect(path).toContainText("conflicting evidence");
@@ -153,7 +153,7 @@ test("Hindi mobile BridgePath renders cleanly without horizontal overflow", asyn
   await page.setViewportSize({ width: 390, height: 844 });
   await mockInsights(page, data);
   await page.goto("/learn/insights");
-
+  await page.locator(".insights-page > details").nth(2).locator("summary").click();
   const path = page.locator(".bridge-path");
   await path.scrollIntoViewIfNeeded();
   await expect(path).toContainText("वैकल्पिक · आपकी पसंद");
@@ -172,69 +172,17 @@ test("Hindi mobile BridgePath renders cleanly without horizontal overflow", asyn
 test("Offline demo BridgePath isolates synthetic walkthrough with zero live links or calls", async ({
   page,
 }) => {
-  const demo = fixture("complete");
-  const payload = {
-    label: "OFFLINE SYNTHETIC DEMO — NOT A LIVE RESULT",
-    topic: "osmosis",
-    source: {
-      id: demo.sourceId,
-      title: demo.sourceTitle,
-      page: demo.sourcePage,
-      quote: demo.baseline.applicationEvidence?.source ?? "",
-    },
-    bridgecheck: {
-      prompt: "Jar A has 1% sugar and Jar B has 5% sugar. Predict net water flow.",
-      responses: {
-        application: demo.baseline.applicationEvidence?.response ?? "",
-        terminology: demo.baseline.terminologyEvidence?.response ?? "",
-      },
-      finding: {
-        concept: { score: demo.baseline.concept, misconception: demo.baseline.misconception },
-        terminology: { score: demo.baseline.terminology },
-        outcome: demo.baseline.outcome,
-        intervention: "both",
-        provider: "synthetic-lookup",
-      },
-    },
-    bridgeback: {
-      prompt: "Jar X has 5% sugar and Jar Y has 1% sugar. Predict net water flow.",
-      responses: {
-        application: demo.reassessment.applicationEvidence?.response ?? "",
-        terminology: demo.reassessment.terminologyEvidence?.response ?? "",
-      },
-      finding: {
-        concept: { score: demo.reassessment.concept, misconception: demo.reassessment.misconception },
-        terminology: { score: demo.reassessment.terminology },
-        outcome: demo.reassessment.outcome,
-        intervention: "extension",
-        provider: "synthetic-lookup",
-      },
-    },
-    intervention: {
-      choice: "both",
-      format: "story",
-      completed: ["concept", "term_only"],
-    },
-  };
-
   const apiCalls: string[] = [];
   page.on("request", (req) => {
     if (req.url().includes("/api/")) {
       apiCalls.push(`${req.method()} ${new URL(req.url()).pathname}`);
     }
   });
-  await page.route("**/api/offline-demo", (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify(payload),
-    }),
-  );
 
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/offline-demo");
   await page.getByRole("button", { name: /Learning Insights/ }).click();
-
+  await page.locator(".insights-page > details").nth(2).locator("summary").click();
   const path = page.locator(".bridge-path");
   await path.scrollIntoViewIfNeeded();
   await expect(path).toContainText("BridgePath synthetic demo roadmap");

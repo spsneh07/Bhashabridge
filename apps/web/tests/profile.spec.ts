@@ -43,7 +43,7 @@ test("English complete BridgeProfile shows separate meters, outcome transition, 
   await page.setViewportSize({ width: 1440, height: 1000 });
   await mockInsights(page, data);
   await page.goto("/learn/insights");
-
+  await page.locator(".insights-page > details").nth(0).locator("summary").click();
   const profile = page.locator(".bridge-profile");
   await expect(profile).toBeVisible();
   await expect(profile.locator("[data-bp-outcome-baseline='POSSIBLE_MIXED_GAP']")).toHaveText(
@@ -85,7 +85,7 @@ test("Inconclusive outcome and skipped clarification preserve independently veri
   const data = fixture("inconclusive");
   await mockInsights(page, data);
   await page.goto("/learn/insights");
-
+  await page.locator(".insights-page > details").nth(0).locator("summary").click();
   const profile = page.locator(".bridge-profile");
   await expect(profile.locator("[data-bp-score='null']")).toHaveText("Not assessed");
   await expect(profile.locator("[data-bp-score='0']")).toHaveCount(0);
@@ -114,7 +114,7 @@ test("Score 2 with missing or contradictory evidence never enters strengths", as
   };
   await mockInsights(page, data);
   await page.goto("/learn/insights");
-
+  await page.locator(".insights-page > details").nth(0).locator("summary").click();
   const profile = page.locator(".bridge-profile");
   await expect(profile.locator("[data-bp-bucket='strengths'] li")).toHaveCount(0);
   await expect(profile.locator("[data-bp-bucket='strengths']")).toContainText(
@@ -133,7 +133,7 @@ test("Partial evidence (1/2) stays out of strengths and renders in Hinglish", as
   data.language = "hinglish";
   await mockInsights(page, data);
   await page.goto("/learn/insights");
-
+  await page.locator(".insights-page > details").nth(0).locator("summary").click();
   const profile = page.locator(".bridge-profile");
   await expect(profile.locator("[data-bp-score='1']")).toHaveCount(1);
   await expect(profile.locator("[data-bp-bucket='strengths'] li")).toHaveCount(0);
@@ -149,7 +149,7 @@ test("Hindi BridgeProfile renders Devanagari cleanly on desktop and mobile witho
   await page.setViewportSize({ width: 1440, height: 1000 });
   await mockInsights(page, data);
   await page.goto("/learn/insights");
-
+  await page.locator(".insights-page > details").nth(0).locator("summary").click();
   const profile = page.locator(".bridge-profile");
   await expect(profile).toContainText("सत्र प्रोफ़ाइल");
   await expect(profile.locator("[data-bp-score='null']")).toHaveText("आकलन नहीं हुआ");
@@ -183,69 +183,17 @@ test("Hindi BridgeProfile renders Devanagari cleanly on desktop and mobile witho
 test("Offline demo BridgeProfile is explicitly synthetic with localized human-readable outcomes and zero live calls", async ({
   page,
 }) => {
-  const demo = fixture("complete");
-  const payload = {
-    label: "OFFLINE SYNTHETIC DEMO — NOT A LIVE RESULT",
-    topic: "osmosis",
-    source: {
-      id: demo.sourceId,
-      title: demo.sourceTitle,
-      page: demo.sourcePage,
-      quote: demo.baseline.applicationEvidence?.source ?? "",
-    },
-    bridgecheck: {
-      prompt: "Jar A has 1% sugar and Jar B has 5% sugar. Predict net water flow.",
-      responses: {
-        application: demo.baseline.applicationEvidence?.response ?? "",
-        terminology: demo.baseline.terminologyEvidence?.response ?? "",
-      },
-      finding: {
-        concept: { score: demo.baseline.concept, misconception: demo.baseline.misconception },
-        terminology: { score: demo.baseline.terminology },
-        outcome: demo.baseline.outcome,
-        intervention: "both",
-        provider: "synthetic-lookup",
-      },
-    },
-    bridgeback: {
-      prompt: "Jar X has 5% sugar and Jar Y has 1% sugar. Predict net water flow.",
-      responses: {
-        application: demo.reassessment.applicationEvidence?.response ?? "",
-        terminology: demo.reassessment.terminologyEvidence?.response ?? "",
-      },
-      finding: {
-        concept: { score: demo.reassessment.concept, misconception: demo.reassessment.misconception },
-        terminology: { score: demo.reassessment.terminology },
-        outcome: demo.reassessment.outcome,
-        intervention: "extension",
-        provider: "synthetic-lookup",
-      },
-    },
-    intervention: {
-      choice: "both",
-      format: "story",
-      completed: ["concept", "term_only"],
-    },
-  };
-
   const apiCalls: string[] = [];
   page.on("request", (req) => {
     if (req.url().includes("/api/")) {
       apiCalls.push(`${req.method()} ${new URL(req.url()).pathname}`);
     }
   });
-  await page.route("**/api/offline-demo", (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify(payload),
-    }),
-  );
 
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/offline-demo");
   await page.getByRole("button", { name: /Learning Insights/ }).click();
-
+  await page.locator(".insights-page > details").nth(0).locator("summary").click();
   const profile = page.locator(".bridge-profile");
   await expect(profile).toBeVisible();
   await expect(profile).toContainText("Synthetic demo profile");

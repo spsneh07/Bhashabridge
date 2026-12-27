@@ -99,8 +99,10 @@ test("complete dashboard compares both independent checks and captures synthetic
   await expect(page.getByText("Both scores were higher on the new example.")).toBeVisible();
   await expect(page.getByText("cannot tell us what caused a change")).toBeVisible();
   await expect(page.getByText("BridgeBack · new example").first()).toBeVisible();
-  await expect(page.getByText("0 · Reinforcement recommended")).toHaveCount(2);
-  await expect(page.getByText("2 · Understanding demonstrated")).toHaveCount(2);
+  await expect(page.getByText("0 · Reinforcement recommended")).toHaveCount(0);
+  await page.locator(".insights-page > details").nth(1).locator("summary").click();
+  await expect(page.locator(".insights-page")).toContainText("0/2");
+  await page.locator(".insights-page > details").nth(2).locator("summary").click();
   await expect(page.getByRole("link", { name: /Start a new independent check/ })).toHaveAttribute(
     "href",
     "/learn",
@@ -115,7 +117,7 @@ test("complete dashboard compares both independent checks and captures synthetic
 
   const evidence = page.getByText("Review answer evidence and source passages");
   await evidence.click();
-  await expect(page.locator(".insight-details > summary")).toHaveAttribute(
+  await expect(page.locator("#insight-evidence > summary")).toHaveAttribute(
     "aria-expanded",
     "true",
   );
@@ -140,12 +142,13 @@ test("partial fixture keeps dimensions separate and does not imply a completed i
   await expect(page.locator(".insight-outcomes article").nth(1)).toContainText(
     "There isn’t enough clear evidence yet. Choose what you’d like to explore.",
   );
-  await expect(page.getByText("1 · Partial evidence")).toBeVisible();
+  await expect(page.locator(".insight-compact-scores")).toContainText("1/2");
 });
 
 test("persistent misconception is described as evidence from these examples", async ({ page }) => {
   const data = fixture("persistent");
   await openInsights(page, data);
+  await page.locator(".insights-page > details").nth(1).locator("summary").click();
   await expect(page.getByText("Both checks point to the same area for practice.")).toBeVisible();
   await expect(page.getByText("The same reasoning error appears again.")).toBeVisible();
   const errors = page.getByText(/predicted net water movement toward the more dilute solution/i);
@@ -158,10 +161,11 @@ test("persistent misconception is described as evidence from these examples", as
 test("inconclusive assessment preserves null instead of rendering it as zero", async ({ page }) => {
   const data = fixture("inconclusive");
   await openInsights(page, data);
+  await page.locator(".insights-page > details").nth(1).locator("summary").click();
   await expect(page.getByText("There is too little evidence to compare specific errors.")).toBeVisible();
   await expect(page.getByText("A clarification was skipped for this check.")).toBeVisible();
-  await expect(page.getByText("Insufficient evidence", { exact: true })).toBeVisible();
-  await expect(page.getByText("Comparison: Cannot compare", { exact: true })).toBeVisible();
+  await expect(page.locator(".insight-compact-scores")).toContainText("N/A");
+  await expect(page.locator(".insight-compact-scores")).toContainText("Cannot compare");
   await expect(page.getByText("0 · Reinforcement recommended")).toHaveCount(0);
 });
 
@@ -169,10 +173,10 @@ test("unknown baseline stays insufficient on the original attempt", async ({ pag
   const data = fixture("inconclusive");
   [data.baseline, data.reassessment] = [data.reassessment, data.baseline];
   await openInsights(page, data);
-  const axis = page.locator(".insight-axis").first();
-  await expect(axis.locator("dd").first()).toHaveText("Insufficient evidence");
-  await expect(axis.locator("dd").last()).toContainText("2 · Understanding demonstrated");
-  await expect(axis.locator(".insight-change")).toHaveText("Comparison: Cannot compare");
+  const row = page.locator(".insight-compact-row").first();
+  await expect(row).toContainText("N/A");
+  await expect(row).toContainText("2/2");
+  await expect(row).toContainText("Cannot compare");
   await expect(page.locator(".insight-outcomes article").first()).toContainText("A clarification was skipped");
 });
 
@@ -216,6 +220,7 @@ test("learner-directed override and explicit guided activity markers are shown a
   data.journey.combinedCompleted = false;
   data.journey.format = "visual";
   await openInsights(page, data);
+  await page.locator(".insights-page > details").nth(1).locator("summary").click();
   await expect(page.getByText("Recommended support").locator("..")).toContainText(
     "PersonaClass + TermBridge",
   );
@@ -236,8 +241,8 @@ test("crossed score changes remain separately visible", async ({ page }) => {
   data.comparison.pattern = "mixed";
   await openInsights(page, data);
   await expect(page.getByText("One score rose and the other fell. Review each answer separately.")).toBeVisible();
-  await expect(page.locator(".insight-axis").nth(0)).toContainText("Higher score");
-  await expect(page.locator(".insight-axis").nth(1)).toContainText("Lower score");
+  await expect(page.locator(".insight-compact-row").nth(0)).toContainText("Higher score");
+  await expect(page.locator(".insight-compact-row").nth(1)).toContainText("Lower score");
 });
 
 test("a lower score on the new example is not described as learning loss", async ({ page }) => {
@@ -261,7 +266,7 @@ test("missing evidence keeps recorded scores and shows no invented learner quota
     attempt.terminologyEvidence = null;
   }
   await openInsights(page, data);
-  await expect(page.getByText("2 · Understanding demonstrated").first()).toBeVisible();
+  await expect(page.locator(".insight-compact-scores")).toContainText("2/2");
   await page.getByText("Review answer evidence and source passages").click();
   await expect(page.getByText("No verified evidence record is available for this dimension.")).toHaveCount(4);
   await expect(page.getByText("No verified original source passage is available in this record.")).toBeVisible();
@@ -293,6 +298,7 @@ test("empty activity history and missing selection remain explicitly empty", asy
   data.journey.completed = [];
   data.journey.combinedCompleted = false;
   await openInsights(page, data);
+  await page.locator(".insights-page > details").nth(1).locator("summary").click();
   await expect(page.getByText("No selection recorded")).toBeVisible();
   await expect(page.getByText("No format recorded")).toBeVisible();
   await expect(page.getByText("No guided activity completion was recorded.")).toBeVisible();
@@ -308,7 +314,7 @@ test("Hindi complete journey localizes headings and keeps original evidence unto
   await openInsights(page, data);
   await expect(page.locator("section.insights-page")).toHaveAttribute("lang", "hi");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("सीखने की जानकारी");
-  await expect(page.getByText("स्वतंत्र अंक")).toBeVisible();
+  await expect(page.locator(".insight-compact-scores")).toHaveAttribute("aria-label", "स्वतंत्र अंक");
   await page.getByText("उत्तर के प्रमाण और स्रोत अंश देखें").click();
   await expect(page.locator(".insight-quote blockquote").first()).toContainText("B to A because water goes to less sugar.");
   await page.screenshot({
@@ -451,7 +457,7 @@ test("responsive dashboard has no horizontal overflow at target widths or 200 pe
       expect(firstLink!.x - brand!.x - brand!.width).toBeGreaterThanOrEqual(12);
     }
     if (width <= 390) {
-      const target = page.locator(".insight-actions .underline");
+      const target = page.locator(".insight-summary-actions .btn").first();
       await expect(target).toBeVisible();
       expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     }
@@ -470,14 +476,14 @@ test("responsive dashboard has no horizontal overflow at target widths or 200 pe
 test("keyboard users can expand evidence and follow the named actions", async ({ page }) => {
   await openInsights(page, fixture("complete"));
   await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
-  await page.keyboard.press("Tab");
-  await expect(page.locator(".insight-details > summary")).toBeFocused();
+  await page.locator("#insight-evidence > summary").focus();
   await page.keyboard.press("Enter");
-  await expect(page.locator(".insight-details > summary")).toHaveAttribute(
+  await expect(page.locator("#insight-evidence > summary")).toHaveAttribute(
     "aria-expanded",
     "true",
   );
   await expect(page.locator(".trace")).toHaveCount(1);
+  await page.locator(".insights-page > details").nth(2).locator("summary").click();
   await expect(page.getByRole("link", { name: /Start a new independent check/ })).toHaveAttribute(
     "href",
     "/learn",

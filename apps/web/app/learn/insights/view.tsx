@@ -593,7 +593,8 @@ function CompleteView({
               const el = document.getElementById("insight-evidence");
               if (el instanceof HTMLDetailsElement) {
                 el.open = true;
-                el.scrollIntoView({ behavior: "smooth", block: "start" });
+                const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+                el.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
                 el.querySelector("summary")?.focus({ preventScroll: true });
               }
             }}

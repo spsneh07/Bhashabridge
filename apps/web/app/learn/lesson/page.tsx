@@ -22,7 +22,7 @@ import {
 } from "../check/request";
 import type { Command } from "../check/contracts";
 import type { Workspace, Mutation, Mode } from "./contracts";
-import { Content } from "./content";
+import { Content, type FormatProgress } from "./content";
 import "./lesson.css";
 
 async function load(data?: Mutation & { id: string }): Promise<Workspace> {
@@ -61,6 +61,23 @@ export default function LessonPage() {
   const [busy, set] = useState(true),
     [error, warn] = useState("");
   const [confirm, ask] = useState(false);
+  const [progressBySession, setProgressBySession] = useState<{
+    id: string;
+    modes: Partial<Record<Mode, FormatProgress>>;
+  }>({ id: "", modes: {} });
+  const getProgress = (sessionId: string, mode: Mode): FormatProgress => {
+    if (progressBySession.id !== sessionId) {
+      return { step: 0, showAll: false, diagramLabel: 0 };
+    }
+    return progressBySession.modes[mode] ?? { step: 0, showAll: false, diagramLabel: 0 };
+  };
+  const updateProgress = (sessionId: string, mode: Mode, patch: Partial<FormatProgress>) => {
+    setProgressBySession((current) => {
+      const baseModes = current.id === sessionId ? current.modes : {};
+      const prev = baseModes[mode] ?? { step: 0, showAll: false, diagramLabel: 0 };
+      return { id: sessionId, modes: { ...baseModes, [mode]: { ...prev, ...patch } } };
+    });
+  };
   const [retryData, setRetryData] = useState<
     (Mutation & { id: string }) | null
   >(null);
@@ -340,11 +357,13 @@ export default function LessonPage() {
           )}
           {l ? (
             <Content
-              key={l.mode}
+              key={`${w.id}:${l.mode}`}
               lesson={l}
               w={w}
               title={w.title}
               page={w.page}
+              progress={getProgress(w.id, l.mode)}
+              onProgressChange={(patch) => updateProgress(w.id, l.mode, patch)}
             />
           ) : (
             <>

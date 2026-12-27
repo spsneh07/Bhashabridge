@@ -381,3 +381,21 @@ Added two reusable, deterministic, teaching-only React+SVG simulations (`apps/we
   - Playwright `tests/offline-demo.spec.ts`: **`4 passed (7.1s)`**.
   - Focused simulation Chrome verification (`.runtime/phase5e7b/`): Osmosis `left-to-right` / `equilibrium` / `right-to-left` / `Reset` + keyboard `ArrowLeft`; Derivative `negative (-2 m/s)` / `zero (0 m/s)` / `positive (+2 m/s)` / keyboard `ArrowRight (t=3.5, +3 m/s)` / `Reset`; **zero** simulations on Stage 1 (`BridgeCheck`), Stage 3 (`BridgeBack`), Physics, or Chemistry; Hindi Osmosis at **`390px` (`scrollW === 390`)**.
 - **Note / Limitation:** The two simulations cover active subjects (`osmosis`, `derivative`). Interactive simulations for dev/test candidates (`ohms_law`, `limiting_reactant`) are intentionally deferred until educator sign-off and production activation.
+
+
+## Dec 27 — Phase 5E.9A: Frontend Acceptance Corrections (`F-01`–`F-07`)
+
+Resolved all 7 independent Phase 5E.8 frontend findings (`F-01`–`F-07`) against `2880536` with zero backend changes, zero new dependencies, zero Gemini calls, zero hosted writes, and unchanged scoring/assessment/production gates.
+
+- **`F-01` (`offline-demo.tsx`):** `OfflineLesson` renders strictly from `intervention.choice` and `intervention.format`. `term_only` excludes conceptual decks, simulations, and worked examples; `visual` renders simulations (Bio/Math) or compact static formula SVG cards (Physics/Chemistry); `story`/`steps` render matching decks.
+- **`F-02` (`lesson/page.tsx`, `lesson/content.tsx`):** Per-format `step`, `showAll`, and `diagramLabel` progress stored in React state keyed by `w.id` (restores on format switches, resets on session change).
+- **`F-03` / `F-04` (`globals.css`):** Scoped sticky nav strictly to `body > header`, added `@media print` reset, and added `html { scroll-padding-top: 96px; }` for visible focused destinations.
+- **`F-05` (`offline-demo.tsx`, `insights/view.tsx`):** Programmatic `scrollIntoView` respects `prefers-reduced-motion`.
+- **`F-06` (`insights.spec.ts`, `path.spec.ts`, `profile.spec.ts`):** Updated obsolete assertions for collapsed disclosures and switched legacy offline tests to canonical `/api/offline-demo`.
+- **`F-07` (`simulations.tsx`):** Changed Osmosis default/presets to `(3, 7)`, `(5, 5)`, `(9, 3)` (strictly distinct from all scored pairs) and rendered exact `2 × pct` dots (`0..20` in 5×4 grid) across `0–10%` with zero clamping.
+- **Corrected metric note (Phase 5E.7A):** Exact measured mobile Insights height reduction against the comparable baseline is **`52.4%`** (superseding the earlier `>60%` estimate; still well past the `40%` target).
+- **Verification:**
+  - Frontend `typecheck`, `lint` (**0 errors, 0 warnings**), and `next build --webpack`: **passed (exit 0)**.
+  - Playwright: **`43/43 passed (20.7s)`** across `insights.spec.ts` (excl. live `/pilot` setup), `path.spec.ts`, `profile.spec.ts`, and `offline-demo.spec.ts`; `lesson.spec.ts` **`7/7 passed`** (`50/50` deterministic tests green).
+  - `verify_5e9a.mjs`: **12/12** offline combinations matched `choice`/`format` DOM, inner stage headers verified `position: static`, Osmosis density exact `0..10%` (`14 + 2*pct` dots).
+  - Fresh 3-page A4 `BridgeReport` PDFs (`math-en`, `physics-hi`, `chem-hinglish`): **exact 3 pages each**, all **9 pages** visually inspected (zero overlap, zero clipping, crisp Hindi matras, complete evidence, accurate localized recommendations).

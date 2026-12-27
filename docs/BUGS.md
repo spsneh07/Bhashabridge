@@ -168,3 +168,16 @@ Resolved all 4 Phase 5D.3D Chemistry findings (`D-01`–`D-04`) against `f202b3e
 - **D-02:** Mirrored Physics' active-assertion reconciliation in `_reaction_verify()` using `claims.py`: negated, uncertain (across full active body), stale, or competing first-exhaustion claims across EN/HI/Hinglish never receive incorrect credit.
 - **D-03:** Added complete unit boundary `(?!\s*(?:/\s*mol\b|mol\s*(?:⁻¹|\^-1|\*\*-1)))` to `_MASS_VOL_RE`, allowing molar-mass units (`g/mol`, `g mol⁻¹`, `g mol^-1`) while still rejecting standalone `g`/`grams`/`kg`/`L`/`mL`.
 - **D-04:** Expanded `_reaction_leak()` to reject direct declarations (`The limiting reactant in this reaction is H2.`) and relative consumption-order disclosures (`H2 is completely consumed before O2.`).
+
+
+## Phase 5E.9A — Independent Frontend Acceptance Findings (`F-01`–`F-07`)
+
+| Finding | Resolution | Status |
+|---|---|---|
+| `F-01` | `OfflineLesson` now renders strictly according to `intervention.choice` and `intervention.format` (`term_only` excludes conceptual deck/sims/worked example; `visual` renders SVG/simulations including lightweight static cards for Physics/Chemistry; `story`/`steps` render decks). | Closed (offline verified 12/12) |
+| `F-02` | Lifted per-format progress (`step`, `showAll`, `diagramLabel`) into `useState` in `apps/web/app/learn/lesson/page.tsx` keyed by `w.id`; restores on format switch and resets on session change. | Closed (React 19 lint-clean) |
+| `F-03` | Scoped sticky navigation CSS from bare `header` to `body > header` in `apps/web/app/globals.css`; inner stage `<header>` elements verified `position: static`. | Closed |
+| `F-04` | Added `@media print { body > header { position: static !important; backdrop-filter: none !important; } }` and `html { scroll-padding-top: 96px; }` so print headers stay normal and focused destinations remain visible below sticky nav. | Closed (9 PDF pages inspected) |
+| `F-05` | Respected `prefers-reduced-motion` (`behavior: reduced ? "auto" : "smooth"`) in `offline-demo.tsx` and `insights/view.tsx` programmatic `scrollIntoView` calls. | Closed |
+| `F-06` | Updated `insights.spec.ts`, `path.spec.ts`, and `profile.spec.ts` for collapsed default disclosures and canonical `/api/offline-demo` responses while retaining full evidence, misconception, incomplete-state, and independent-check coverage. | Closed (`43/43` + `7/7` lesson tests) |
+| `F-07` | Moved `OsmosisSimulation` default/presets to `(3, 7)`, `(5, 5)`, and `(9, 3)` (distinct from all scored pairs `(1,5)`, `(4,2)`, `(2,6)`, `(5,1)`) and rendered exact `2 × pct` dots (`0..20` in 5×4 grid) across `0–10%` with zero clamping. | Closed (verified 0–10%) |

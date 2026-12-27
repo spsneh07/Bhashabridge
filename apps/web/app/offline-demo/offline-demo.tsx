@@ -377,156 +377,216 @@ function OfflineLesson({
   language,
   term,
   topic,
+  intervention,
 }: {
   lesson: OfflineLessonData;
   source: OfflineDemoData["source"];
   language: Language;
   term: string;
   topic: Topic;
+  intervention: OfflineDemoData["intervention"];
 }) {
   const { t } = feedback(language);
+  const isTermOnly = intervention.choice === "term_only";
+  const isVisual = intervention.format === "visual";
+  const isSteps = intervention.format === "steps";
+  const showRecall = intervention.choice === "term_only" || intervention.choice === "both";
   const [stepIdx, setStepIdx] = useState(0);
   const [revealed, setRevealed] = useState(false);
   const [open, setOpen] = useState<Record<LessonControl, boolean>>({
     definition: false,
-    worked: true,
-    terms: false,
+    worked: !isTermOnly,
+    terms: isTermOnly,
   });
   const totalSteps = lesson.paragraphs.length;
   const sections: {
     id: LessonControl;
     title: string;
     content: React.ReactNode;
-  }[] = [
-    {
-      id: "definition",
-      title: t("Definition", "परिभाषा", "Definition"),
-      content: <p dir="auto">{lesson.definition}</p>,
-    },
-    {
-      id: "worked",
-      title: t("Worked example", "हल किया गया उदाहरण", "Worked example"),
-      content: (
-        <>
-          {lesson.worked.map((line, idx) => (
-            <p key={idx} dir="auto">{line}</p>
-          ))}
-        </>
-      ),
-    },
-    {
-      id: "terms",
-      title: t("Related terms", "संबंधित शब्द", "Related terms"),
-      content: (
-        <ul className="offline-terms">
-          {lesson.terms.map(([name, desc]) => (
-            <li key={name} dir="auto">
-              <strong>{name}:</strong> {desc}
-            </li>
-          ))}
-        </ul>
-      ),
-    },
-  ];
+  }[] = isTermOnly
+    ? [
+        {
+          id: "terms",
+          title: t("Related terms", "संबंधित शब्द", "Related terms"),
+          content: (
+            <ul className="offline-terms">
+              {lesson.terms.map(([name, desc]) => (
+                <li key={name} dir="auto">
+                  <strong>{name}:</strong> {desc}
+                </li>
+              ))}
+            </ul>
+          ),
+        },
+        {
+          id: "definition",
+          title: t("Definition", "परिभाषा", "Definition"),
+          content: <p dir="auto">{lesson.definition}</p>,
+        },
+      ]
+    : [
+        {
+          id: "definition",
+          title: t("Definition", "परिभाषा", "Definition"),
+          content: <p dir="auto">{lesson.definition}</p>,
+        },
+        {
+          id: "worked",
+          title: t("Worked example", "हल किया गया उदाहरण", "Worked example"),
+          content: (
+            <>
+              {lesson.worked.map((line, idx) => (
+                <p key={idx} dir="auto">{line}</p>
+              ))}
+            </>
+          ),
+        },
+        {
+          id: "terms",
+          title: t("Related terms", "संबंधित शब्द", "Related terms"),
+          content: (
+            <ul className="offline-terms">
+              {lesson.terms.map(([name, desc]) => (
+                <li key={name} dir="auto">
+                  <strong>{name}:</strong> {desc}
+                </li>
+              ))}
+            </ul>
+          ),
+        },
+      ];
 
   return (
-    <section className="offline-lesson panel" aria-labelledby="offline-story-title">
+    <section
+      className="offline-lesson panel"
+      aria-labelledby="offline-story-title"
+      data-intervention-choice={intervention.choice}
+      data-intervention-format={intervention.format}
+    >
       <div className="offline-story">
-        <p className="offline-kicker">{lesson.kicker}</p>
-        <h2 id="offline-story-title" dir="auto">{lesson.title}</h2>
-        {totalSteps > 1 ? (
-          <div className="offline-step-deck">
-            <div className="offline-step-meta">
-              <span>
-                {t(
-                  `Part ${stepIdx + 1} of ${totalSteps}`,
-                  `भाग ${stepIdx + 1} / ${totalSteps}`,
-                  `Part ${stepIdx + 1} / ${totalSteps}`,
-                )}
-              </span>
-              <div className="offline-step-dots" aria-hidden="true">
-                {lesson.paragraphs.map((_, idx) => (
-                  <span
-                    key={idx}
-                    className={idx === stepIdx ? "is-active" : undefined}
-                  />
-                ))}
-              </div>
+        <p className="offline-kicker">
+          {isTermOnly
+            ? t("TermBridge · Vocabulary focus", "TermBridge · शब्दावली अभ्यास", "TermBridge · Vocabulary focus")
+            : lesson.kicker}
+        </p>
+        <h2 id="offline-story-title" dir="auto">
+          {isTermOnly
+            ? t(`Target English term: ${term}`, `अंग्रेज़ी तकनीकी शब्द: ${term}`, `Target English term: ${term}`)
+            : lesson.title}
+        </h2>
+        {!isTermOnly &&
+          (isVisual ? (
+            <div className="offline-visual-guide">
+              {topic === "osmosis" && <OsmosisSimulation language={language} />}
+              {topic === "derivative" && <DerivativeSimulation language={language} />}
+              {topic === "ohms_law" && (
+                <svg className="sim-svg" viewBox="0 0 380 120" role="img" aria-label={t("Ohm's law circuit relationship V equals I times R", "ओम का नियम परिपथ संबंध V = I × R", "Ohm's law circuit relationship V = I × R")}>
+                  <rect x="20" y="20" width="340" height="80" rx="14" fill="#eefaf6" stroke="#087f78" strokeWidth="2" />
+                  <text x="190" y="54" textAnchor="middle" fill="#10243b" fontSize="18" fontWeight="800">V = I × R</text>
+                  <text x="190" y="78" textAnchor="middle" fill="#42566b" fontSize="12" fontWeight="600">I = V / R   ·   R = V / I   (constant T)</text>
+                </svg>
+              )}
+              {topic === "limiting_reactant" && (
+                <svg className="sim-svg" viewBox="0 0 380 120" role="img" aria-label={t("Compare moles divided by stoichiometric coefficient", "मोल बटा गुणांक अनुपात की तुलना करें", "Moles divided by coefficient ratio compare karein")}>
+                  <rect x="20" y="20" width="340" height="80" rx="14" fill="#eefaf6" stroke="#087f78" strokeWidth="2" />
+                  <text x="190" y="54" textAnchor="middle" fill="#10243b" fontSize="16" fontWeight="800">moles ÷ coefficient</text>
+                  <text x="190" y="78" textAnchor="middle" fill="#42566b" fontSize="12" fontWeight="600">{t("Smaller ratio = limiting · Equal = exact tie", "छोटा अनुपात = सीमांत · बराबर = सटीक बराबरी", "Chhota ratio = limiting · Equal = exact tie")}</text>
+                </svg>
+              )}
+              <p dir="auto">{lesson.paragraphs[0]}</p>
             </div>
-            <p dir="auto" aria-live="polite">
-              {lesson.paragraphs[Math.min(stepIdx, totalSteps - 1)]}
-            </p>
-            <div className="offline-step-actions">
-              <button
-                type="button"
-                className="offline-chip"
-                disabled={stepIdx === 0}
-                onClick={() => setStepIdx((i) => Math.max(0, i - 1))}
-              >
-                <ArrowLeft size={14} aria-hidden="true" />
-                {t("Previous", "पिछला", "Pichhla")}
-              </button>
-              {stepIdx < totalSteps - 1 ? (
-                <button
-                  type="button"
-                  className="offline-chip is-primary"
-                  onClick={() => setStepIdx((i) => Math.min(totalSteps - 1, i + 1))}
-                >
-                  {t("Next part", "अगला भाग", "Agla part")}
-                  <ArrowRight size={14} aria-hidden="true" />
-                </button>
-              ) : (
+          ) : totalSteps > 1 ? (
+            <div className={isSteps ? "offline-step-deck is-steps" : "offline-step-deck"}>
+              <div className="offline-step-meta">
+                <span>
+                  {isSteps
+                    ? t(`Step ${stepIdx + 1} of ${totalSteps}`, `चरण ${stepIdx + 1} / ${totalSteps}`, `Step ${stepIdx + 1} / ${totalSteps}`)
+                    : t(`Part ${stepIdx + 1} of ${totalSteps}`, `भाग ${stepIdx + 1} / ${totalSteps}`, `Part ${stepIdx + 1} / ${totalSteps}`)}
+                </span>
+                <div className="offline-step-dots" aria-hidden="true">
+                  {lesson.paragraphs.map((_, idx) => (
+                    <span
+                      key={idx}
+                      className={idx === stepIdx ? "is-active" : undefined}
+                    />
+                  ))}
+                </div>
+              </div>
+              <p dir="auto" aria-live="polite">
+                {lesson.paragraphs[Math.min(stepIdx, totalSteps - 1)]}
+              </p>
+              <div className="offline-step-actions">
                 <button
                   type="button"
                   className="offline-chip"
-                  onClick={() => setStepIdx(0)}
+                  disabled={stepIdx === 0}
+                  onClick={() => setStepIdx((i) => Math.max(0, i - 1))}
                 >
-                  <RotateCcw size={14} aria-hidden="true" />
-                  {t("Replay", "दोबारा देखें", "Replay")}
+                  <ArrowLeft size={14} aria-hidden="true" />
+                  {t("Previous", "पिछला", "Pichhla")}
                 </button>
-              )}
-            </div>
-          </div>
-        ) : (
-          lesson.paragraphs.map((paragraph, idx) => (
-            <p key={idx} dir="auto">{paragraph}</p>
-          ))
-        )}
-      </div>
-
-      {topic === "osmosis" && <OsmosisSimulation language={language} />}
-      {topic === "derivative" && <DerivativeSimulation language={language} />}
-
-      <div className="offline-recall-card" aria-label={t("Quick term recall", "त्वरित शब्द अभ्यास", "Quick term recall")}>
-        <div>
-          <span className="offline-control-label">
-            {t("Recall before reveal · local only", "पहले याद करें, फिर देखें · केवल स्थानीय", "Pehle yaad karein, phir dekhein · local only")}
-          </span>
-          <p>
-            {revealed
-              ? t(
-                  `English technical term: ${term}`,
-                  `अंग्रेज़ी तकनीकी शब्द: ${term}`,
-                  `English technical term: ${term}`,
-                )
-              : t(
-                  "Before opening BridgeBack, can you name the English technical term for this idea?",
-                  "BridgeBack खोलने से पहले, क्या आप इस विचार का अंग्रेज़ी तकनीकी शब्द याद कर सकते हैं?",
-                  "BridgeBack kholne se pehle, kya aap is idea ka English technical term yaad kar sakte hain?",
+                {stepIdx < totalSteps - 1 ? (
+                  <button
+                    type="button"
+                    className="offline-chip is-primary"
+                    onClick={() => setStepIdx((i) => Math.min(totalSteps - 1, i + 1))}
+                  >
+                    {isSteps
+                      ? t("Next step", "अगला चरण", "Agla step")
+                      : t("Next part", "अगला भाग", "Agla part")}
+                    <ArrowRight size={14} aria-hidden="true" />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="offline-chip"
+                    onClick={() => setStepIdx(0)}
+                  >
+                    <RotateCcw size={14} aria-hidden="true" />
+                    {t("Replay", "दोबारा देखें", "Replay")}
+                  </button>
                 )}
-          </p>
-        </div>
-        <button
-          type="button"
-          className="offline-chip"
-          aria-expanded={revealed}
-          onClick={() => setRevealed((r) => !r)}
-        >
-          {revealed
-            ? t("Hide term", "शब्द छिपाएँ", "Term chhipayein")
-            : t("Reveal term", "शब्द देखें", "Term dekhein")}
-        </button>
+              </div>
+            </div>
+          ) : (
+            lesson.paragraphs.map((paragraph, idx) => (
+              <p key={idx} dir="auto">{paragraph}</p>
+            ))
+          ))}
       </div>
+
+      {showRecall && (
+        <div className="offline-recall-card" aria-label={t("Quick term recall", "त्वरित शब्द अभ्यास", "Quick term recall")}>
+          <div>
+            <span className="offline-control-label">
+              {t("Recall before reveal · local only", "पहले याद करें, फिर देखें · केवल स्थानीय", "Pehle yaad karein, phir dekhein · local only")}
+            </span>
+            <p>
+              {revealed
+                ? t(
+                    `English technical term: ${term}`,
+                    `अंग्रेज़ी तकनीकी शब्द: ${term}`,
+                    `English technical term: ${term}`,
+                  )
+                : t(
+                    "Before opening BridgeBack, can you name the English technical term for this idea?",
+                    "BridgeBack खोलने से पहले, क्या आप इस विचार का अंग्रेज़ी तकनीकी शब्द याद कर सकते हैं?",
+                    "BridgeBack kholne se pehle, kya aap is idea ka English technical term yaad kar sakte hain?",
+                  )}
+            </p>
+          </div>
+          <button
+            type="button"
+            className="offline-chip"
+            aria-expanded={revealed}
+            onClick={() => setRevealed((r) => !r)}
+          >
+            {revealed
+              ? t("Hide term", "शब्द छिपाएँ", "Term chhipayein")
+              : t("Reveal term", "शब्द देखें", "Term dekhein")}
+          </button>
+        </div>
+      )}
 
       <div
         className="offline-learning-tools"
@@ -655,8 +715,9 @@ export default function OfflineDemo() {
   useEffect(() => {
     if (!userNavigatedRef.current) return;
     userNavigatedRef.current = false;
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     stageHeadingRef.current?.focus();
-    stageHeadingRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    stageHeadingRef.current?.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
   }, [stage]);
 
   const goStage = (next: Stage) => {
@@ -901,6 +962,7 @@ export default function OfflineDemo() {
             language={data.language}
             term={data.term}
             topic={data.topic}
+            intervention={data.intervention}
           />
           <Button onClick={() => goStage("bridgeback")}>
             {t("Continue to BridgeBack", "BridgeBack पर जाएँ", "BridgeBack par jayein")}{" "}

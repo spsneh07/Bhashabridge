@@ -541,8 +541,8 @@ export default function OfflineDemo() {
       setData(undefined);
       setError(
         err instanceof Error && err.message === "offline_demo_fixture_mismatch"
-          ? "The synthetic fixture failed consistency verification."
-          : "The synthetic demo fixture service is unavailable. No live evaluation was attempted.",
+          ? "mismatch"
+          : "unavailable",
       );
     } finally {
       if (reqId === requestIdRef.current) setBusy(false);
@@ -670,6 +670,13 @@ export default function OfflineDemo() {
             ))}
           </div>
         </div>
+        <p className="offline-controls-note">
+          {t(
+            "Each subject and language combination represents a separate fixed synthetic learner — switching loads a different independent example.",
+            "प्रत्येक विषय और भाषा संयोजन एक अलग स्थिर सिंथेटिक शिक्षार्थी को दर्शाता है — बदलने पर एक अलग स्वतंत्र उदाहरण लोड होता है।",
+            "Har subject aur language combination ek alag fixed synthetic learner ko dikhata hai — switch karne par naya independent example load hota hai.",
+          )}
+        </p>
         {isCandidate && (
           <p className="offline-candidate-badge" role="status">
             <strong>
@@ -716,12 +723,24 @@ export default function OfflineDemo() {
         </Feedback>
       ) : error || !data ? (
         <div className="panel space-y-4">
-          <Feedback state="error">{error || "Demo data unavailable."}</Feedback>
+          <Feedback state="error">
+            {error === "mismatch"
+              ? t(
+                  "The synthetic fixture failed consistency verification. No live evaluation was attempted.",
+                  "सिंथेटिक उदाहरण की स्थिरता जाँच विफल रही। कोई लाइव मूल्यांकन नहीं किया गया।",
+                  "Synthetic fixture consistency check fail ho gaya. Koi live evaluation attempt nahi hui.",
+                )
+              : t(
+                  "The synthetic demo fixture service is unavailable. No live evaluation was attempted.",
+                  "सिंथेटिक डेमो सेवा अभी उपलब्ध नहीं है। कोई लाइव मूल्यांकन नहीं किया गया।",
+                  "Synthetic demo fixture service unavailable hai. Koi live evaluation attempt nahi hui.",
+                )}
+          </Feedback>
           <Button onClick={() => void load(topic, lang)}>
             {t(
               "Retry synthetic fixture",
               "सिंथेटिक उदाहरण फिर से लोड करें",
-              "Retry synthetic fixture",
+              "Synthetic fixture dobara try karein",
             )}
           </Button>
         </div>

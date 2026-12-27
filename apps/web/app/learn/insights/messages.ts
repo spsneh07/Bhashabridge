@@ -3,6 +3,42 @@ import type { Language } from "../api";
 import type { CompleteInsights } from "./contracts";
 
 // Presentation only. Never derive a verdict, a change or a next step in the client.
+export function offlineNextStepMessage(topic: string, language: Language): string {
+  const { t } = feedback(language);
+  switch (topic) {
+    case "osmosis":
+      return t(
+        "A useful next synthetic example would test the same net-flow rule with a different pair of concentrations.",
+        "एक उपयोगी अगला सिंथेटिक उदाहरण अलग सांद्रता जोड़ी के साथ उसी शुद्ध बहाव नियम की जाँच करेगा।",
+        "Ek useful agla synthetic example alag concentration pair ke saath usi net-flow rule ko test karega.",
+      );
+    case "derivative":
+      return t(
+        "A useful next synthetic example would test instantaneous velocity using a different position-time function and time value.",
+        "एक उपयोगी अगला सिंथेटिक उदाहरण किसी अलग स्थिति-समय फलन और समय मान के साथ तात्कालिक वेग की जाँच करेगा।",
+        "Ek useful agla synthetic example alag position-time function aur time value ke saath instantaneous velocity ko test karega.",
+      );
+    case "ohms_law":
+      return t(
+        "A useful next synthetic example would apply Ohm's law (V = I × R) to a different circuit and solve for another unknown quantity.",
+        "एक उपयोगी अगला सिंथेटिक उदाहरण किसी अलग परिपथ पर ओम के नियम (V = I × R) से किसी अन्य अज्ञात राशि को ज्ञात करने की जाँच करेगा।",
+        "Ek useful agla synthetic example alag circuit par Ohm's law (V = I × R) laga kar kisi dusri unknown value ko test karega.",
+      );
+    case "limiting_reactant":
+      return t(
+        "A useful next synthetic example would compare moles ÷ stoichiometric coefficient on a different balanced equation, including an exact tie.",
+        "एक उपयोगी अगला सिंथेटिक उदाहरण किसी अलग संतुलित समीकरण में मोल ÷ गुणांक अनुपात की तुलना करेगा, जिसमें सटीक बराबरी (tie) भी शामिल हो।",
+        "Ek useful agla synthetic example alag balanced equation par moles ÷ coefficient ratio compare karega, exact tie ke saath.",
+      );
+    default:
+      return t(
+        "A useful next synthetic example would apply the same concept and English technical term to a fresh independent scenario.",
+        "एक उपयोगी अगला सिंथेटिक उदाहरण उसी अवधारणा और अंग्रेज़ी तकनीकी शब्द को एक नई स्वतंत्र स्थिति में परखेगा।",
+        "Ek useful agla synthetic example usi concept aur English technical term ko naye independent scenario mein test karega.",
+      );
+  }
+}
+
 export function insightEvidenceMessages(language: Language) {
   const { t } = feedback(language);
   return {

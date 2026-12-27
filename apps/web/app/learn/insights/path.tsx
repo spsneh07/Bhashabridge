@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ArrowRight, BookOpenCheck, ShieldAlert } from "lucide-react";
 import { Button } from "../../ui";
 import type { CompleteInsights } from "./contracts";
-import { insightMessages, pathMessages } from "./messages";
+import { insightMessages, offlineNextStepMessage, pathMessages } from "./messages";
 import { BridgeReportButton } from "./report";
 import "./path.css";
 
@@ -124,7 +124,7 @@ export default function BridgePath({
             {offlineDemo ? p.syntheticHeading : p.heading}
           </h2>
           <p className="bpath-lead">
-            {offlineDemo ? p.syntheticNextLead : messages.suggestion}
+            {offlineDemo ? offlineNextStepMessage(data.topic, data.language) : messages.suggestion}
           </p>
         </div>
         <span

@@ -8,7 +8,7 @@ import { Button } from "../../ui";
 import { languages } from "../api";
 import { feedback } from "../check/feedback";
 import type { Attempt, CompleteInsights, Evidence } from "./contracts";
-import { insightMessages, reportMessages } from "./messages";
+import { insightMessages, offlineNextStepMessage, reportMessages } from "./messages";
 import "./report.css";
 
 function uniqueEvidenceFields(evidence: Evidence) {
@@ -614,7 +614,7 @@ export function BridgeReport({
                   <h2>{report.nextStepsHeading}</h2>
                   <p className="br-next-lead">
                     {offlineDemo
-                      ? "A useful next synthetic example would test the same net-flow rule with a different pair of concentrations."
+                      ? offlineNextStepMessage(data.topic, data.language)
                       : messages.suggestion}
                   </p>
                   <p className="br-muted">{report.nextStepsNote}</p>

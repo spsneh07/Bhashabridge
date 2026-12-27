@@ -301,3 +301,21 @@ Expanded the existing stateless `/offline-demo` walkthrough from a single Englis
   - **Chromium end-to-end (`.runtime/phase5e2/`, zero non-demo API calls):** All 12 combinations verified through the real Next.js proxy + FastAPI backend, including landing CTAs, proxy `422`, independent lesson controls, `Reset walkthrough`, rapid switching stale-response guard, `390px` mobile containment, and `503` error/retry recovery.
   - **3-page A4 `BridgeReport` PDFs:** Verified exact **3 pages** via `pypdf` for `math-en-report.pdf`, `physics-hi-report.pdf`, and `chem-hinglish-report.pdf`; visually inspected `physics-hi-report.pdf` (zero clipping, crisp Devanagari).
 - **Remaining non-blocking note:** `apps/web/app/learn/insights/path.tsx` offline next-step line still uses a fixed osmosis phrasing (`net-flow rule with a different pair of concentrations`) across other subjects. Production expansion remains `NO-GO` pending external gates.
+
+
+## Dec 27 — Phase 5E.4: Demo Correctness & Usability Fixes
+
+Resolved Phase 5E.3 findings (`D-01`, `D-02`, `D-03`, `D-04`, `D-05`, `D-07`) against `0f91d32` with zero backend code changes, zero Gemini calls, zero hosted writes, and unchanged production gates.
+
+- **`D-01`:** Added shared `offlineNextStepMessage(topic, language)` in `apps/web/app/learn/insights/messages.ts`, consumed by both `BridgePath` (`path.tsx`) and `BridgeReport` (`report.tsx`) so all 4 subjects × 3 languages display accurate, localized next-step recommendations with zero osmosis leakage.
+- **`D-02`:** Repaired `apps/web/tests/offline-demo.spec.ts` to run against canonical live `/api/offline-demo` responses (no duplicated fixture blobs), covering default `osmosis/en`, Physics/HI & Chemistry/EN recommendations/formats, `390px` touch targets, and localized `503` error/retry recovery.
+- **`D-03`:** Added a localized note inside the selector panel explaining that each subject/language combination represents a separate fixed synthetic learner.
+- **`D-04`:** Localized demo error states (`unavailable`, `mismatch`) and retry controls in EN/HI/Hinglish.
+- **`D-05`:** Fixed `view.tsx` offline format note to render the recorded `messages.format` (`Story Mode` / `Labelled Visual Mode` / `Step-by-Step Mode`) instead of hardcoding `Story Mode`, localized across EN/HI/Hinglish, and verified `TermBridge`-only journeys.
+- **`D-07`:** Raised mobile (`<=700px`) touch targets in `offline-demo.css` (`.offline-chip`, `.offline-live-link`, `.offline-insights-actions .btn`, `.offline-stage-button`, `.offline-tool-button`) to `44–48px`.
+- **Verification:**
+  - Frontend `typecheck`, `lint`, and `next build --webpack`: **passed**.
+  - Playwright `tests/offline-demo.spec.ts`: **`4 passed (5.1s)`**.
+  - All **12/12** subject × language recommendations verified on-screen and in `BridgeReport` (zero osmosis leaks); mobile `scrollWidth === 390`.
+  - Representative PDFs (`math-en-report.pdf`, `physics-hi-report.pdf`, `chem-hinglish-report.pdf`) confirmed **exactly 3 A4 pages** each via `pypdf` (visual inspection of `physics-hi-report.pdf` page 3 confirmed accurate Hindi Ohm's law recommendation).
+  - Backend untouched — no backend regression run required.

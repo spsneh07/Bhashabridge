@@ -468,6 +468,13 @@
   color: #fff;
 }
 
+.offline-controls-note {
+  margin: 0;
+  color: #435971;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
 .offline-candidate-badge {
   margin: 0;
   border-left: 3px solid #d99016;
@@ -498,9 +505,14 @@
   }
 
   .offline-live-link {
-    min-height: 36px;
+    min-height: 44px;
     display: inline-flex;
     align-items: center;
+  }
+
+  .offline-chip {
+    min-height: 44px;
+    padding: 8px 14px;
   }
 
   .offline-stage-nav {
@@ -509,10 +521,19 @@
   }
 
   .offline-stage-button {
-    min-height: 46px;
+    min-height: 48px;
     gap: 7px;
     padding: 8px 10px;
     font-size: 13px;
+  }
+
+  .offline-tool-button {
+    min-height: 48px;
+  }
+
+  .offline-insights-actions .btn {
+    min-height: 44px;
+    flex: 1 1 auto;
   }
 
   .offline-stage-content {

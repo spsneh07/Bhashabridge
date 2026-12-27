@@ -128,3 +128,18 @@ parameters through both FastAPI and the Next.js proxy.
   management between stages, localized walkthrough copy, persistent synthetic
   banners, and validated 3-page A4 `BridgeReport` PDFs for Biology,
   Mathematics, Physics, and Chemistry.
+
+
+## Phase 5E.4 — Correctness & usability polish
+
+- `BridgePath` and `BridgeReport` share `offlineNextStepMessage(topic, language)`
+  so next-step recommendations match the active subject and language both on
+  screen and in printable 3-page A4 PDFs.
+- Each subject/language combination is explicitly labeled as a separate fixed
+  synthetic learner.
+- Offline error messages (`unavailable` / `mismatch`) and retry controls are
+  localized in EN/HI/Hinglish.
+- Recorded intervention format notes dynamically display `Story Mode`,
+  `Labelled Visual Mode`, or `Step-by-Step Mode`.
+- Mobile touch targets (`<=700px`) meet `44–48px` minimum height across
+  selectors, stage navigation, links, lesson controls, and action buttons.

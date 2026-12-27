@@ -664,7 +664,11 @@ function CompleteView({
         {data.journey.format && (
           <p className="insight-muted">
             {offlineDemo
-              ? "Story Mode is part of the fixed demo fixture; no learner lesson was saved or completed."
+              ? t(
+                  `${messages.format} is part of the fixed demo fixture; no learner lesson was saved or completed.`,
+                  `${messages.format} इस स्थिर डेमो उदाहरण का हिस्सा है; कोई शिक्षार्थी पाठ सहेजा या पूरा नहीं हुआ।`,
+                  `${messages.format} is fixed demo fixture ka hissa hai; koi learner lesson save ya complete nahi hua.`,
+                )
               : t(
                   "A saved format records a choice, not proof that the lesson was completed.",
                   "सहेजा गया तरीका केवल चयन दर्ज करता है, पाठ पूरा होने का प्रमाण नहीं।",

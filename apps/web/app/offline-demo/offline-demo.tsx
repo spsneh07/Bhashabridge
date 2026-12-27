@@ -1,18 +1,24 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import type { ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, ChevronDown } from "lucide-react";
-import examples from "../../../../docs/insights-examples.json";
+import { ArrowLeft, ArrowRight, ChevronDown, RotateCcw } from "lucide-react";
 import { SourceTrace } from "../learn/check/results";
 import { feedback } from "../learn/check/feedback";
+import type { Language } from "../learn/api";
 import { Button, Feedback } from "../ui";
 import InsightsView, { parseInsights } from "../learn/insights/view";
 import type { CompleteInsights } from "../learn/insights/contracts";
 import "./offline-demo.css";
 
 const LABEL = "OFFLINE SYNTHETIC DEMO — NOT A LIVE RESULT";
+const TOPICS = [
+  "osmosis",
+  "derivative",
+  "ohms_law",
+  "limiting_reactant",
+] as const;
+const LANGUAGES = ["en", "hi", "hinglish"] as const;
 const OUTCOMES = [
   "UNDERSTANDING_DEMONSTRATED",
   "LIKELY_LANGUAGE_GAP",
@@ -22,10 +28,8 @@ const OUTCOMES = [
 ] as const;
 const SCORES = [0, 1, 2, null] as const;
 
-const parsedInsights = parseInsights(examples.complete);
-if (parsedInsights.state !== "complete")
-  throw new Error("offline_demo_fixture_incomplete");
-const insights: CompleteInsights = parsedInsights;
+type Topic = (typeof TOPICS)[number];
+type Stage = "bridgecheck" | "intervention" | "bridgeback" | "insights";
 
 type OfflineAttempt = {
   prompt: string;
@@ -38,19 +42,72 @@ type OfflineAttempt = {
     provider: "synthetic-lookup";
   };
 };
+
+type OfflineLessonData = {
+  kicker: string;
+  title: string;
+  paragraphs: string[];
+  definition: string;
+  worked: string[];
+  terms: [string, string][];
+  reflectionQuestion: string;
+  reflectionAnswer: string;
+};
+
 type OfflineDemoData = {
   label: typeof LABEL;
-  topic: "osmosis";
+  topic: Topic;
+  language: Language;
+  status: "active" | "candidate_offline_only";
+  statusLabel: string;
+  subjectTitle: string;
+  term: string;
   source: { id: string; title: string; page: number; quote: string };
   bridgecheck: OfflineAttempt;
   bridgeback: OfflineAttempt;
   intervention: {
-    choice: "both";
-    format: "story";
+    choice: string;
+    format: "story" | "visual" | "steps";
     completed: string[];
   };
+  lesson: OfflineLessonData;
+  insights: CompleteInsights;
 };
-type Stage = "bridgecheck" | "intervention" | "bridgeback" | "insights";
+
+const TOPIC_OPTIONS: {
+  id: Topic;
+  label: Record<Language, string>;
+  candidate?: boolean;
+}[] = [
+  {
+    id: "osmosis",
+    label: { en: "Biology · Osmosis", hi: "जीव विज्ञान · परासरण", hinglish: "Biology · Osmosis" },
+  },
+  {
+    id: "derivative",
+    label: { en: "Mathematics · Derivative", hi: "गणित · अवकलज", hinglish: "Math · Derivative" },
+  },
+  {
+    id: "ohms_law",
+    label: { en: "Physics · Ohm's law", hi: "भौतिकी · ओम का नियम", hinglish: "Physics · Ohm's law" },
+    candidate: true,
+  },
+  {
+    id: "limiting_reactant",
+    label: {
+      en: "Chemistry · Limiting reactant",
+      hi: "रसायन · सीमांत अभिकारक",
+      hinglish: "Chemistry · Limiting reactant",
+    },
+    candidate: true,
+  },
+];
+
+const LANG_OPTIONS: { id: Language; label: string }[] = [
+  { id: "en", label: "English" },
+  { id: "hi", label: "हिन्दी" },
+  { id: "hinglish", label: "Hinglish" },
+];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -58,6 +115,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isScore(value: unknown): value is 0 | 1 | 2 | null {
   return SCORES.includes(value as (typeof SCORES)[number]);
+}
+
+function isTopic(value: unknown): value is Topic {
+  return typeof value === "string" && TOPICS.includes(value as Topic);
+}
+
+function isLanguage(value: unknown): value is Language {
+  return typeof value === "string" && LANGUAGES.includes(value as Language);
 }
 
 function parseAttempt(value: unknown): OfflineAttempt {
@@ -101,30 +166,70 @@ function parseAttempt(value: unknown): OfflineAttempt {
   };
 }
 
+function parseLesson(value: unknown): OfflineLessonData {
+  if (
+    !isRecord(value) ||
+    typeof value.kicker !== "string" ||
+    typeof value.title !== "string" ||
+    !Array.isArray(value.paragraphs) ||
+    !value.paragraphs.every((item) => typeof item === "string") ||
+    typeof value.definition !== "string" ||
+    !Array.isArray(value.worked) ||
+    !value.worked.every((item) => typeof item === "string") ||
+    !Array.isArray(value.terms) ||
+    !value.terms.every(
+      (item) =>
+        Array.isArray(item) &&
+        item.length === 2 &&
+        typeof item[0] === "string" &&
+        typeof item[1] === "string",
+    ) ||
+    typeof value.reflectionQuestion !== "string" ||
+    typeof value.reflectionAnswer !== "string"
+  )
+    throw new Error("offline_demo_invalid");
+  return {
+    kicker: value.kicker,
+    title: value.title,
+    paragraphs: value.paragraphs,
+    definition: value.definition,
+    worked: value.worked,
+    terms: value.terms as [string, string][],
+    reflectionQuestion: value.reflectionQuestion,
+    reflectionAnswer: value.reflectionAnswer,
+  };
+}
+
 function parseDemo(value: unknown): OfflineDemoData {
   if (
     !isRecord(value) ||
     value.label !== LABEL ||
-    value.topic !== "osmosis" ||
+    !isTopic(value.topic) ||
+    !isLanguage(value.language) ||
+    (value.status !== "active" && value.status !== "candidate_offline_only") ||
+    typeof value.statusLabel !== "string" ||
+    typeof value.subjectTitle !== "string" ||
+    typeof value.term !== "string" ||
     !isRecord(value.source) ||
     typeof value.source.id !== "string" ||
     typeof value.source.title !== "string" ||
     value.source.page !== 1 ||
     typeof value.source.quote !== "string" ||
     !isRecord(value.intervention) ||
-    value.intervention.choice !== "both" ||
-    value.intervention.format !== "story" ||
+    typeof value.intervention.choice !== "string" ||
+    (value.intervention.format !== "story" &&
+      value.intervention.format !== "visual" &&
+      value.intervention.format !== "steps") ||
     !Array.isArray(value.intervention.completed) ||
     !value.intervention.completed.every((item) => typeof item === "string")
   )
     throw new Error("offline_demo_invalid");
   const bridgecheck = parseAttempt(value.bridgecheck);
   const bridgeback = parseAttempt(value.bridgeback);
+  const lesson = parseLesson(value.lesson);
+  const insights = parseInsights(value.insights);
+  if (insights.state !== "complete") throw new Error("offline_demo_invalid");
   if (
-    bridgecheck.responses.application !== insights.baseline.applicationEvidence?.response ||
-    bridgecheck.responses.terminology !== insights.baseline.terminologyEvidence?.response ||
-    bridgeback.responses.application !== insights.reassessment.applicationEvidence?.response ||
-    bridgeback.responses.terminology !== insights.reassessment.terminologyEvidence?.response ||
     bridgecheck.finding.concept.score !== insights.baseline.concept ||
     bridgecheck.finding.terminology.score !== insights.baseline.terminology ||
     bridgecheck.finding.outcome !== insights.baseline.outcome ||
@@ -135,7 +240,12 @@ function parseDemo(value: unknown): OfflineDemoData {
     throw new Error("offline_demo_fixture_mismatch");
   return {
     label: LABEL,
-    topic: "osmosis",
+    topic: value.topic,
+    language: value.language,
+    status: value.status,
+    statusLabel: value.statusLabel,
+    subjectTitle: value.subjectTitle,
+    term: value.term,
     source: {
       id: value.source.id,
       title: value.source.title,
@@ -145,10 +255,12 @@ function parseDemo(value: unknown): OfflineDemoData {
     bridgecheck,
     bridgeback,
     intervention: {
-      choice: "both",
-      format: "story",
+      choice: value.intervention.choice,
+      format: value.intervention.format,
       completed: value.intervention.completed,
     },
+    lesson,
+    insights,
   };
 }
 
@@ -156,61 +268,102 @@ function AttemptCard({
   title,
   attempt,
   source,
+  language,
+  term,
 }: {
   title: string;
   attempt: OfflineAttempt;
   source: OfflineDemoData["source"];
+  language: Language;
+  term: string;
 }) {
-  const { outcomes, levels } = feedback("en");
+  const { outcomes, levels, t } = feedback(language);
   const outcomeLabel =
     attempt.finding.outcome === "UNDERSTANDING_DEMONSTRATED"
-      ? "The synthetic response fits the idea and its English term."
+      ? t(
+          "The synthetic response fits the idea and its English term.",
+          "यह सिंथेटिक उत्तर विचार और उसके अंग्रेज़ी शब्द, दोनों से मेल खाता है।",
+          "Yeh synthetic response idea aur uske English term dono se fit baithta hai.",
+        )
       : outcomes[attempt.finding.outcome];
   const outcomeTitle =
     attempt.finding.outcome === "UNDERSTANDING_DEMONSTRATED"
-      ? "Understanding demonstrated"
+      ? t("Understanding demonstrated", "समझ प्रमाणित", "Samajh demonstrated")
       : attempt.finding.outcome === "POSSIBLE_MIXED_GAP"
-        ? "Possible mixed gap"
+        ? t("Possible mixed gap", "संभावित मिश्रित अंतर", "Possible mixed gap")
         : attempt.finding.outcome === "POSSIBLE_CONCEPT_GAP"
-          ? "Possible concept gap"
+          ? t("Possible concept gap", "संभावित अवधारणा अंतर", "Possible concept gap")
           : attempt.finding.outcome === "LIKELY_LANGUAGE_GAP"
-            ? "Likely language gap"
-            : "Inconclusive";
+            ? t("Likely language gap", "संभावित भाषा अंतर", "Likely language gap")
+            : t("Inconclusive", "अनिर्णायक", "Inconclusive");
   return (
     <section className="panel space-y-4">
       <h2>{title}</h2>
-      <p className="prompt">{attempt.prompt}</p>
+      <p className="prompt" dir="auto">{attempt.prompt}</p>
       <div className="grid gap-4 md:grid-cols-2">
         {(
           [
-            ["Conceptual reasoning", attempt.responses.application, attempt.finding.concept.score],
-            ["English terminology", attempt.responses.terminology, attempt.finding.terminology.score],
+            [
+              t("Conceptual reasoning", "अवधारणा तर्क", "Conceptual reasoning"),
+              attempt.responses.application,
+              attempt.finding.concept.score,
+            ],
+            [
+              t("English terminology", "अंग्रेज़ी शब्दावली", "English terminology"),
+              attempt.responses.terminology,
+              attempt.finding.terminology.score,
+            ],
           ] as const
         ).map(([axis, response, score]) => (
           <article className="panel" key={axis}>
             <h3>{axis}</h3>
-            <small>Synthetic learner response</small>
+            <small>
+              {t(
+                "Synthetic learner response",
+                "सिंथेटिक शिक्षार्थी उत्तर",
+                "Synthetic learner response",
+              )}
+            </small>
             <blockquote dir="auto">{response}</blockquote>
             <p className={"offline-score" + (score === null ? " is-unknown" : ` score-${score}`)}>
-              <strong>{score === null ? "Not scored" : `${score} / 2`}</strong>
+              <strong>
+                {score === null
+                  ? t("Not scored", "अंक नहीं", "Score nahi")
+                  : `${score} / 2`}
+              </strong>
               <span>{levels[score ?? 3]}</span>
             </p>
           </article>
         ))}
       </div>
-      <div className="offline-outcome" aria-label="Synthetic diagnostic outcome">
-        <span>Diagnostic outcome</span>
+      <div
+        className="offline-outcome"
+        aria-label={t(
+          "Synthetic diagnostic outcome",
+          "सिंथेटिक निदान परिणाम",
+          "Synthetic diagnostic outcome",
+        )}
+      >
+        <span>
+          {t("Diagnostic outcome", "निदान परिणाम", "Diagnostic outcome")}
+        </span>
         <strong>{outcomeTitle}</strong>
         <p>{outcomeLabel}</p>
       </div>
       <SourceTrace
-        language="en"
+        language={language}
         title={source.title}
         page={source.page}
-        source={{ id: source.id, quote: source.quote, term: "osmosis" }}
+        source={{ id: source.id, quote: source.quote, term }}
         provenance="bhashabridge_demo"
       />
-      <small>Fixed synthetic answer · not an individual learner assessment</small>
+      <small>
+        {t(
+          "Fixed synthetic answer · not an individual learner assessment",
+          "स्थिर सिंथेटिक उत्तर · किसी व्यक्तिगत शिक्षार्थी का आकलन नहीं",
+          "Fixed synthetic answer · kisi individual learner ka assessment nahi",
+        )}
+      </small>
     </section>
   );
 }
@@ -218,10 +371,17 @@ function AttemptCard({
 type LessonControl = "definition" | "worked" | "terms";
 
 function OfflineLesson({
+  lesson,
   source,
+  language,
+  term,
 }: {
+  lesson: OfflineLessonData;
   source: OfflineDemoData["source"];
+  language: Language;
+  term: string;
 }) {
+  const { t } = feedback(language);
   const [open, setOpen] = useState<Record<LessonControl, boolean>>({
     definition: false,
     worked: true,
@@ -230,62 +390,34 @@ function OfflineLesson({
   const sections: {
     id: LessonControl;
     title: string;
-    content: ReactNode;
+    content: React.ReactNode;
   }[] = [
     {
       id: "definition",
-      title: "Definition",
-      content: (
-        <p>
-          <mark>Osmosis</mark> is the net movement of water through a
-          selectively permeable membrane from the more dilute solution (higher
-          water potential) toward the more concentrated solution (lower water
-          potential). Here, pressure and temperature are equal and only water
-          can cross.
-        </p>
-      ),
+      title: t("Definition", "परिभाषा", "Definition"),
+      content: <p dir="auto">{lesson.definition}</p>,
     },
     {
       id: "worked",
-      title: "Worked example",
+      title: t("Worked example", "हल किया गया उदाहरण", "Worked example"),
       content: (
         <>
-          <p>
-            Jar A contains 1% sugar and jar B contains 5%. The membrane passes
-            water but blocks sugar. Water molecules cross in both directions,
-            but the net movement is <mark>from A to B</mark>, toward the higher
-            sugar concentration.
-          </p>
-          <p>
-            The synthetic BridgeCheck answer predicted B to A, toward the more
-            dilute side. That reverses the concentration gradient: the
-            scientifically supported direction is A to B.
-          </p>
+          {lesson.worked.map((line, idx) => (
+            <p key={idx} dir="auto">{line}</p>
+          ))}
         </>
       ),
     },
     {
       id: "terms",
-      title: "Related terms",
+      title: t("Related terms", "संबंधित शब्द", "Related terms"),
       content: (
         <ul className="offline-terms">
-          <li>
-            <strong>Solvent:</strong> water, the substance moving across the
-            membrane.
-          </li>
-          <li>
-            <strong>Solute:</strong> sugar, dissolved in the water and blocked
-            by this membrane.
-          </li>
-          <li>
-            <strong>Concentration gradient:</strong> the difference between
-            the 1% and 5% sugar solutions.
-          </li>
-          <li>
-            <strong>Diffusion:</strong> net movement down a concentration
-            gradient; <mark>osmosis</mark> specifically describes water
-            crossing a selectively permeable membrane.
-          </li>
+          {lesson.terms.map(([name, desc]) => (
+            <li key={name} dir="auto">
+              <strong>{name}:</strong> {desc}
+            </li>
+          ))}
         </ul>
       ),
     },
@@ -294,23 +426,17 @@ function OfflineLesson({
   return (
     <section className="offline-lesson panel" aria-labelledby="offline-story-title">
       <div className="offline-story">
-        <p className="offline-kicker">Fixed synthetic story · Story Mode</p>
-        <h2 id="offline-story-title">Two jars, one water-permeable membrane</h2>
-        <p>
-          Mira and Asha compare jar A, with 1% sugar, and jar B, with 5% sugar.
-          The membrane lets water pass but keeps sugar in its jar. A synthetic
-          learner first predicts that water will move from B to A because A is
-          less concentrated.
-        </p>
-        <p>
-          That prediction reverses the net direction. Water is present on both
-          sides and crosses both ways, but more water moves toward the side
-          with higher solute concentration. The net movement is A to B:{" "}
-          <mark>osmosis</mark>.
-        </p>
+        <p className="offline-kicker">{lesson.kicker}</p>
+        <h2 id="offline-story-title" dir="auto">{lesson.title}</h2>
+        {lesson.paragraphs.map((paragraph, idx) => (
+          <p key={idx} dir="auto">{paragraph}</p>
+        ))}
       </div>
 
-      <div className="offline-learning-tools" aria-label="Fixed learning content">
+      <div
+        className="offline-learning-tools"
+        aria-label={t("Fixed learning content", "स्थिर शिक्षण सामग्री", "Fixed learning content")}
+      >
         {sections.map((section) => (
           <section className="offline-learning-tool" key={section.id}>
             <button
@@ -343,28 +469,30 @@ function OfflineLesson({
       </div>
 
       <details className="offline-reflection">
-        <summary>
-          Reflection: what if both jars had the same sugar concentration?
-        </summary>
-        <p>
-          Water molecules would still cross both ways, but equal conditions
-          would produce no preferred net direction. The difference in
-          concentration—not a one-way movement of water—is what explains the
-          A-to-B net flow in this example.
-        </p>
+        <summary dir="auto">{lesson.reflectionQuestion}</summary>
+        <p dir="auto">{lesson.reflectionAnswer}</p>
       </details>
 
       <div className="offline-source">
-        <h3>Separate source reference</h3>
+        <h3>
+          {t(
+            "Separate source reference",
+            "अलग स्रोत संदर्भ",
+            "Separate source reference",
+          )}
+        </h3>
         <p>
-          This source disclosure is independent of the Definition, Worked
-          example, and Related terms controls above.
+          {t(
+            "This source disclosure is independent of the Definition, Worked example, and Related terms controls above.",
+            "यह स्रोत संदर्भ ऊपर दिए गए परिभाषा, उदाहरण और संबंधित शब्द नियंत्रणों से स्वतंत्र है।",
+            "Yeh source disclosure upar diye Definition, Worked example aur Related terms se independent hai.",
+          )}
         </p>
         <SourceTrace
-          language="en"
+          language={language}
           title={source.title}
           page={source.page}
-          source={{ id: source.id, quote: source.quote, term: "osmosis" }}
+          source={{ id: source.id, quote: source.quote, term }}
           provenance="bhashabridge_demo"
         />
       </div>
@@ -373,61 +501,195 @@ function OfflineLesson({
 }
 
 export default function OfflineDemo() {
+  const [topic, setTopic] = useState<Topic>("osmosis");
+  const [lang, setLang] = useState<Language>("en");
   const [data, setData] = useState<OfflineDemoData>();
   const [stage, setStage] = useState<Stage>("bridgecheck");
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
+  const requestIdRef = useRef(0);
+  const abortRef = useRef<AbortController | null>(null);
+  const stageHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const userNavigatedRef = useRef(false);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (selectedTopic: Topic, selectedLang: Language) => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const reqId = ++requestIdRef.current;
+
     setBusy(true);
     setError("");
+    const query =
+      selectedTopic === "osmosis" && selectedLang === "en"
+        ? ""
+        : `?topic=${encodeURIComponent(selectedTopic)}&lang=${encodeURIComponent(selectedLang)}`;
+
     try {
-      const response = await fetch("/api/offline-demo", {
+      const response = await fetch(`/api/offline-demo${query}`, {
         cache: "no-store",
-        signal: AbortSignal.timeout(10000),
+        signal: AbortSignal.any
+          ? AbortSignal.any([controller.signal, AbortSignal.timeout(10000)])
+          : controller.signal,
       });
       if (!response.ok) throw new Error("offline_demo_unavailable");
-      setData(parseDemo(await response.json()));
-    } catch {
+      const parsed = parseDemo(await response.json());
+      if (reqId !== requestIdRef.current || controller.signal.aborted) return;
+      setData(parsed);
+    } catch (err) {
+      if (controller.signal.aborted || reqId !== requestIdRef.current) return;
       setData(undefined);
       setError(
-        "The synthetic demo fixture service is unavailable. No live evaluation was attempted.",
+        err instanceof Error && err.message === "offline_demo_fixture_mismatch"
+          ? "The synthetic fixture failed consistency verification."
+          : "The synthetic demo fixture service is unavailable. No live evaluation was attempted.",
       );
     } finally {
-      setBusy(false);
+      if (reqId === requestIdRef.current) setBusy(false);
     }
   }, []);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => void load(), 0);
-    return () => window.clearTimeout(timer);
-  }, [load]);
+    const timer = window.setTimeout(() => void load(topic, lang), 0);
+    return () => {
+      window.clearTimeout(timer);
+      abortRef.current?.abort();
+    };
+  }, [load, topic, lang]);
+
+  useEffect(() => {
+    if (!userNavigatedRef.current) return;
+    userNavigatedRef.current = false;
+    stageHeadingRef.current?.focus();
+    stageHeadingRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [stage]);
+
+  const goStage = (next: Stage) => {
+    userNavigatedRef.current = true;
+    setStage(next);
+  };
+
+  const resetWalkthrough = () => {
+    userNavigatedRef.current = true;
+    setStage("bridgecheck");
+  };
+
+  const selectTopic = (next: Topic) => {
+    if (next === topic) return;
+    userNavigatedRef.current = false;
+    setStage("bridgecheck");
+    setTopic(next);
+  };
+
+  const selectLang = (next: Language) => {
+    if (next === lang) return;
+    userNavigatedRef.current = false;
+    setStage("bridgecheck");
+    setLang(next);
+  };
+
+  const activeLang = data?.language ?? lang;
+  const { t } = feedback(activeLang);
 
   const stageNames: [Stage, string, string][] = [
     ["bridgecheck", "BridgeCheck", "1"],
-    ["intervention", "Intervention", "2"],
+    ["intervention", t("Intervention", "सहायता पाठ", "Intervention"), "2"],
     ["bridgeback", "BridgeBack", "3"],
-    ["insights", "Learning Insights", "4"],
+    ["insights", t("Learning Insights", "सीखने की जानकारी", "Learning Insights"), "4"],
   ];
 
+  const isCandidate =
+    data?.status === "candidate_offline_only" ||
+    topic === "ohms_law" ||
+    topic === "limiting_reactant";
+
   return (
-    <section className="offline-demo wrap">
-      <aside
-        className="offline-demo-banner"
-        role="note"
-        aria-label={LABEL}
-      >
+    <section
+      className="offline-demo wrap"
+      lang={activeLang === "hi" ? "hi" : "en"}
+    >
+      <aside className="offline-demo-banner" role="note" aria-label={LABEL}>
         <div>
           <strong>{LABEL}</strong>
           <p>
-            Fixed synthetic examples only. No learner input is collected or
-            scored, and nothing is saved.
+            {t(
+              "Fixed synthetic examples only. No learner input is collected or scored, and nothing is saved.",
+              "केवल स्थिर सिंथेटिक उदाहरण। कोई शिक्षार्थी उत्तर संग्रहीत या मूल्यांकित नहीं होता।",
+              "Sirf fixed synthetic examples. Koi learner input collect ya score nahi hota.",
+            )}
           </p>
         </div>
         <Link className="offline-live-link" href="/learn">
-          Leave demo · open live learning
+          {t(
+            "Leave demo · open live learning",
+            "डेमो छोड़ें · मुख्य कार्यस्थल खोलें",
+            "Demo chhodein · workspace kholein",
+          )}
         </Link>
       </aside>
+
+      <div className="offline-controls panel" aria-label="Demo subject and language selectors">
+        <div className="offline-control-group">
+          <span className="offline-control-label">
+            {t("Subject", "विषय", "Subject")}
+          </span>
+          <div className="offline-chip-row" role="group" aria-label="Select subject">
+            {TOPIC_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                className="offline-chip"
+                aria-pressed={topic === opt.id}
+                onClick={() => selectTopic(opt.id)}
+              >
+                <span>{opt.label[lang]}</span>
+                {opt.candidate && (
+                  <em className="offline-chip-tag">
+                    {t("Candidate", "उम्मीदवार", "Candidate")}
+                  </em>
+                )}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="offline-control-group">
+          <span className="offline-control-label">
+            {t("Language", "भाषा", "Language")}
+          </span>
+          <div className="offline-chip-row" role="group" aria-label="Select language">
+            {LANG_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                className="offline-chip"
+                aria-pressed={lang === opt.id}
+                onClick={() => selectLang(opt.id)}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        {isCandidate && (
+          <p className="offline-candidate-badge" role="status">
+            <strong>
+              {t(
+                "Offline accepted · Not production-approved",
+                "ऑफ़लाइन स्वीकृत · उत्पादन के लिए अनुमोदित नहीं",
+                "Offline accepted · Production-approved nahi",
+              )}
+            </strong>{" "}
+            <span>
+              {t(
+                "This subject stays behind dev/test-only gates in live workspaces pending educator sign-off and live QA.",
+                "यह विषय शिक्षक अनुमोदन और लाइव QA तक उत्पादन से बाहर सुरक्षित है।",
+                "Yeh subject educator sign-off aur live QA tak prod-gated hai.",
+              )}
+            </span>
+          </p>
+        )}
+      </div>
+
       <nav className="offline-stage-nav" aria-label="Offline demo stage navigation">
         {stageNames.map(([key, name, number]) => (
           <button
@@ -436,80 +698,143 @@ export default function OfflineDemo() {
             className="offline-stage-button"
             aria-current={stage === key ? "step" : undefined}
             disabled={!data || busy}
-            onClick={() => setStage(key)}
+            onClick={() => goStage(key)}
           >
             <span className="offline-stage-number">{number}</span>
             <span>{name}</span>
           </button>
         ))}
       </nav>
+
       {busy ? (
-        <Feedback state="loading">Loading the fixed synthetic fixture…</Feedback>
+        <Feedback state="loading">
+          {t(
+            "Loading the fixed synthetic fixture…",
+            "स्थिर सिंथेटिक उदाहरण लोड हो रहा है…",
+            "Fixed synthetic fixture load ho raha hai…",
+          )}
+        </Feedback>
       ) : error || !data ? (
         <div className="panel space-y-4">
           <Feedback state="error">{error || "Demo data unavailable."}</Feedback>
-          <Button onClick={() => void load()}>Retry synthetic fixture</Button>
+          <Button onClick={() => void load(topic, lang)}>
+            {t(
+              "Retry synthetic fixture",
+              "सिंथेटिक उदाहरण फिर से लोड करें",
+              "Retry synthetic fixture",
+            )}
+          </Button>
         </div>
       ) : stage === "bridgecheck" ? (
         <div className="offline-stage-content">
           <header className="offline-stage-heading">
-            <p className="offline-kicker">Stage 1 of 4 · Synthetic baseline</p>
-            <h1>BridgeCheck</h1>
-            <p>Fixed osmosis example and synthetic learner responses.</p>
+            <p className="offline-kicker">
+              {t("Stage 1 of 4 · Synthetic baseline", "चरण 1 / 4 · सिंथेटिक प्रारंभिक जाँच", "Stage 1 of 4 · Synthetic baseline")} · {data.subjectTitle}
+            </p>
+            <h1 ref={stageHeadingRef} tabIndex={-1}>BridgeCheck</h1>
+            <p>
+              {t(
+                `Fixed ${data.subjectTitle} example and synthetic learner responses.`,
+                `${data.subjectTitle} का स्थिर उदाहरण और सिंथेटिक उत्तर।`,
+                `Fixed ${data.subjectTitle} example aur synthetic learner responses.`,
+              )}
+            </p>
           </header>
           <AttemptCard
-            title="Baseline synthetic example"
+            title={t("Baseline synthetic example", "प्रारंभिक सिंथेटिक उदाहरण", "Baseline synthetic example")}
             attempt={data.bridgecheck}
             source={data.source}
+            language={data.language}
+            term={data.term}
           />
-          <Button onClick={() => setStage("intervention")}>
-            Continue to intervention <ArrowRight size={17} />
+          <Button onClick={() => goStage("intervention")}>
+            {t("Continue to intervention", "सहायता पाठ देखें", "Intervention par jayein")}{" "}
+            <ArrowRight size={17} />
           </Button>
         </div>
       ) : stage === "intervention" ? (
         <div className="offline-stage-content">
           <header className="offline-stage-heading">
-            <p className="offline-kicker">Stage 2 of 4 · Fixed intervention</p>
-            <h1>Intervention</h1>
+            <p className="offline-kicker">
+              {t("Stage 2 of 4 · Fixed intervention", "चरण 2 / 4 · स्थिर सहायता पाठ", "Stage 2 of 4 · Fixed intervention")} · {data.subjectTitle}
+            </p>
+            <h1 ref={stageHeadingRef} tabIndex={-1}>
+              {t("Intervention", "सहायता पाठ", "Intervention")}
+            </h1>
             <p>
-              A prewritten Story Mode example corrects the reversed-gradient
-              misconception. Its learning controls and source reference are
-              separate.
+              {t(
+                "A prewritten synthetic explanation addresses the gap shown above. Its learning controls and source reference are separate.",
+                "यह पूर्व-लिखित सिंथेटिक पाठ ऊपर दिखाए गए अंतर को समझाता है। इसके नियंत्रण और स्रोत संदर्भ अलग हैं।",
+                "Yeh fixed synthetic lesson upar wale gap ko explain karta hai. Controls aur source reference alag hain.",
+              )}
             </p>
           </header>
-          <OfflineLesson source={data.source} />
-          <Button onClick={() => setStage("bridgeback")}>
-            Continue to BridgeBack <ArrowRight size={17} />
+          <OfflineLesson
+            lesson={data.lesson}
+            source={data.source}
+            language={data.language}
+            term={data.term}
+          />
+          <Button onClick={() => goStage("bridgeback")}>
+            {t("Continue to BridgeBack", "BridgeBack पर जाएँ", "BridgeBack par jayein")}{" "}
+            <ArrowRight size={17} />
           </Button>
         </div>
       ) : stage === "bridgeback" ? (
         <div className="offline-stage-content">
           <header className="offline-stage-heading">
-            <p className="offline-kicker">Stage 3 of 4 · New synthetic example</p>
-            <h1>BridgeBack</h1>
-            <p>A fixed second osmosis example with separate synthetic scores.</p>
+            <p className="offline-kicker">
+              {t("Stage 3 of 4 · New synthetic example", "चरण 3 / 4 · नया सिंथेटिक उदाहरण", "Stage 3 of 4 · Naya synthetic example")} · {data.subjectTitle}
+            </p>
+            <h1 ref={stageHeadingRef} tabIndex={-1}>BridgeBack</h1>
+            <p>
+              {t(
+                "An independent second example with separate synthetic scores.",
+                "अलग सिंथेटिक अंकों के साथ एक स्वतंत्र दूसरा उदाहरण।",
+                "Alag synthetic scores ke saath independent doosra example.",
+              )}
+            </p>
           </header>
           <AttemptCard
-            title="Synthetic reassessment"
+            title={t("Synthetic reassessment", "सिंथेटिक पुनर्मूल्यांकन", "Synthetic reassessment")}
             attempt={data.bridgeback}
             source={data.source}
+            language={data.language}
+            term={data.term}
           />
-          <Button onClick={() => setStage("insights")}>
-            View Learning Insights <ArrowRight size={17} />
+          <Button onClick={() => goStage("insights")}>
+            {t("View Learning Insights", "सीखने की जानकारी देखें", "Learning Insights dekhein")}{" "}
+            <ArrowRight size={17} />
           </Button>
         </div>
       ) : (
         <div className="offline-stage-content">
           <header className="offline-stage-heading">
-            <p className="offline-kicker">Stage 4 of 4 · Fixed comparison</p>
-            <p>Diagnostic summaries for these synthetic examples only.</p>
+            <p className="offline-kicker">
+              {t("Stage 4 of 4 · Fixed comparison", "चरण 4 / 4 · स्थिर तुलना", "Stage 4 of 4 · Fixed comparison")} · {data.subjectTitle}
+            </p>
+            <h1 ref={stageHeadingRef} tabIndex={-1} className="sr-only">
+              {t("Learning Insights", "सीखने की जानकारी", "Learning Insights")}
+            </h1>
+            <p>
+              {t(
+                "Diagnostic summaries for these synthetic examples only.",
+                "केवल इन सिंथेटिक उदाहरणों का निदान सारांश।",
+                "Sirf in synthetic examples ka diagnostic summary.",
+              )}
+            </p>
           </header>
-          <div className="offline-insights-back">
-            <Button variant="outline" onClick={() => setStage("bridgeback")}>
-              <ArrowLeft size={17} /> Back to BridgeBack
+          <div className="offline-insights-actions">
+            <Button variant="outline" onClick={() => goStage("bridgeback")}>
+              <ArrowLeft size={17} />{" "}
+              {t("Back to BridgeBack", "BridgeBack पर लौटें", "BridgeBack par lautein")}
+            </Button>
+            <Button variant="outline" onClick={resetWalkthrough}>
+              <RotateCcw size={17} />{" "}
+              {t("Reset walkthrough", "फिर से शुरू करें", "Walkthrough reset karein")}
             </Button>
           </div>
-          <InsightsView offlineData={insights} offlineDemo />
+          <InsightsView offlineData={data.insights} offlineDemo />
         </div>
       )}
     </section>

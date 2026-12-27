@@ -287,3 +287,17 @@ Independent read-only audit of `bcc783d` closed `D-01`, `D-02`, `D-03`, and `D-0
 - **Offline technical status:** **Physics (`ohms_law`) — `GO` (offline technically accepted)**; **Chemistry (`limiting_reactant`) — `GO` (offline technically accepted)**. **Neither is production-approved**; both remain dev/test-only.
 - **Bounded grammar limitations (non-blocking):** `"Neither reactant is in excess."` is not currently matched by `_TIE_CLAIM` (checks `neither ... limiting`); full-word `"32 g/mole"` safely rejects as `contradictory` (`g/mol`, `g mol⁻¹`, `g mol^-1` pass).
 - **Remaining external gates (Production remains `NO-GO`):** Qualified educator sign-off on both review packets, authorized live Gemini QA across EN/HI/Hinglish, `BUG-004` upstream provider reliability, and separate owner approval before removing dev/test-only opt-in gates.
+
+
+## Dec 27 — Phase 5E.2: Four-Subject Synthetic Demonstration
+
+Expanded the existing stateless `/offline-demo` walkthrough from a single English osmosis fixture to all **4 subjects × 3 languages (12 combinations)** while preserving default `osmosis`/`en` compatibility and leaving production routes, validators, scoring, and fail-closed `flags.ts` capability gates unchanged.
+
+- **Backend (`apps/api/app/offline_demo.py`, `apps/api/app/main.py`):** Added allowlisted `?topic=` (`osmosis`, `derivative`, `ohms_law`, `limiting_reactant`) and `?lang=` (`en`, `hi`, `hinglish`) parameters returning `422` on invalid values. Every attempt executes through `MockProvider` + real `assess()`; every `insights` payload validates against `app.insights.Complete`; baseline and transfer scenarios are distinct. Zero Gemini calls, zero DB writes, zero auth or production adapter activation.
+- **Frontend (`apps/web/app/api/offline-demo/route.ts`, `apps/web/app/offline-demo/offline-demo.tsx`, `offline-demo.css`, `apps/web/app/page.tsx`):** Forwarded validated `topic`/`lang` params (fail-closed `422`), added compact Subject & Language chip selectors, explicit `Offline accepted · Not production-approved` badge for Physics/Chemistry, `Reset walkthrough` button, focus/scroll management on stage transitions, stale-response guard (`AbortController` + request sequence ID), localized controls/content, and clarified landing CTAs (`Start Learning` vs `4-Subject Synthetic Demo`).
+- **Verification:**
+  - **Backend pytest:** `1091` passed total (`31/31` new in `tests/test_offline_demo.py`; default `osmosis/en`, all 12 combos, `422` rejection, and `MockProvider` spy checks).
+  - **Frontend:** `typecheck`, `lint`, and `next build --webpack` passed.
+  - **Chromium end-to-end (`.runtime/phase5e2/`, zero non-demo API calls):** All 12 combinations verified through the real Next.js proxy + FastAPI backend, including landing CTAs, proxy `422`, independent lesson controls, `Reset walkthrough`, rapid switching stale-response guard, `390px` mobile containment, and `503` error/retry recovery.
+  - **3-page A4 `BridgeReport` PDFs:** Verified exact **3 pages** via `pypdf` for `math-en-report.pdf`, `physics-hi-report.pdf`, and `chem-hinglish-report.pdf`; visually inspected `physics-hi-report.pdf` (zero clipping, crisp Devanagari).
+- **Remaining non-blocking note:** `apps/web/app/learn/insights/path.tsx` offline next-step line still uses a fixed osmosis phrasing (`net-flow rule with a different pair of concentrations`) across other subjects. Production expansion remains `NO-GO` pending external gates.

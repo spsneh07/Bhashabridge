@@ -108,3 +108,23 @@ layout, and fail-closed behavior. The original Stage 2 report files remain
 unmodified and uncommitted. The current acceptance correction is documented
 in [`PROGRESS.md`](PROGRESS.md). No deployment, push, independent-provider
 implementation, or live provider call is part of this checkpoint.
+
+
+## Phase 5E.2 — Four-subject × three-language expansion
+
+`/offline-demo` now supports allowlisted `?topic=` (`osmosis`, `derivative`,
+`ohms_law`, `limiting_reactant`) and `?lang=` (`en`, `hi`, `hinglish`) query
+parameters through both FastAPI and the Next.js proxy.
+
+- Invalid `topic` or `lang` values fail closed with HTTP `422`.
+- Omitting parameters returns the original `osmosis` / `en` fixture with full
+  backward compatibility.
+- Physics (`ohms_law`) and Chemistry (`limiting_reactant`) are explicitly
+  badged **Offline accepted · Not production-approved**; production capability
+  gates (`apps/web/app/learn/flags.ts`) and `/api/material` POST authorization
+  are unchanged.
+- Includes compact Subject/Language selectors, stale-response protection
+  during rapid switching, one-click **Reset walkthrough**, focus/scroll
+  management between stages, localized walkthrough copy, persistent synthetic
+  banners, and validated 3-page A4 `BridgeReport` PDFs for Biology,
+  Mathematics, Physics, and Chemistry.

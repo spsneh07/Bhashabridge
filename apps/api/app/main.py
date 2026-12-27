@@ -6,7 +6,7 @@ from .models import Assessment, Finding
 from .providers import MockProvider
 from .service import InvalidEvidence, MissingSource, assess
 from .synthetic import OBSERVATIONS, PACKS
-from .offline_demo import build_offline_demo
+from .offline_demo import InvalidOfflineDemoQuery, build_offline_demo
 
 from .routes import router, handle_problem, Problem, limit_body, store
 from .storage import Postgres
@@ -49,5 +49,8 @@ def diagnose(request: Assessment) -> Finding:
 
 
 @app.get("/offline-demo")
-def offline_demo():
-    return build_offline_demo()
+def offline_demo(topic: str | None = None, lang: str | None = None):
+    try:
+        return build_offline_demo(topic=topic, lang=lang)
+    except InvalidOfflineDemoQuery as exc:
+        raise HTTPException(422, str(exc)) from None

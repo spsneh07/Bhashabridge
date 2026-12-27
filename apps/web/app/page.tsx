@@ -45,16 +45,16 @@ export default function Home() {
             <div className="flex flex-wrap gap-3">
               <Start />
               <Button variant="outline" asChild>
-                <Link href="/learn?demo=1">
-                  <BookOpen size={18} /> Explore a Demo
-                </Link>
-              </Button>
-              <Button variant="outline" asChild>
                 <Link href="/offline-demo">
-                  <BookOpen size={18} /> Offline Synthetic Demo
+                  <BookOpen size={18} /> 4-Subject Synthetic Demo
                 </Link>
               </Button>
             </div>
+            <p className="text-sm opacity-80 mt-2">
+              <strong>Start Learning</strong> opens the interactive workspace.{" "}
+              <strong>4-Subject Synthetic Demo</strong> runs offline across
+              Biology, Math, Physics, and Chemistry with zero API calls.
+            </p>
             <div className="langs">
               English <em /> <span lang="hi">हिन्दी</span> <em /> Hinglish
             </div>

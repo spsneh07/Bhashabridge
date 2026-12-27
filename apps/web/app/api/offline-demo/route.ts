@@ -1,17 +1,58 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 
-export async function GET() {
+const TOPICS = new Set([
+  "osmosis",
+  "derivative",
+  "ohms_law",
+  "limiting_reactant",
+]);
+const LANGUAGES = new Set(["en", "hi", "hinglish"]);
+
+export async function GET(req: NextRequest) {
+  const rawTopic = req.nextUrl.searchParams.get("topic");
+  const rawLang = req.nextUrl.searchParams.get("lang");
+  const params = new URLSearchParams();
+
+  if (rawTopic !== null) {
+    const topic = rawTopic.trim().toLowerCase();
+    if (!TOPICS.has(topic)) {
+      return NextResponse.json(
+        { code: "invalid_offline_demo_query" },
+        { status: 422, headers: { "Cache-Control": "no-store" } },
+      );
+    }
+    params.set("topic", topic);
+  }
+  if (rawLang !== null) {
+    const lang = rawLang.trim().toLowerCase();
+    if (!LANGUAGES.has(lang)) {
+      return NextResponse.json(
+        { code: "invalid_offline_demo_query" },
+        { status: 422, headers: { "Cache-Control": "no-store" } },
+      );
+    }
+    params.set("lang", lang);
+  }
+
   try {
     const token = process.env.BRIDGE_GATEWAY_TOKEN;
-    const response = await fetch(
-      (process.env.API_BASE_URL || "http://127.0.0.1:8001") + "/offline-demo",
-      {
-        headers: token ? { "X-Bridge-Gateway": token } : undefined,
-        cache: "no-store",
-        redirect: "error",
-        signal: AbortSignal.timeout(8000),
-      },
-    );
+    const query = params.toString();
+    const url =
+      (process.env.API_BASE_URL || "http://127.0.0.1:8001") +
+      "/offline-demo" +
+      (query ? `?${query}` : "");
+    const response = await fetch(url, {
+      headers: token ? { "X-Bridge-Gateway": token } : undefined,
+      cache: "no-store",
+      redirect: "error",
+      signal: AbortSignal.timeout(8000),
+    });
+    if (response.status === 422) {
+      return NextResponse.json(
+        { code: "invalid_offline_demo_query" },
+        { status: 422, headers: { "Cache-Control": "no-store" } },
+      );
+    }
     if (!response.ok)
       return NextResponse.json(
         { code: "offline_demo_unavailable" },

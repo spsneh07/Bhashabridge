@@ -201,18 +201,27 @@ test("all four term_only fixtures conceal target vocabulary everywhere until rev
     await expect(lesson).toHaveAttribute("data-intervention-choice", "term_only");
     const escaped = item.term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const termRe = new RegExp(escaped, "i");
+    const body = page.locator("body");
+    const subjectSelector = page.getByRole("group", { name: "Select subject" });
+    const selectedSubject = subjectSelector.locator('button[aria-pressed="true"]');
 
     // Must be completely concealed before reveal
-    await expect(lesson).not.toContainText(termRe);
+    expect(await body.innerText()).not.toMatch(termRe);
+    expect(await body.ariaSnapshot()).not.toMatch(termRe);
+    await expect(selectedSubject).toBeVisible();
+    await expect(selectedSubject).toHaveAttribute("aria-pressed", "true");
     await expect(lesson.locator(".offline-step-deck")).toHaveCount(0);
     await expect(lesson.locator('[data-testid^="sim-"]')).toHaveCount(0);
 
     // Reveal shows target term
     await lesson.getByRole("button", { name: item.reveal }).click();
     await expect(lesson.locator("#offline-story-title")).toContainText(termRe);
+    await expect.poll(async () => body.innerText()).toMatch(termRe);
+    await expect.poll(async () => body.ariaSnapshot()).toMatch(termRe);
 
     // Hide conceals target term everywhere again
     await lesson.getByRole("button", { name: item.hide }).click();
-    await expect(lesson).not.toContainText(termRe);
+    await expect.poll(async () => body.innerText()).not.toMatch(termRe);
+    await expect.poll(async () => body.ariaSnapshot()).not.toMatch(termRe);
   }
 });

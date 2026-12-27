@@ -102,12 +102,10 @@ test("complete dashboard compares both independent checks and captures synthetic
   const conceptRow = page.locator(".insight-compact-row").nth(0);
   const termRow = page.locator(".insight-compact-row").nth(1);
   await expect(conceptRow).toContainText("Conceptual reasoning");
-  await expect(conceptRow).toContainText("0/2");
-  await expect(conceptRow).toContainText("2/2");
+  await expect(conceptRow).toContainText("0/2→2/2");
   await expect(conceptRow).toContainText("Higher score");
   await expect(termRow).toContainText("English technical term");
-  await expect(termRow).toContainText("0/2");
-  await expect(termRow).toContainText("2/2");
+  await expect(termRow).toContainText("0/2→2/2");
   await expect(termRow).toContainText("Higher score");
   await page.locator(".insights-page > details").nth(2).locator("summary").click();
   await expect(page.getByRole("link", { name: /Start a new independent check/ })).toHaveAttribute(
@@ -151,8 +149,9 @@ test("partial fixture keeps dimensions separate and does not imply a completed i
   );
   const conceptRow = page.locator(".insight-compact-row").nth(0);
   const termRow = page.locator(".insight-compact-row").nth(1);
-  await expect(conceptRow).toContainText("0/2");
-  await expect(conceptRow).toContainText("1/2");
+  await expect(conceptRow).toContainText("Conceptual reasoning");
+  await expect(termRow).toContainText("English technical term");
+  await expect(conceptRow).toContainText("0/2→1/2");
   await expect(termRow).toContainText("0/2→0/2");
   await expect(conceptRow).toContainText("Higher score");
   await expect(termRow).toContainText("Same score");
@@ -179,10 +178,11 @@ test("inconclusive assessment preserves null instead of rendering it as zero", a
   await expect(page.getByText("A clarification was skipped for this check.")).toBeVisible();
   const conceptRow = page.locator(".insight-compact-row").nth(0);
   const termRow = page.locator(".insight-compact-row").nth(1);
-  await expect(conceptRow).toContainText("2/2");
-  await expect(conceptRow).toContainText("N/A");
+  await expect(conceptRow).toContainText("Conceptual reasoning");
+  await expect(termRow).toContainText("English technical term");
+  await expect(conceptRow).toContainText("2/2→N/A");
   await expect(conceptRow).toContainText("Cannot compare");
-  await expect(termRow).toContainText("2/2");
+  await expect(termRow).toContainText("2/2→2/2");
   await expect(page.getByText("0 · Reinforcement recommended")).toHaveCount(0);
 });
 
@@ -285,6 +285,12 @@ test("missing evidence keeps recorded scores and shows no invented learner quota
   await openInsights(page, data);
   await expect(page.locator(".insight-compact-scores")).toContainText("2/2");
   await page.getByText("Review answer evidence and source passages").click();
+  const conceptRow = page.locator(".insight-compact-row").nth(0);
+  const termRow = page.locator(".insight-compact-row").nth(1);
+  await expect(conceptRow).toContainText("Conceptual reasoning");
+  await expect(conceptRow).toContainText("0/2→2/2");
+  await expect(termRow).toContainText("English technical term");
+  await expect(termRow).toContainText("0/2→2/2");
   await expect(page.getByText("No verified evidence record is available for this dimension.")).toHaveCount(4);
   await expect(page.getByText("No verified original source passage is available in this record.")).toBeVisible();
 });

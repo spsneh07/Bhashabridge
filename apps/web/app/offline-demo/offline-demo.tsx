@@ -378,6 +378,8 @@ function OfflineLesson({
   term,
   topic,
   intervention,
+  revealed,
+  onRevealChange,
 }: {
   lesson: OfflineLessonData;
   source: OfflineDemoData["source"];
@@ -385,6 +387,8 @@ function OfflineLesson({
   term: string;
   topic: Topic;
   intervention: OfflineDemoData["intervention"];
+  revealed: boolean;
+  onRevealChange: (revealed: boolean) => void;
 }) {
   const { t } = feedback(language);
   const isTermOnly = intervention.choice === "term_only";
@@ -392,7 +396,6 @@ function OfflineLesson({
   const isSteps = intervention.format === "steps";
   const showRecall = intervention.choice === "term_only" || intervention.choice === "both";
   const [stepIdx, setStepIdx] = useState(0);
-  const [revealed, setRevealed] = useState(false);
   const [open, setOpen] = useState<Record<LessonControl, boolean>>({
     definition: false,
     worked: !isTermOnly,
@@ -660,7 +663,7 @@ function OfflineLesson({
             type="button"
             className="offline-chip"
             aria-expanded={revealed}
-            onClick={() => setRevealed((r) => !r)}
+            onClick={() => onRevealChange(!revealed)}
           >
             {revealed
               ? t("Hide term", "शब्द छिपाएँ", "Term chhipayein")
@@ -755,6 +758,7 @@ export default function OfflineDemo() {
   const [stage, setStage] = useState<Stage>("bridgecheck");
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
+  const [termRevealed, setTermRevealed] = useState(false);
   const requestIdRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
   const stageHeadingRef = useRef<HTMLHeadingElement | null>(null);
@@ -814,17 +818,20 @@ export default function OfflineDemo() {
   }, [stage]);
 
   const goStage = (next: Stage) => {
+    if (next !== "intervention") setTermRevealed(false);
     userNavigatedRef.current = true;
     setStage(next);
   };
 
   const resetWalkthrough = () => {
+    setTermRevealed(false);
     userNavigatedRef.current = true;
     setStage("bridgecheck");
   };
 
   const selectTopic = (next: Topic) => {
     if (next === topic) return;
+    setTermRevealed(false);
     userNavigatedRef.current = false;
     setStage("bridgecheck");
     setTopic(next);
@@ -832,6 +839,7 @@ export default function OfflineDemo() {
 
   const selectLang = (next: Language) => {
     if (next === lang) return;
+    setTermRevealed(false);
     userNavigatedRef.current = false;
     setStage("bridgecheck");
     setLang(next);
@@ -847,6 +855,12 @@ export default function OfflineDemo() {
     ["insights", t("Learning Insights", "सीखने की जानकारी", "Learning Insights"), "4"],
   ];
 
+  const recallSubject = stage === "intervention" && data?.intervention.choice === "term_only"
+    ? data.subjectTitle : null;
+  const concealedRecallSubject = recallSubject !== null && !termRevealed;
+  const subjectLabel = concealedRecallSubject
+    ? t("Selected subject · answer concealed", "चुना विषय · शब्द छिपा है", "Selected subject · answer chhupa hua")
+    : recallSubject ?? TOPIC_OPTIONS.find((o) => o.id === topic)?.label[lang];
   const isCandidate =
     data?.status === "candidate_offline_only" ||
     topic === "ohms_law" ||
@@ -882,7 +896,7 @@ export default function OfflineDemo() {
           <span>
             {t("Switch synthetic example", "सिंथेटिक उदाहरण बदलें", "Synthetic example badlein")}:{" "}
             <strong>
-              {TOPIC_OPTIONS.find((o) => o.id === topic)?.label[lang]} ·{" "}
+              {subjectLabel} ·{" "}
               {LANG_OPTIONS.find((o) => o.id === lang)?.label}
             </strong>
           </span>
@@ -902,7 +916,7 @@ export default function OfflineDemo() {
                   aria-pressed={topic === opt.id}
                   onClick={() => selectTopic(opt.id)}
                 >
-                  <span>{opt.label[lang]}</span>
+                  <span>{topic === opt.id && recallSubject ? subjectLabel : opt.label[lang]}</span>
                   {opt.candidate && (
                     <em className="offline-chip-tag">
                       {t("Candidate", "उम्मीदवार", "Candidate")}
@@ -1036,7 +1050,10 @@ export default function OfflineDemo() {
         <div className="offline-stage-content">
           <header className="offline-stage-heading">
             <p className="offline-kicker">
-              {t("Stage 2 of 4 · Fixed intervention", "चरण 2 / 4 · स्थिर सहायता पाठ", "Stage 2 of 4 · Fixed intervention")} · {data.subjectTitle}
+              {t("Stage 2 of 4 · Fixed intervention", "चरण 2 / 4 · स्थिर सहायता पाठ", "Stage 2 of 4 · Fixed intervention")} ·{" "}
+              {concealedRecallSubject
+                ? t("TermBridge · vocabulary recall", "TermBridge · शब्दावली अभ्यास", "TermBridge · vocabulary recall")
+                : data.subjectTitle}
             </p>
             <h1 ref={stageHeadingRef} tabIndex={-1}>
               {t("Intervention", "सहायता पाठ", "Intervention")}
@@ -1056,6 +1073,8 @@ export default function OfflineDemo() {
             term={data.term}
             topic={data.topic}
             intervention={data.intervention}
+            revealed={termRevealed}
+            onRevealChange={setTermRevealed}
           />
           <Button onClick={() => goStage("bridgeback")}>
             {t("Continue to BridgeBack", "BridgeBack पर जाएँ", "BridgeBack par jayein")}{" "}

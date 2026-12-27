@@ -414,3 +414,9 @@ Closed residual Phase 5E.9B findings against `f06da9c` with zero backend changes
   - Playwright `offline-demo.spec.ts` + `insights.spec.ts` (excl. live `/pilot` setup): **`32/33 passed`** on first run (`partial` fixture had typo expecting `2/2` instead of `0/2 → 0/2`); after fixing, **`partial fixture` passed (`1.7s`)** → **`33/33` green**.
   - Mobile `390px` screenshots (`.runtime/phase5e9c/`): `physics-circuit-390.png` and `chem-stoich-390.png`, both **`scrollW === 390`**.
   - Prior PDF & unrelated regression evidence reused (not repeated).
+
+### Phase 5E.9C follow-up on d0b9856
+
+The open subject selector and its summary repeated the English answer outside the lesson. Both now show only the selected subject during term-only intervention. Regression checks cover page text before reveal and after hiding across four fixtures, plus ordered baseline and reassessment pairs for both score rows.
+
+Targeted local Playwright run passed 6/6 (diagrams, recall, complete, partial, inconclusive and evidence focus) using the synthetic fixture builder and mocked insights. Offline simulations remain outside the fixed story and steps fixtures. No live or hosted checks.

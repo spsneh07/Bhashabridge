@@ -189,3 +189,10 @@ Resolved all 4 Phase 5D.3D Chemistry findings (`D-01`–`D-04`) against `f202b3e
 - **`F-01` (`term_only` vocabulary concealment):** Neutralized recall heading (`Identify the English technical term`), masked target vocabulary in `Definition` and `Related terms`, and hid `SourceTrace` and reflection until `Reveal term` is clicked (re-concealing on `Hide term`). Verified across all 4 `term_only` fixtures.
 - **`F-06` (exact regression assertions):** Restored exact axis-specific baseline/reassessment score assertions (`complete`, `partial`, `inconclusive`) and explicit `Review evidence` → `#insight-evidence > summary` focus assertion in `apps/web/tests/insights.spec.ts`. Added durable Playwright tests for both visual SVGs and all 4 `term_only` fixtures in `apps/web/tests/offline-demo.spec.ts`.
 - **Simulation reachability note:** `OsmosisSimulation` and `DerivativeSimulation` remain available in `PersonaClass` visual mode (`apps/web/app/learn/lesson/content.tsx`), but are not reachable in the current 12 offline fixtures (because the 3 osmosis fixtures use `format="story"` and the 3 derivative fixtures use `format="steps"`).
+
+
+## Phase 5E.9E — Final Residual Recall Masking & Ordered Score Assertions
+
+- Lifted `termRevealed` state to `OfflineDemo` (`apps/web/app/offline-demo/offline-demo.tsx`) so the selected subject chip, `<summary>`, and stage kicker conceal the target vocabulary during `term_only` recall until revealed, restore on reveal, re-conceal on hide, and reset on stage/topic/lang changes while keeping selectors usable.
+- Strengthened all 4 `term_only` regression tests in `apps/web/tests/offline-demo.spec.ts` to assert whole-page `body.innerText()` and `body.ariaSnapshot()` (not just `.offline-lesson`).
+- Restored exact ordered axis-specific `baseline→reassessment` assertions in `apps/web/tests/insights.spec.ts`: complete (`0/2→2/2`, `0/2→2/2`), partial (`0/2→1/2`, `0/2→0/2`), inconclusive (`2/2→N/A`, `2/2→2/2`), and missing evidence (`0/2→2/2`, `0/2→2/2`).

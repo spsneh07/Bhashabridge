@@ -368,3 +368,16 @@ Redesigned `Learning Insights` into a summary-first, collapsible layout (`apps/w
   - Representative PDFs (`math-en-report.pdf`, `physics-hi-report.pdf`, `chem-hinglish-report.pdf`): **3 exact A4 pages each** with all screen disclosures collapsed.
   - Frontend `typecheck`, `lint` (**0 errors, 0 warnings** after removing unused `ScoreValue`), and `next build --webpack`: **passed (exit 0)** (also includes Phase 5E.6 `scroll-margin-top: 96px`).
   - Playwright `tests/offline-demo.spec.ts`: **`4 passed (5.8s)`**.
+
+
+## Dec 27 — Phase 5E.7B: Interactive Scientific Simulations
+
+Added two reusable, deterministic, teaching-only React+SVG simulations (`apps/web/app/learn/lesson/simulations.tsx`, `simulations.css`) integrated strictly inside teaching views (`PersonaClass` visual mode in `content.tsx` and Stage 2 `OfflineLesson` in `offline-demo.tsx`). Zero backend changes, zero new dependencies, zero Gemini calls, zero hosted writes, and unchanged scoring/evidence/production gates.
+
+- **`OsmosisSimulation` (distinct practice jars `M` & `N`):** Adjustable `0%–10%` sugar sliders, selectively permeable membrane SVG, blocked solute dots, net-flow arrow (`M → N` / `N → M`), dynamic equilibrium opposing arrows (`M = N`), presets (`M < N`, `Equal 4% = 4%`, `M > N`), `Reset`, simplified model assumptions, EN/HI/Hinglish labels, and `aria-live="polite"` text alternative.
+- **`DerivativeSimulation` (distinct practice curve `f(t) = t² − 4t + 5`, exact `f'(t) = 2t − 4`):** Movable point slider (`t = 0..4`, step `0.5`), SVG parabola + color-coded tangent line, presets (`Negative t=1`, `Zero t=2`, `Positive t=3`), `Reset`, EN/HI/Hinglish labels, and `aria-live="polite"` text alternative.
+- **Verification:**
+  - Frontend `typecheck`, `lint` (**0 errors, 0 warnings**), and `next build --webpack`: **passed (exit 0)**.
+  - Playwright `tests/offline-demo.spec.ts`: **`4 passed (7.1s)`**.
+  - Focused simulation Chrome verification (`.runtime/phase5e7b/`): Osmosis `left-to-right` / `equilibrium` / `right-to-left` / `Reset` + keyboard `ArrowLeft`; Derivative `negative (-2 m/s)` / `zero (0 m/s)` / `positive (+2 m/s)` / keyboard `ArrowRight (t=3.5, +3 m/s)` / `Reset`; **zero** simulations on Stage 1 (`BridgeCheck`), Stage 3 (`BridgeBack`), Physics, or Chemistry; Hindi Osmosis at **`390px` (`scrollW === 390`)**.
+- **Note / Limitation:** The two simulations cover active subjects (`osmosis`, `derivative`). Interactive simulations for dev/test candidates (`ohms_law`, `limiting_reactant`) are intentionally deferred until educator sign-off and production activation.

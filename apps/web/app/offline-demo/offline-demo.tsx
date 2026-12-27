@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, ArrowRight, ChevronDown, RotateCcw } from "lucide-react";
 import { SourceTrace } from "../learn/check/results";
 import { feedback } from "../learn/check/feedback";
+import { DerivativeSimulation, OsmosisSimulation } from "../learn/lesson/simulations";
 import type { Language } from "../learn/api";
 import { Button, Feedback } from "../ui";
 import InsightsView, { parseInsights } from "../learn/insights/view";
@@ -375,11 +376,13 @@ function OfflineLesson({
   source,
   language,
   term,
+  topic,
 }: {
   lesson: OfflineLessonData;
   source: OfflineDemoData["source"];
   language: Language;
   term: string;
+  topic: Topic;
 }) {
   const { t } = feedback(language);
   const [stepIdx, setStepIdx] = useState(0);
@@ -490,6 +493,9 @@ function OfflineLesson({
           ))
         )}
       </div>
+
+      {topic === "osmosis" && <OsmosisSimulation language={language} />}
+      {topic === "derivative" && <DerivativeSimulation language={language} />}
 
       <div className="offline-recall-card" aria-label={t("Quick term recall", "त्वरित शब्द अभ्यास", "Quick term recall")}>
         <div>
@@ -894,6 +900,7 @@ export default function OfflineDemo() {
             source={data.source}
             language={data.language}
             term={data.term}
+            topic={data.topic}
           />
           <Button onClick={() => goStage("bridgeback")}>
             {t("Continue to BridgeBack", "BridgeBack पर जाएँ", "BridgeBack par jayein")}{" "}

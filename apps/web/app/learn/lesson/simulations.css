@@ -1,0 +1,138 @@
+.sim-card {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  margin: 14px 0;
+  border: 1px solid #bcdbd6;
+  border-radius: 16px;
+  background: #f8fcfc;
+  min-width: 0;
+}
+
+.sim-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.sim-kicker {
+  display: block;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #08756e;
+  margin-bottom: 4px;
+}
+
+.sim-head h3 {
+  margin: 0;
+  font-size: 16px;
+  color: #10243b;
+}
+
+.sim-reset {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid #c6d7df;
+  background: #fff;
+  color: #142b45;
+  font-size: 13px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.sim-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 12px;
+  background: #fff;
+  border: 1px solid #dce6ed;
+}
+
+.sim-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.sim-slider {
+  display: grid;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #193851;
+}
+
+.sim-slider-full {
+  grid-column: 1 / -1;
+}
+
+.sim-slider input[type="range"] {
+  width: 100%;
+  min-height: 36px;
+  accent-color: #087f78;
+}
+
+.sim-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sim-presets button {
+  min-height: 40px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid #c6d7df;
+  background: #fff;
+  color: #075b53;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.sim-presets button:hover,
+.sim-reset:hover {
+  border-color: #087f78;
+  background: #eefaf6;
+}
+
+.sim-status {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #e6f6f2;
+  color: #065a52;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.sim-note {
+  margin: 0;
+  color: #50657a;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+@media (max-width: 600px) {
+  .sim-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sim-reset,
+  .sim-presets button {
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sim-flow-arrow {
+    animation: none !important;
+  }
+}

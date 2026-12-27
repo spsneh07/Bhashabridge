@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowRight, BookOpen, Eye, RotateCcw } from "lucide-react";
 import { SourceTrace } from "../check/results";
 import { feedback } from "../check/feedback";
 import type { Lesson, Ref, Support } from "./contracts";
+import { DerivativeSimulation, OsmosisSimulation } from "./simulations";
 
 const formulas = new Set([
   String.raw`x(t)=t^2,\quad \frac{dx}{dt}=2t`,
@@ -367,7 +368,11 @@ export function Content({
           {l.acknowledgement && <p className="insight">{l.acknowledgement}</p>}
           {l.focus_prompt && <p className="insight">{l.focus_prompt}</p>}
           {l.visual ? (
-            <Diagram lesson={l} w={w} />
+            <>
+              <Diagram lesson={l} w={w} />
+              {w.term === "osmosis" && <OsmosisSimulation language={w.language} />}
+              {w.term === "derivative" && <DerivativeSimulation language={w.language} />}
+            </>
           ) : (
             <ProgressiveBlocks
               blocks={l.blocks}

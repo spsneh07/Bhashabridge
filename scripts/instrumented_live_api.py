@@ -83,7 +83,8 @@ async def bounded_request(ai, **kwargs):
                      (event["upstream_status"] in TRANSIENT or
                       isinstance(exc, (httpx.ConnectError, httpx.ConnectTimeout))))
         if not transient:
-            run.closed = True
+            with run.lock:
+                run.closed = True
         raise
     finally:
         event["duration_ms"] = round((monotonic() - started) * 1000)

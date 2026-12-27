@@ -47,6 +47,13 @@ a single worker. It never enables an adapter. No mock scenario endpoint is neede
   plus 96 counts (192 HTTP requests), and 3,600 seconds summed across cases.
   No shared allowance across server restarts. A process is closed to new calls at
   its monotonic deadline. The browser uses 105-second operation waits within that limit.
+- **Per-process budget limitation (operator responsibility):** Each `Run` tracks its
+  budget in memory inside a single process only; there is no distributed ledger or
+  cross-process cap. Operators must authorize each case explicitly, never restart
+  or retry a failed/interrupted process under the same approval, and maintain the
+  cumulative request/cost allowance manually across sequential authorized runs.
+  Legacy `scripts/stage1_live_qa.py --execute` is disabled; use only
+  `scripts/instrumented_live_api.py --authorize-live CASE --verified-billing`.
 - Rates in the repository are planning assumptions. Before using `--verified-billing`,
   verify the provider contract for this account and pinned model. Require free counts,
   an authoritative count covering every billed input token, a hard maxOutputTokens

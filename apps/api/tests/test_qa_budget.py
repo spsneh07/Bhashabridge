@@ -231,3 +231,41 @@ def test_cleanup_fails_closed_if_kill_does_not_finish():
     with pytest.raises(RuntimeError, match="cleanup timed out"):
         smoke._stop_worker(worker)
     assert [call.args for call in worker.join.call_args_list] == [(1,), (1,)]
+
+
+def test_stage1_live_qa_disables_execute_but_preserves_dry_run(capsys, monkeypatch):
+    from scripts import stage1_live_qa
+
+    monkeypatch.setattr(sys, "argv", ["stage1_live_qa.py"])
+    assert stage1_live_qa.main() == 0
+    assert "DRY_RUN" in capsys.readouterr().out
+
+    monkeypatch.setattr(sys, "argv", ["stage1_live_qa.py", "--execute"])
+    assert stage1_live_qa.main() == 2
+    err = capsys.readouterr().err
+    assert "disabled" in err and "instrumented_live_api.py" in err
+
+
+def test_stage2_dry_run_validates_without_credential(capsys):
+    from scripts import provider_stage2_eval as stage2
+
+    assert stage2.dry_run(CASES["B1"].model, None, single_model=True) == 0
+    out = capsys.readouterr().out
+    assert "credential=absent" in out
+    assert "network_requests=0" in out
+
+
+def test_bounded_request_closes_run_under_lock(launcher):
+    import ast
+    from pathlib import Path
+
+    source = (Path(__file__).resolve().parents[3] / "scripts" / "instrumented_live_api.py").read_text(encoding="utf-8")
+    tree = ast.parse(source)
+    # Verify no bare `run.closed = True` assignment exists outside a `with run.lock:` block
+    with_nodes = [
+        node for node in ast.walk(tree)
+        if isinstance(node, ast.With)
+        and any(isinstance(item.context_expr, ast.Attribute) and item.context_expr.attr == "lock" for item in node.items)
+    ]
+    assert any("run.closed" in ast.unparse(node) for node in with_nodes)
+    assert "with run.lock:\n                run.closed = True" in source

@@ -893,9 +893,7 @@ def dry_run(first_model: str, api_key: str | None, *, single_model: bool = False
     if first_model not in MODELS:
         print("Dry-run failed: unsupported model.", flush=True)
         return 2
-    if not api_key:
-        print("Dry-run failed: credential missing (value not displayed).", flush=True)
-        return 3
+    credential_state = "present" if api_key else "absent"
     try:
         models = (SINGLE_MODEL,) if single_model else MODELS
         cases = validate_matrix(models)
@@ -914,9 +912,9 @@ def dry_run(first_model: str, api_key: str | None, *, single_model: bool = False
     )
     model_names = ",".join(models)
     print(
-        "Stage 2 dry-run: imports=ok credential=present cases={0} models={1} "
-        "planned_requests={2} sdk_attempts_per_request=1 retries=0 repairs=0.".format(
-            len(cases), model_names, request_cap
+        "Stage 2 dry-run: imports=ok credential={0} cases={1} models={2} "
+        "planned_requests={3} sdk_attempts_per_request=1 retries=0 repairs=0.".format(
+            credential_state, len(cases), model_names, request_cap
         ),
         flush=True,
     )

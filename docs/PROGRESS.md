@@ -452,3 +452,11 @@ Hardened live QA harnesses and accounting against `6d207f6` with zero live Gemin
   - `provider_stage2_eval.py --dry-run`: safely failed closed (`credential missing`) with zero network calls.
   - Browser runners (`stage2c`, `physics`, `chemistry`): aligned to **`105,000 ms`** provider-operation waits.
 - **Remaining blockers (Production expansion = `NO-GO`):** Separate owner authorization + `--verified-billing` attestation before any live Gemini run, qualified educator sign-off on Physics & Chemistry review packets, and open `BUG-004` upstream provider availability.
+
+
+## Dec 27 — Phase 5F.3A: Minimal QA Safeguard Closure
+
+Closed the 3 residual Phase 5F.3 findings against `543ee84` with zero production changes, zero Gemini/countTokens calls, zero hosted writes, and zero new dependencies.
+
+- **Changes:** Disabled `scripts/stage1_live_qa.py --execute` (preserving dry-run), wrapped `run.closed = True` in `with run.lock:` in `scripts/instrumented_live_api.py`, allowed credential-free `scripts/provider_stage2_eval.py --dry-run` fixture/schema validation (`credential=absent`), updated `docs/BOUNDED_LIVE_QA.md`, and added 3 focused regression tests in `apps/api/tests/test_qa_budget.py`.
+- **Remaining limitations:** Budgets are strictly per-process in memory (no distributed ledger); operators must enforce explicit per-case authorization, prohibit restarts/retries under the same approval, and track cumulative spend across runs. `BUG-004`, educator sign-off, and live Gemini QA remain open (`NO-GO` for production expansion).

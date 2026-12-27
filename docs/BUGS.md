@@ -215,3 +215,11 @@ Closed Phase 5F.1 QA harness risks while preserving production routing, retries,
 - **Mock rejection & strict live acceptance (`scripts/qa_budget.py`):** `Run.accept()` requires matching `run_id`, sequential `attempt` numbers, pinned `model` / `version`, `count_status == 200`, token bounds, `events.jsonl` integrity, and expected baseline/transfer scores & outcomes; rejects mocks, stale runs, truncation, and mismatches.
 - **Browser waits & authorization (`scripts/*_browser_journey.mjs`, `scripts/provider_smoke_test.py`, `scripts/provider_stage2_eval.py`):** Aligned browser provider waits to `105,000 ms`; defaulted all live runners to dry-run/mock requiring explicit `--authorize-live` (and `--verified-billing` attestation on `instrumented_live_api.py`).
 - **Worker cleanup & retry doc fix (`scripts/provider_smoke_test.py`, `apps/api/app/live.py`):** Bounded `_stop_worker()` terminate/kill/join with timeout error; corrected `live.py` comment to accurately reflect two shared retries.
+
+
+## Phase 5F.3A — Residual Live Execution Safeguard Closure
+
+- **Disabled legacy runner (`scripts/stage1_live_qa.py`):** `--execute` now returns exit code `2` unconditionally and directs operators to `scripts/instrumented_live_api.py --authorize-live CASE --verified-billing`. Offline dry-run preserved.
+- **Lock-safe exception close (`scripts/instrumented_live_api.py`):** Wrapped `run.closed = True` in `with run.lock:`.
+- **Credential-free Stage 2 dry-run (`scripts/provider_stage2_eval.py`):** Dry-run now validates fixtures and schemas with zero network access and reports `credential=present|absent`; `--authorize-live` remains strictly fail-closed on missing credentials.
+- **Per-process limitation documented (`docs/BOUNDED_LIVE_QA.md`):** Explicitly recorded single-process memory budget, explicit per-case authorization, no restarts/retries, and operator-maintained cumulative allowance (no distributed ledger implemented).

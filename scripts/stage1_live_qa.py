@@ -247,11 +247,13 @@ def main() -> int:
         }, indent=2))
         return 0
 
-    if not (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")):
-        print("ERROR: GEMINI_API_KEY or GOOGLE_API_KEY required for --execute", file=sys.stderr)
-        return 2
-
-    from app.live import Gemini  # local import so dry-run never touches SDK
+    print(
+        "ERROR: stage1_live_qa.py --execute is disabled. "
+        "Use scripts/instrumented_live_api.py --authorize-live CASE --verified-billing "
+        "for bounded live verification.",
+        file=sys.stderr,
+    )
+    return 2
 
     total_attempts = 0
     validation_failures = 0

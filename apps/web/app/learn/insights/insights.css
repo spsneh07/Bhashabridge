@@ -291,6 +291,118 @@
   width: fit-content;
 }
 
+.insight-summary-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.insight-pattern-chip {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #075b53;
+  background: #e6f6f2;
+  border-radius: 999px;
+  padding: 4px 12px;
+}
+
+.insight-outcomes-compact article {
+  padding: 12px 14px;
+  gap: 4px;
+}
+
+.insight-compact-scores {
+  display: grid;
+  gap: 8px;
+  border: 1px solid #dce6ed;
+  border-radius: 14px;
+  background: #f8fbfc;
+  padding: 12px 14px;
+}
+
+.insight-compact-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.insight-compact-delta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.insight-compact-change {
+  color: #42566b;
+  font-size: 13px;
+  font-weight: 650;
+  text-align: right;
+}
+
+.insight-next-strip {
+  display: grid;
+  gap: 4px;
+  border-left: 4px solid #087f78;
+  border-radius: 10px;
+  background: #eefaf6;
+  padding: 12px 14px;
+}
+
+.insight-next-kicker {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #08756e;
+}
+
+.insight-next-strip .bpath-lead {
+  margin: 0;
+  font-size: 14.5px;
+  color: #10243b;
+  line-height: 1.5;
+}
+
+.insight-support-line {
+  font-size: 13px;
+}
+
+.insight-subsection {
+  display: grid;
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid #dce6ed;
+}
+
+.insight-details > .insight-subsection:first-of-type {
+  border-top: 0;
+  padding-top: 4px;
+}
+
+.insight-details .bridge-profile,
+.insight-details .bridge-path {
+  box-shadow: none;
+  border: 0;
+  padding: 8px 0 0;
+}
+
+@media (max-width: 700px) {
+  .insight-compact-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .insight-compact-change {
+    grid-column: 1 / -1;
+    text-align: left;
+    font-size: 12.5px;
+  }
+}
+
 @media (min-width: 768px) and (max-width: 949px) {
   body:has(.insights-page) header nav,
   body:has(.insights-page) header nav > div {

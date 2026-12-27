@@ -347,3 +347,24 @@ Introduced reusable progressive guided learning interactions across both the les
   - Frontend `typecheck`, `lint`, and `next build --webpack`: **passed (exit 0)**.
   - Playwright `tests/offline-demo.spec.ts`: **`4 passed (4.8s)`**.
   - Interactive Chrome verification (`.runtime/phase5e6/`): EN step deck + `Reveal term`/`Hide term` + `Replay`, Hindi Physics `भाग 1 / 2` at **`390px` (`scrollW === 390`)**, and Hinglish Chemistry recall card — **all `PASS`**.
+
+
+## Dec 27 — Phase 5E.7A: Learning Insights UX Modernization
+
+Redesigned `Learning Insights` into a summary-first, collapsible layout (`apps/web/app/learn/insights/view.tsx`, `insights.css`) against `424cd25`. Zero backend changes, zero new dependencies, zero Gemini calls, zero hosted writes, and unchanged scoring, APIs, production gates, and 3-page A4 `BridgeReport` PDF layout.
+
+- **Summary-first card:** Combines topic badge, pattern chip, side-by-side baseline/reassessment outcomes, compact independent **Concept / Terminology before → after** score delta rows (`0/2 → 2/2`), subject-specific **next step** (`offlineNextStepMessage` / `messages.suggestion`), concise support/format line, prominent **`Export PDF`** + **`Review evidence`** actions, and limitation disclaimer.
+- **Collapsible secondary disclosures (all collapsed by default, `>=44px` summaries, keyboard `Enter` verified):**
+  1. `Detailed diagnostic profile` (`BridgeProfile`)
+  2. `Reasoning details & fixed intervention` / `support history`
+  3. `View step-by-step synthetic roadmap` / `next practice plan` (`BridgePath`)
+  4. `Review synthetic responses and source passages` (`#insight-evidence`, `SourceTrace`)
+- **Print independence:** `BridgeReport` portal renders full evidence/profile/roadmap regardless of collapsed screen state.
+- **Measured height improvements & verification:**
+  - `mobileInsightsH` (`390px`): **`1,524 px`** (down from ~`3,800–4,200 px`, **>60% reduction**; well past 40% target).
+  - `summaryCardMobileH` (`390px`): **`942 px`** (summary + scores + next step + `Export PDF` within **1.1 mobile viewports**, well inside 2-viewport `1,688 px` budget).
+  - `desktopInsightsH` (`1280px`): **`1,248 px`**.
+  - `mobileScrollW`: **`390`** (zero horizontal overflow).
+  - Representative PDFs (`math-en-report.pdf`, `physics-hi-report.pdf`, `chem-hinglish-report.pdf`): **3 exact A4 pages each** with all screen disclosures collapsed.
+  - Frontend `typecheck`, `lint` (**0 errors, 0 warnings** after removing unused `ScoreValue`), and `next build --webpack`: **passed (exit 0)** (also includes Phase 5E.6 `scroll-margin-top: 96px`).
+  - Playwright `tests/offline-demo.spec.ts`: **`4 passed (5.8s)`**.

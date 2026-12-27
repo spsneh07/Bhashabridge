@@ -14,9 +14,15 @@ import type {
   Evidence,
   Insights,
 } from "./contracts";
-import { insightEvidenceMessages, insightMessages, reportMessages } from "./messages";
+import {
+  insightEvidenceMessages,
+  insightMessages,
+  offlineNextStepMessage,
+  reportMessages,
+} from "./messages";
 import BridgePath from "./path";
 import BridgeProfile from "./profile";
+import { BridgeReportButton } from "./report";
 import "./insights.css";
 
 type FailureKind =
@@ -450,21 +456,6 @@ function AttemptEvidence({
   );
 }
 
-function ScoreValue({
-  score,
-  language,
-}: {
-  score: 0 | 1 | 2 | null;
-  language: Language;
-}) {
-  const { levels } = feedback(language);
-  return (
-    <span className={"insight-score " + (score === null ? "is-unknown" : `score-${score}`)}>
-      {score === null ? levels[3] : `${score} · ${levels[score]}`}
-    </span>
-  );
-}
-
 function CompleteView({
   data,
   offlineDemo,
@@ -514,19 +505,42 @@ function CompleteView({
     ? `Synthetic diagnostic outcome: ${outcomeLabels[data.reassessment.outcome]}`
     : messages.reassessment;
 
+  const nextLead = offlineDemo
+    ? offlineNextStepMessage(data.topic, data.language)
+    : messages.suggestion;
+  const compactScore = (s: 0 | 1 | 2 | null) =>
+    s === null ? t("N/A", "लागू नहीं", "N/A") : `${s}/2`;
+  const supportSummary = [
+    messages.selected ?? messages.recommended,
+    messages.format
+      ? offlineDemo
+        ? t(
+            `${messages.format} is part of the fixed demo fixture`,
+            `${messages.format} इस स्थिर डेमो उदाहरण का हिस्सा है`,
+            `${messages.format} is fixed demo fixture ka hissa hai`,
+          )
+        : messages.format
+      : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
   return (
     <>
-      <section className="insight-panel panel" aria-labelledby="insight-summary">
-        <div className="insight-topic">
-          <BookOpen size={19} aria-hidden="true" />
-          <span>{data.topic}</span>
+      <section className="insight-panel panel insight-summary-card" aria-labelledby="insight-summary">
+        <div className="insight-summary-top">
+          <div className="insight-topic">
+            <BookOpen size={18} aria-hidden="true" />
+            <span>{data.topic}</span>
+          </div>
+          <span className="insight-pattern-chip">{messages.summary}</span>
         </div>
         <h2 id="insight-summary">
           {offlineDemo
             ? "Synthetic learning comparison"
             : t("Your learning journey", "आपकी सीखने की यात्रा", "Aapki learning journey")}
         </h2>
-        <div className="insight-outcomes">
+        <div className="insight-outcomes insight-outcomes-compact">
           <article>
             <h3>{messages.baselineLabel}</h3>
             <p>{baselineOutcome}</p>
@@ -538,6 +552,58 @@ function CompleteView({
             {data.reassessment.clarificationSkipped && <p className="insight-note">{skipped}</p>}
           </article>
         </div>
+
+        <div className="insight-compact-scores" aria-label={t("Independent scores", "स्वतंत्र अंक", "Independent scores")}>
+          {axes.map((axis) => (
+            <div className="insight-compact-row" key={axis.id}>
+              <strong>{axis.label}</strong>
+              <span className="insight-compact-delta">
+                <span className={"insight-score " + (axis.baseline === null ? "is-unknown" : `score-${axis.baseline}`)}>
+                  {compactScore(axis.baseline)}
+                </span>
+                <span aria-hidden="true">→</span>
+                <span className={"insight-score " + (axis.reassessment === null ? "is-unknown" : `score-${axis.reassessment}`)}>
+                  {compactScore(axis.reassessment)}
+                </span>
+              </span>
+              <span className="insight-compact-change">{axis.change}</span>
+            </div>
+          ))}
+        </div>
+
+        <div className="insight-next-strip">
+          <span className="insight-next-kicker">
+            {offlineDemo
+              ? t("Next synthetic example", "अगला सिंथेटिक उदाहरण", "Agla synthetic example")
+              : t("Recommended next step", "सुझाया गया अगला कदम", "Recommended next step")}
+          </span>
+          <p className="bpath-lead">{nextLead}</p>
+        </div>
+
+        {supportSummary && (
+          <p className="insight-muted insight-support-line">{supportSummary}</p>
+        )}
+
+        <div className="insight-actions insight-summary-actions">
+          <BridgeReportButton data={data} offlineDemo={offlineDemo} />
+          <Button
+            variant="outline"
+            type="button"
+            onClick={() => {
+              const el = document.getElementById("insight-evidence");
+              if (el instanceof HTMLDetailsElement) {
+                el.open = true;
+                el.scrollIntoView({ behavior: "smooth", block: "start" });
+                el.querySelector("summary")?.focus({ preventScroll: true });
+              }
+            }}
+          >
+            {offlineDemo
+              ? "Review evidence"
+              : t("Review evidence", "प्रमाण देखें", "Evidence dekhein")}
+          </Button>
+        </div>
+
         <p className="insight-limitation">
           {offlineDemo
             ? "These fixed responses are two synthetic examples; their difference does not establish a general learning change."
@@ -545,187 +611,167 @@ function CompleteView({
         </p>
       </section>
 
-      <BridgeProfile data={data} offlineDemo={offlineDemo} />
+      <details className="insight-panel panel insight-details">
+        <summary>
+          {t("Detailed diagnostic profile", "विस्तृत निदान प्रोफ़ाइल", "Detailed diagnostic profile")}
+        </summary>
+        <BridgeProfile data={data} offlineDemo={offlineDemo} />
+      </details>
 
-      <section className="insight-panel panel" aria-labelledby="score-comparison">
-        <h2 id="score-comparison">
-          {t("Independent scores", "स्वतंत्र अंक", "Independent scores")}
-        </h2>
-        <p>
-          {t(
-            "These dimensions are shown separately. Scores describe evidence from each example, not a combined ability or mastery measure.",
-            "दोनों आयाम अलग दिखाए गए हैं। अंक हर उदाहरण के प्रमाण बताते हैं, कुल क्षमता या महारत नहीं।",
-            "Dono dimensions alag dikhaye gaye hain. Scores har example ke evidence ko dikhate hain, combined ability ya mastery ko nahi.",
-          )}
-        </p>
-        <div className="insight-score-grid">
-          {axes.map((axis) => (
-            <article className="insight-axis" key={axis.id}>
-              <h3>{axis.label}</h3>
-              <dl className="insight-attempt-scores">
-                <div>
-                  <dt>{messages.baselineLabel}</dt>
-                  <dd>
-                    <ScoreValue score={axis.baseline} language={data.language} />
-                  </dd>
-                </div>
-                <div>
-                  <dt>{messages.reassessmentLabel}</dt>
-                  <dd>
-                    <ScoreValue
-                      score={axis.reassessment}
-                      language={data.language}
-                    />
-                  </dd>
-                </div>
-              </dl>
-              <p className="insight-change">
-                {t("Comparison", "तुलना", "Comparison")}: {axis.change}
-              </p>
+      <details className="insight-panel panel insight-details">
+        <summary>
+          {offlineDemo
+            ? "Reasoning details & fixed intervention"
+            : t("Reasoning details & support history", "तर्क विवरण और सहायता इतिहास", "Reasoning details aur support history")}
+        </summary>
+        <section className="insight-subsection" aria-labelledby="misconception-heading">
+          <h2 id="misconception-heading">
+            {t("Reasoning to notice", "ध्यान देने योग्य तर्क", "Reasoning to notice")}
+          </h2>
+          <p>{messages.misconception}</p>
+          <div className="insight-misconceptions">
+            <article>
+              <h3>{messages.baselineLabel}</h3>
+              <p>{messages.misconceptionDetail(data.baseline.misconception)}</p>
             </article>
-          ))}
-        </div>
-        <p className="insight-pattern">{messages.summary}</p>
-      </section>
-
-      <section className="insight-panel panel" aria-labelledby="misconception-heading">
-        <h2 id="misconception-heading">
-          {t("Reasoning to notice", "ध्यान देने योग्य तर्क", "Reasoning to notice")}
-        </h2>
-        <p>{messages.misconception}</p>
-        <div className="insight-misconceptions">
-          <article>
-            <h3>{messages.baselineLabel}</h3>
-            <p>{messages.misconceptionDetail(data.baseline.misconception)}</p>
-          </article>
-          <article>
-            <h3>{messages.reassessmentLabel}</h3>
-            <p>{messages.misconceptionDetail(data.reassessment.misconception)}</p>
-          </article>
-        </div>
-        <p className="insight-muted">
-          {t(
-            "This describes only the recorded examples; it is not a permanent label.",
-            "यह केवल दर्ज उदाहरणों का वर्णन है; यह स्थायी पहचान नहीं है।",
-            "Yeh sirf record kiye examples ka varnan hai; permanent label nahi.",
-          )}
-        </p>
-      </section>
-
-      <section className="insight-panel panel" aria-labelledby="journey-heading">
-        <h2 id="journey-heading">
-          {offlineDemo
-            ? "Fixed intervention in this demo"
-            : t("Support and activity history", "सहायता और गतिविधि का विवरण", "Support aur activity history")}
-        </h2>
-        <dl className="insight-journey">
-          <div>
-            <dt>
-              {offlineDemo
-                ? "Suggested support"
-                : t("Recommended support", "सुझाई गई सहायता", "Recommended support")}
-            </dt>
-            <dd>{messages.recommended}</dd>
+            <article>
+              <h3>{messages.reassessmentLabel}</h3>
+              <p>{messages.misconceptionDetail(data.reassessment.misconception)}</p>
+            </article>
           </div>
-          <div>
-            <dt>
-              {offlineDemo
-                ? "Support shown in the fixture"
-                : t("Selected support", "चुनी गई सहायता", "Selected support")}
-            </dt>
-            <dd>
-              {messages.selected ??
-                t("No selection recorded", "कोई विकल्प दर्ज नहीं", "Koi selection record nahi hui")}
-            </dd>
-          </div>
-          <div>
-            <dt>
-              {offlineDemo
-                ? "Fixed demo format"
-                : t("Saved format", "सहेजा गया तरीका", "Saved format")}
-            </dt>
-            <dd>
-              {messages.format ??
-                t("No format recorded", "कोई तरीका दर्ज नहीं", "Koi format record nahi hua")}
-            </dd>
-          </div>
-        </dl>
-        {data.journey.override === true && (
-          <p className="insight-note">
-            {offlineDemo
-              ? "The selected synthetic support path differs from the recommendation."
-              : t(
-                  "You chose a different support path from the recommendation.",
-                  "आपने सुझाए गए विकल्प से अलग सहायता चुनी।",
-                  "Aapne recommendation se alag support path chuna.",
-                )}
-          </p>
-        )}
-        {data.journey.format && (
-          <p className="insight-muted">
-            {offlineDemo
-              ? t(
-                  `${messages.format} is part of the fixed demo fixture; no learner lesson was saved or completed.`,
-                  `${messages.format} इस स्थिर डेमो उदाहरण का हिस्सा है; कोई शिक्षार्थी पाठ सहेजा या पूरा नहीं हुआ।`,
-                  `${messages.format} is fixed demo fixture ka hissa hai; koi learner lesson save ya complete nahi hua.`,
-                )
-              : t(
-                  "A saved format records a choice, not proof that the lesson was completed.",
-                  "सहेजा गया तरीका केवल चयन दर्ज करता है, पाठ पूरा होने का प्रमाण नहीं।",
-                  "Saved format sirf choice record karta hai, lesson complete hone ka proof nahi.",
-                )}
-          </p>
-        )}
-        <h3 className="insight-subheading">
-          {offlineDemo
-            ? "Fixed activities shown"
-            : t("Recorded guided activities", "दर्ज निर्देशित गतिविधियाँ", "Record ki gayi guided activities")}
-        </h3>
-        {messages.completed.length ? (
-          <ul className="insight-activity-list">
-            {messages.completed.map((activity, index) => (
-              <li key={`${activity}-${index}`}>
-                <CheckCircle2 size={18} aria-hidden="true" /> {activity}
-              </li>
-            ))}
-          </ul>
-        ) : (
           <p className="insight-muted">
             {t(
-              "No guided activity completion was recorded.",
-              "किसी निर्देशित गतिविधि के पूरा होने का रिकॉर्ड नहीं है।",
-              "Kisi guided activity ke complete hone ka record nahi hai.",
+              "This describes only the recorded examples; it is not a permanent label.",
+              "यह केवल दर्ज उदाहरणों का वर्णन है; यह स्थायी पहचान नहीं है।",
+              "Yeh sirf record kiye examples ka varnan hai; permanent label nahi.",
             )}
           </p>
-        )}
-        <p className="insight-note">
-          {data.journey.combinedCompleted
-            ? offlineDemo
-              ? "Both fixed support examples are included here; this is not a learner completion record."
-              : t(
-                  "The combined support path has an explicit completion record.",
-                  "संयुक्त सहायता मार्ग के पूरा होने का स्पष्ट रिकॉर्ड है।",
-                  "Combined support path complete hone ka explicit record hai.",
-                )
-            : offlineDemo
-              ? "No combined support example is included in this fixture."
-              : t(
-                  "No combined-activity completion is recorded.",
-                  "संयुक्त गतिविधि पूरी होने का रिकॉर्ड नहीं है।",
-                  "Combined activity complete hone ka record nahi hai.",
-                )}
-        </p>
-        <p className="insight-bridgeback">
-          <CheckCircle2 size={19} aria-hidden="true" />
-          {offlineDemo
-            ? "Fixed synthetic BridgeBack example"
-            : t(
-                "Independent BridgeBack check completed",
-                "स्वतंत्र BridgeBack जाँच पूरी हुई",
-                "Independent BridgeBack check complete hua",
+        </section>
+
+        <section className="insight-subsection" aria-labelledby="journey-heading">
+          <h2 id="journey-heading">
+            {offlineDemo
+              ? "Fixed intervention in this demo"
+              : t("Support and activity history", "सहायता और गतिविधि का विवरण", "Support aur activity history")}
+          </h2>
+          <dl className="insight-journey">
+            <div>
+              <dt>
+                {offlineDemo
+                  ? "Suggested support"
+                  : t("Recommended support", "सुझाई गई सहायता", "Recommended support")}
+              </dt>
+              <dd>{messages.recommended}</dd>
+            </div>
+            <div>
+              <dt>
+                {offlineDemo
+                  ? "Support shown in the fixture"
+                  : t("Selected support", "चुनी गई सहायता", "Selected support")}
+              </dt>
+              <dd>
+                {messages.selected ??
+                  t("No selection recorded", "कोई विकल्प दर्ज नहीं", "Koi selection record nahi hui")}
+              </dd>
+            </div>
+            <div>
+              <dt>
+                {offlineDemo
+                  ? "Fixed demo format"
+                  : t("Saved format", "सहेजा गया तरीका", "Saved format")}
+              </dt>
+              <dd>
+                {messages.format ??
+                  t("No format recorded", "कोई तरीका दर्ज नहीं", "Koi format record nahi hua")}
+              </dd>
+            </div>
+          </dl>
+          {data.journey.override === true && (
+            <p className="insight-note">
+              {offlineDemo
+                ? "The selected synthetic support path differs from the recommendation."
+                : t(
+                    "You chose a different support path from the recommendation.",
+                    "आपने सुझाए गए विकल्प से अलग सहायता चुनी।",
+                    "Aapne recommendation se alag support path chuna.",
+                  )}
+            </p>
+          )}
+          {data.journey.format && (
+            <p className="insight-muted">
+              {offlineDemo
+                ? t(
+                    `${messages.format} is part of the fixed demo fixture; no learner lesson was saved or completed.`,
+                    `${messages.format} इस स्थिर डेमो उदाहरण का हिस्सा है; कोई शिक्षार्थी पाठ सहेजा या पूरा नहीं हुआ।`,
+                    `${messages.format} is fixed demo fixture ka hissa hai; koi learner lesson save ya complete nahi hua.`,
+                  )
+                : t(
+                    "A saved format records a choice, not proof that the lesson was completed.",
+                    "सहेजा गया तरीका केवल चयन दर्ज करता है, पाठ पूरा होने का प्रमाण नहीं।",
+                    "Saved format sirf choice record karta hai, lesson complete hone ka proof nahi.",
+                  )}
+            </p>
+          )}
+          <h3 className="insight-subheading">
+            {offlineDemo
+              ? "Fixed activities shown"
+              : t("Recorded guided activities", "दर्ज निर्देशित गतिविधियाँ", "Record ki gayi guided activities")}
+          </h3>
+          {messages.completed.length ? (
+            <ul className="insight-activity-list">
+              {messages.completed.map((activity, index) => (
+                <li key={`${activity}-${index}`}>
+                  <CheckCircle2 size={18} aria-hidden="true" /> {activity}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="insight-muted">
+              {t(
+                "No guided activity completion was recorded.",
+                "किसी निर्देशित गतिविधि के पूरा होने का रिकॉर्ड नहीं है।",
+                "Kisi guided activity ke complete hone ka record nahi hai.",
               )}
-        </p>
-      </section>
+            </p>
+          )}
+          <p className="insight-note">
+            {data.journey.combinedCompleted
+              ? offlineDemo
+                ? "Both fixed support examples are included here; this is not a learner completion record."
+                : t(
+                    "The combined support path has an explicit completion record.",
+                    "संयुक्त सहायता मार्ग के पूरा होने का स्पष्ट रिकॉर्ड है।",
+                    "Combined support path complete hone ka explicit record hai.",
+                  )
+              : offlineDemo
+                ? "No combined support example is included in this fixture."
+                : t(
+                    "No combined-activity completion is recorded.",
+                    "संयुक्त गतिविधि पूरी होने का रिकॉर्ड नहीं है।",
+                    "Combined activity complete hone ka record nahi hai.",
+                  )}
+          </p>
+          <p className="insight-bridgeback">
+            <CheckCircle2 size={19} aria-hidden="true" />
+            {offlineDemo
+              ? "Fixed synthetic BridgeBack example"
+              : t(
+                  "Independent BridgeBack check completed",
+                  "स्वतंत्र BridgeBack जाँच पूरी हुई",
+                  "Independent BridgeBack check complete hua",
+                )}
+          </p>
+        </section>
+      </details>
+
+      <details className="insight-panel panel insight-details">
+        <summary>
+          {offlineDemo
+            ? "View step-by-step synthetic roadmap"
+            : t("View step-by-step next practice plan", "अगले अभ्यास की चरणबद्ध योजना देखें", "Agle practice ka step-by-step plan dekhein")}
+        </summary>
+        <BridgePath data={data} offlineDemo={offlineDemo} />
+      </details>
 
       <details
         id="insight-evidence"
@@ -790,8 +836,6 @@ function CompleteView({
           )}
         </section>
       </details>
-
-      <BridgePath data={data} offlineDemo={offlineDemo} />
     </>
   );
 }

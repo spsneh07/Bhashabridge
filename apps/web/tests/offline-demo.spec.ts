@@ -67,7 +67,7 @@ test("offline synthetic walkthrough covers default osmosis/en contract without p
   await expect(page.locator(".insights-page")).toContainText(
     "Story Mode is part of the fixed demo fixture",
   );
-  await expect(page.locator(".bpath-lead")).toContainText(
+  await expect(page.locator(".insight-summary-card .bpath-lead")).toContainText(
     "net-flow rule with a different pair of concentrations",
   );
   await expect(page.locator(".insights-page")).not.toContainText(/\b(you|your)\b/i);
@@ -87,7 +87,7 @@ test("subject-specific recommendations and formats render accurately across Phys
   await page.getByRole("group", { name: "Select subject" }).getByRole("button", { name: /ओम का नियम/ }).click();
   await expect(page.locator(".offline-candidate-badge")).toBeVisible();
   await page.getByRole("navigation", { name: "Offline demo stage navigation" }).locator("button").nth(3).click();
-  await expect(page.locator(".bpath-lead")).toContainText("ओम के नियम");
+  await expect(page.locator(".insight-summary-card .bpath-lead")).toContainText("ओम के नियम");
   await expect(page.locator(".insights-page")).not.toContainText(/concentrations|net-flow/i);
   await expect(page.locator(".insights-page")).not.toContainText("Story Mode");
 
@@ -96,7 +96,7 @@ test("subject-specific recommendations and formats render accurately across Phys
   await page.getByRole("group", { name: "Select subject" }).getByRole("button", { name: /Limiting reactant/ }).click();
   await expect(page.locator(".offline-candidate-badge")).toBeVisible();
   await page.getByRole("navigation", { name: "Offline demo stage navigation" }).locator("button").nth(3).click();
-  await expect(page.locator(".bpath-lead")).toContainText("stoichiometric coefficient");
+  await expect(page.locator(".insight-summary-card .bpath-lead")).toContainText("stoichiometric coefficient");
   await expect(page.locator(".insights-page")).not.toContainText(/concentrations|net-flow/i);
   await expect(page.locator(".insights-page")).toContainText("TermBridge");
   await expect(page.locator(".insights-page")).toContainText("Step-by-Step Mode is part of the fixed demo fixture");

@@ -1,6 +1,6 @@
-// Phase 5D.2B isolated Chromium mock journeys for Chemistry (Limiting reactant).
+// Local Chromium QA. Defaults to mock. See docs/BOUNDED_LIVE_QA.md.
 // Usage: node scripts/chemistry_browser_journey.mjs en-first | hi-second | hinglish-tie
-import { mkdirSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { createRequire } from "node:module";
 
@@ -13,16 +13,7 @@ if (!["en-first", "hi-second", "hinglish-tie"].includes(MODE)) {
   process.exit(2);
 }
 
-const BASE = process.env.PLAYWRIGHT_BASE_URL || "http://127.0.0.1:13000";
-const API = process.env.API_BASE_URL || "http://127.0.0.1:18001";
-const GW = process.env.BRIDGE_GATEWAY_TOKEN || "qa-ephemeral-token-0123456789abcdef";
-const QA_DIR = resolve(process.cwd(), ".runtime/qa");
-mkdirSync(QA_DIR, { recursive: true });
-
-async function latestScenario() {
-  const res = await fetch(`${API}/_qa/latest-scenario`, { headers: { "x-bridge-gateway": GW } });
-  return res.json();
-}
+import { QA_DIR, BASE, latestScenario, live, complete } from "./qa_browser.mjs";
 
 function answerForReaction(scen, lang, correct = true) {
   const { reactant_a: a, reactant_b: b, coeff_a: ca, coeff_b: cb, moles_a: ma, moles_b: mb } = scen;
@@ -92,17 +83,24 @@ async function run() {
   const browser = await chromium.launch({ channel: "chrome", headless: true });
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await context.newPage();
+  page.setDefaultTimeout(105000);
   const summary = { mode: MODE, steps: {} };
   try {
     await page.goto(`${BASE}/learn`, { waitUntil: "networkidle" });
-    await page.getByText("Chemistry", { exact: true }).click();
+    await page.getByRole("radio", { name: /^Chemistry/ }).locator("..").click();
     await page.getByText(CONFIG.langLabel, { exact: true }).click();
     await page.getByRole("button", { name: "Check material" }).click();
     await page.locator(".success").waitFor({ timeout: 10000 });
     await page.getByRole("button", { name: "Generate BridgeCheck" }).click();
-    await page.locator("#question").waitFor({ timeout: 30000 });
+    await page.locator("#question").waitFor({ timeout: 105000 });
 
     const baseInfo = await latestScenario();
+    if (live) {
+      const s = baseInfo.scenario;
+      const diff = s.moles_a / s.coeff_a - s.moles_b / s.coeff_b;
+      if (Math.sign(diff) !== { "en-first": -1, "hi-second": 1, "hinglish-tie": 0 }[MODE])
+        throw Error("Unexpected reaction scenario");
+    }
     summary.steps.baselineScenario = baseInfo.scenario;
     summary.steps.baselinePrompt = (await page.locator("#question").innerText()).trim();
 
@@ -111,7 +109,7 @@ async function run() {
     await page.locator("#question").waitFor({ timeout: 10000 });
     await lockAnswer(page, CONFIG.baseTerm);
     await page.getByRole("button", { name: /Evaluate responses|उत्तर जाँचें और परिणाम देखें|Answers evaluate karein/ }).click();
-    await page.locator(".finding").waitFor({ timeout: 30000 });
+    await page.locator(".finding").waitFor({ timeout: 105000 });
 
     const baseCheck = await (await page.request.get(`${BASE}/api/check`)).json();
     summary.steps.baselineDiagnosis = {
@@ -162,7 +160,7 @@ async function run() {
 
     await page.getByRole("button", { name: /Ready for BridgeBack|BridgeBack के लिए तैयार|BridgeBack ke liye ready/i }).click();
     await page.getByRole("button", { name: /Start BridgeBack|BridgeBack शुरू करें|BridgeBack shuru karein/i }).click();
-    await page.locator("#question").waitFor({ timeout: 30000 });
+    await page.locator("#question").waitFor({ timeout: 105000 });
     const bbInfo = await latestScenario();
     summary.steps.bridgebackScenario = bbInfo.scenario;
     await lockAnswer(page, answerForReaction(bbInfo.scenario, CONFIG.lang, true));
@@ -170,7 +168,7 @@ async function run() {
     await page.locator("#question").waitFor({ timeout: 10000 });
     await lockAnswer(page, CONFIG.bbTerm);
     await page.getByRole("button", { name: /Evaluate responses|उत्तर जाँचें और परिणाम देखें|Answers evaluate karein/ }).click();
-    await page.locator("a[href='/learn/insights']").waitFor({ timeout: 30000 });
+    await page.locator("a[href='/learn/insights']").waitFor({ timeout: 105000 });
 
     await page.locator("a[href='/learn/insights']").click();
     await page.waitForURL(/\/learn\/insights/, { timeout: 15000 });
@@ -202,17 +200,17 @@ async function run() {
       if (window.__qaOrigPrint) window.print = window.__qaOrigPrint;
     });
 
-    summary.status = "PASS";
+    await complete(summary, baseCheck.diagnosis, insData);
   } catch (err) {
     summary.status = "FAIL";
     summary.error = err.message;
     await page.screenshot({ path: resolve(QA_DIR, `chem-${MODE}-error.png`), fullPage: true }).catch(() => {});
   } finally {
-    writeFileSync(resolve(QA_DIR, `chem-${MODE}-summary.json`), JSON.stringify(summary, null, 2), "utf8");
-    console.log(JSON.stringify(summary, null, 2));
+    writeFileSync(resolve(QA_DIR, `chem-${MODE}-summary.json`), JSON.stringify(summary, null, 2), { encoding: "utf8", flag: "wx" });
+    console.log(summary.status, QA_DIR);
     await browser.close();
   }
-  process.exit(summary.status === "PASS" ? 0 : 1);
+  process.exit(["PASS", "MOCK_PASS"].includes(summary.status) ? 0 : 1);
 }
 
 run();

@@ -204,3 +204,14 @@ Independent Phase 5E.9F review accepted **`258245b`** with **`GO`** for the Phas
 
 - **Accepted code checkpoint:** **`258245b`** (`feat/production-readiness`).
 - **Remaining open external gates (Production expansion = `NO-GO`):** Qualified educator sign-off (`OHMS_LAW_EDUCATOR_REVIEW.md`, `LIMITING_REACTANT_EDUCATOR_REVIEW.md`), authorized live Gemini QA across EN/HI/Hinglish (Physics, Chemistry, and Math Hinglish Stage 2C closure), `BUG-004` upstream provider reliability, and explicit owner approval before removing dev/test-only opt-in gates.
+
+
+## Phase 5F.2 — Bounded Live Provider Verification Hardening
+
+Closed Phase 5F.1 QA harness risks while preserving production routing, retries, deadlines, scoring, persistence, and dev/test-only subject gates (`BUG-004` remains open for upstream provider availability):
+
+- **Exclusive telemetry & run IDs (`scripts/qa_budget.py`):** UUID4 run IDs with exclusive directory/file creation (`mkdir(..., exist_ok=False)`, `open(..., "x")`) prevent overwrites.
+- **Locked pre-call accounting & budgets (`scripts/qa_budget.py`, `scripts/instrumented_live_api.py`):** Thread-locked `Run.reserve()` / `Run.finish()` enforce per-case request caps (`96` total generations + `96` separate `countTokens` requests across 8 cases), conservative `8,192` input / `2,048` output (including thoughts) token bounds, nanodollar cost reservations (`530,841,600` nUSD = USD `0.5308416` max across one pass), monotonic wall-clock deadlines (`240s` A1, `480s` B1/C1–C6; `3,600s` total), and two-consecutive-transient-failure abort.
+- **Mock rejection & strict live acceptance (`scripts/qa_budget.py`):** `Run.accept()` requires matching `run_id`, sequential `attempt` numbers, pinned `model` / `version`, `count_status == 200`, token bounds, `events.jsonl` integrity, and expected baseline/transfer scores & outcomes; rejects mocks, stale runs, truncation, and mismatches.
+- **Browser waits & authorization (`scripts/*_browser_journey.mjs`, `scripts/provider_smoke_test.py`, `scripts/provider_stage2_eval.py`):** Aligned browser provider waits to `105,000 ms`; defaulted all live runners to dry-run/mock requiring explicit `--authorize-live` (and `--verified-billing` attestation on `instrumented_live_api.py`).
+- **Worker cleanup & retry doc fix (`scripts/provider_smoke_test.py`, `apps/api/app/live.py`):** Bounded `_stop_worker()` terminate/kill/join with timeout error; corrected `live.py` comment to accurately reflect two shared retries.

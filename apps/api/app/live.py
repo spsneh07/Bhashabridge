@@ -109,7 +109,7 @@ class Gemini:
                     raise
 
     def generate(self, client, **kwargs):
-        # One retry allowance across dimensions, verification and span repair.
+        # Two retries shared across dimensions, verification and span repair.
         retry = False
         while True:
             if self.remaining() <= 0:

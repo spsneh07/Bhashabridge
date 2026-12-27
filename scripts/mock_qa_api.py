@@ -143,30 +143,8 @@ class OfflineMockGemini:
                     .replace("through an ohmic resistor at constant temperature. What is its resistance in ohms, and why?", "ohmic resistor mein constant temperature par flow hoti hai. Iska resistance ohms mein kitna hoga aur kyun?")
                 )
                 return schema.model_validate({"question": hinglish})
-            if "water" in protected.lower() or "sugar" in protected.lower():
-                hi = (
-                    protected.replace(
-                        ". Temperature and pressure are equal on both sides. Only water can cross. In which direction will water move overall, and why?",
-                        " को अलग करती है। दोनों तरफ़ तापमान और दबाव समान हैं। केवल पानी पार जा सकता है। कुल मिलाकर पानी किस दिशा में जाएगा और क्यों?",
-                    )
-                    .replace(
-                        ". Temperature and pressure are equal on both sides. Only water can cross. Which way is the net flow of water and why?",
-                        " को अलग करती है। दोनों तरफ़ तापमान और दबाव समान हैं। केवल पानी पार जा सकता है। पानी का शुद्ध बहाव किस दिशा में होगा और क्यों?",
-                    )
-                    .replace("A membrane separates", "एक झिल्ली")
-                    .replace("sugar", "चीनी")
-                    .replace("and", "और")
-                )
-                return schema.model_validate({"question": hi})
-            hinglish = (
-                protected.replace("A cart moves along a line. Its position in metres is", "Ek cart line ke along move karti hai. Iski position metres mein")
-                .replace("A robot travels along a track. Its position in metres is", "Ek robot track ke along travel karta hai. Iski position metres mein")
-                .replace(", with t in seconds.", " hai, jahan t seconds mein hai.")
-                .replace("What is its instantaneous velocity at", "Iski instantaneous velocity")
-                .replace("what velocity should its sensor show at that instant, and why?", "sensor ko us instant par kaunsi velocity dikhani chahiye, aur kyun?")
-                .replace("and why?", "par kya hogi aur kyun?")
-            )
-            return schema.model_validate({"question": hinglish})
+            from stage2c_journey_qa import mock_translation
+            return mock_translation(protected, schema)
         if name == "Plan":
             return schema.model_validate({
                 "source_id": data["source_id"], "focus": data["focus"],
@@ -285,7 +263,7 @@ learning.Gemini = OfflineMockGemini
 @app.get("/_qa/http-count")
 def qa_http_count(request: Request):
     require_local_qa(request)
-    return {"count": _CALLS, "cap": 42, "events": []}
+    return {"source": "mock", "count": _CALLS, "cap": 42, "events": []}
 
 
 @app.get("/_qa/latest-scenario")

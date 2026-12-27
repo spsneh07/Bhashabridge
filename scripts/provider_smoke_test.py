@@ -489,12 +489,21 @@ def _live_worker(
         result_queue.put(5)
 
 
+def _stop_worker(process):
+    process.terminate()
+    process.join(1)
+    if process.is_alive():
+        process.kill()
+        process.join(1)
+        if process.is_alive():
+            raise RuntimeError("Worker cleanup timed out")
+
+
 def _join_with_deadline(process, timeout_seconds: float):
     process.start()
     process.join(timeout_seconds)
     if process.is_alive():
-        process.terminate()
-        process.join()
+        _stop_worker(process)
         return False
     return True
 
@@ -535,13 +544,15 @@ def dry_run(model: str, api_key: str | None):
 
 
 def main(argv: list[str] | None = None):
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("model", choices=tuple(MODELS))
-    parser.add_argument("--dry-run", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--dry-run", action="store_true")
+    mode.add_argument("--authorize-live", action="store_true")
     args = parser.parse_args(argv)
 
     api_key = load_api_key()
-    if args.dry_run:
+    if not args.authorize_live:
         return dry_run(args.model, api_key)
     if not api_key:
         print("Run failed: credential missing (value not displayed).", flush=True)
@@ -586,8 +597,7 @@ def main(argv: list[str] | None = None):
         return 5
     finally:
         if process.pid is not None and process.is_alive():
-            process.terminate()
-            process.join()
+            _stop_worker(process)
         results.close()
 
 

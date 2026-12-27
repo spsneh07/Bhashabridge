@@ -92,7 +92,7 @@ single-model mode uses 270 seconds (8 × 30 seconds plus the same allowance).
 
 ## Owner PowerShell commands
 
-Run from the repository root. The dry-run contacts no provider and creates no
+Run from the repository root. Since Phase 5F.2, live execution requires separate approval and the exact flag `--authorize-live`. See [bounded QA](BOUNDED_LIVE_QA.md). The dry-run contacts no provider and creates no
 result file:
 
 ```powershell
@@ -115,7 +115,7 @@ follow-up is:
 
 ```powershell
 Set-Location 'D:\BhashaBridge\BhashaBridge'
-& '.\.venv\Scripts\python.exe' -u '.\scripts\provider_stage2_eval.py' --single-model --output '.\docs\PROVIDER_STAGE2_35_RESULTS.jsonl'
+& '.\.venv\Scripts\python.exe' -u '.\scripts\provider_stage2_eval.py' --single-model --authorize-live --output '.\docs\PROVIDER_STAGE2_35_RESULTS.jsonl'
 if ($LASTEXITCODE -ne 0) { throw 'Stage 2 single-model evaluation failed; inspect the JSONL report.' }
 ```
 
@@ -127,7 +127,7 @@ command remains available only for a separately authorized comparison:
 
 ```powershell
 Set-Location 'D:\BhashaBridge\BhashaBridge'
-& '.\.venv\Scripts\python.exe' -u '.\scripts\provider_stage2_eval.py' --first-model gemini-3.5-flash-lite --output '.\docs\PROVIDER_STAGE2_RESULTS.jsonl'
+& '.\.venv\Scripts\python.exe' -u '.\scripts\provider_stage2_eval.py' --first-model gemini-3.5-flash-lite --authorize-live --output '.\docs\PROVIDER_STAGE2_RESULTS.jsonl'
 if ($LASTEXITCODE -ne 0) { throw 'Stage 2 evaluation failed; inspect the JSONL report.' }
 ```
 

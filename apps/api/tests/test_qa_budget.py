@@ -1,0 +1,233 @@
+import json
+import runpy
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock
+
+import httpx
+import pytest
+from fastapi import FastAPI
+
+from app import live, main
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from scripts import provider_smoke_test as smoke
+from scripts.qa_budget import CASES, INPUT, OUTPUT, Run, StopRun, plan
+
+SCORES = [(2, 0, "LIKELY_LANGUAGE_GAP")]
+
+
+def test_matrix_and_exclusive_files(tmp_path, monkeypatch):
+    rows = plan().values()
+    assert [sum(row[k] for row in rows) for k in
+            ("expected", "cap", "max_count_requests", "reserve_nusd", "seconds")] == [
+                79, 96, 96, 530841600, 3600]
+    run = Run(tmp_path, "A1")
+    run.log.write_text("prior")
+    monkeypatch.setattr("scripts.qa_budget.uuid4", lambda: Mock(hex=run.id))
+    with pytest.raises(FileExistsError):
+        Run(tmp_path, "A1")
+    assert run.log.read_text() == "prior"
+
+
+def reserve(run):
+    return run.reserve(run.case.model, "questions", "none")
+
+
+def test_concurrent_requests_fail_closed(tmp_path):
+    run = Run(tmp_path, "A1")
+
+    def race(_):
+        try:
+            return reserve(run)
+        except StopRun:
+            return None
+
+    with ThreadPoolExecutor(8) as pool:
+        assert sum(bool(r) for r in pool.map(race, range(16))) == 1
+    assert run.count == 1 and run.closed
+    assert run.remaining == 7 * run.case.reservation
+
+
+@pytest.mark.parametrize("limit", ["requests", "cost", "time", "model", "transient"])
+def test_limits(tmp_path, limit):
+    run = Run(tmp_path, "A1")
+    model = run.case.model
+    if limit == "requests":
+        for _ in range(run.case.cap):
+            run.finish(reserve(run))
+        run.remaining = run.case.reservation
+    elif limit == "cost":
+        run.remaining = run.case.reservation - 1
+    elif limit == "time":
+        run.deadline = 0
+    elif limit == "model":
+        model = "offline-mock"
+    else:
+        for transient in [True, False, True, True]:
+            run.finish(reserve(run), transient)
+    with pytest.raises(StopRun):
+        run.reserve(model, "bridgecheck", "application")
+    assert run.closed
+
+
+@pytest.mark.parametrize("defect", ["none", "mock", "truncated", "run", "count", "model", "axis", "scores"])
+def test_acceptance(tmp_path, defect):
+    run = Run(tmp_path, "A1")
+    for op, axis in [("questions", "none")] * 4 + [
+            ("bridgecheck", "application"), ("bridgecheck", "terminology")]:
+        event = run.reserve(run.case.model, op, axis)
+        event.update(count_status=200, upstream_status=200, counted=200, input=200, output=20,
+                     version=run.case.model)
+        if defect == "model":
+            event["version"] = "offline-mock"
+        if defect == "axis":
+            event["axis"] = "none"
+        run.finish(event)
+    if defect == "truncated":
+        run.log.write_text("")
+    if defect == "mock":
+        run.events.clear()
+    if defect == "none":
+        assert run.accept(run.id, 6, SCORES)["status"] == "PASS"
+        with pytest.raises(StopRun):
+            run.accept(run.id, 6, SCORES)
+    else:
+        with pytest.raises(StopRun):
+            run.accept("stale" if defect == "run" else run.id, 5 if defect == "count" else 6,
+                       [] if defect == "scores" else SCORES)
+        assert not (run.folder / "acceptance.json").exists()
+
+
+@pytest.fixture
+def launcher(monkeypatch, tmp_path):
+    scripts = Path(__file__).resolve().parents[3] / "scripts"
+    monkeypatch.syspath_prepend(str(scripts))
+    monkeypatch.setattr(main, "app", FastAPI())
+    monkeypatch.setattr(live.Gemini, "_request", live.Gemini._request)
+    monkeypatch.setenv("GEMINI_API_KEY", "mocked-no-network")
+    monkeypatch.setenv("GEMINI_MODEL", CASES["A1"].model)
+    monkeypatch.setenv("BRIDGE_ENV", "test")
+    env = runpy.run_path(str(scripts / "instrumented_live_api.py"))
+    run = env["Run"](tmp_path, "A1")
+    env["bounded_request"].__globals__["run"] = run
+    return env
+
+
+@pytest.mark.parametrize("fault", ["none", "large", "unknown", "output", "transient", "quota"])
+def test_sdk_boundary(launcher, monkeypatch, fault):
+    launcher = launcher["bounded_request"].__globals__["run"]
+    calls = []
+
+    async def handle(self, request):
+        calls.append(request.url.path.split(":")[-1])
+        body = json.loads(request.content)
+        if calls[-1] == "countTokens":
+            assert body["generateContentRequest"]["generationConfig"]["maxOutputTokens"] == OUTPUT
+            return httpx.Response(200, json={} if fault == "unknown" else
+                                  {"totalTokens": INPUT + 1 if fault == "large" else 32})
+        assert calls[-2:] == ["countTokens", "generateContent"]
+        if fault in ("transient", "quota"):
+            code = 503 if fault == "transient" else 429
+            return httpx.Response(code, json={"error": {"code": code, "message": "mock"}})
+        return httpx.Response(200, json={
+            "modelVersion": launcher.case.model,
+            "usageMetadata": {"promptTokenCount": 32,
+                              "totalTokenCount": 33 + (OUTPUT if fault == "output" else 0)},
+            "candidates": [{"content": {"parts": [{"text": "{}"}]}}],
+        })
+
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", handle)
+    monkeypatch.setattr(live, "sleep", lambda _: None)
+    ai = live.Gemini()
+    kwargs = dict(model=ai.model, contents="synthetic", config=live.types.GenerateContentConfig())
+    if fault == "none":
+        assert ai.generate(None, **kwargs).text == "{}"
+        assert calls == ["countTokens", "generateContent"]
+        assert launcher.events[0]["input"] == 32
+    else:
+        with pytest.raises(Exception):
+            ai.generate(None, **kwargs)
+        assert launcher.closed
+        expected = 0 if fault in ("large", "unknown") else 2 if fault == "transient" else 1
+        assert calls.count("generateContent") == expected
+        assert calls.count("countTokens") == max(1, expected)
+
+
+def test_kill_after_terminate_timeout():
+    worker = Mock()
+    worker.is_alive.side_effect = [True, False]
+    smoke._stop_worker(worker)
+    worker.kill.assert_called_once()
+    assert [call.args for call in worker.join.call_args_list] == [(1,), (1,)]
+
+
+@pytest.mark.parametrize("case", CASES)
+def test_assessment_gate(launcher, tmp_path, case):
+    ns = launcher["accept"].__globals__
+    run = ns["Run"](tmp_path, case)
+    ns["run"] = run
+    model = run.case.model
+    ns["require_local_qa"] = lambda request: None
+    ns["insights"] = lambda s: SimpleNamespace(state="complete",
+                                               baseline=SimpleNamespace(misconception="distance_as_speed"))
+    calls = []
+
+    def record(operation, axis="none"):
+        event = run.reserve(model, operation, axis)
+        event.update(count_status=200, upstream_status=200, counted=20, input=20, output=10, version=model)
+        run.finish(event)
+        calls.append(dict(model=model, retries=0, provider="google-genai"))
+
+    def attempt(score):
+        c, t, outcome = score
+        finding = SimpleNamespace(concept=SimpleNamespace(score=c), terminology=SimpleNamespace(score=t),
+                                  outcome=outcome, provider=model)
+        return SimpleNamespace(live=True, generated=True, finding=finding, calls=calls.copy())
+
+    generation = 4 if case in ("A1", "B1") else 2 if case in ("C1", "C4") else 3
+    for _ in range(generation):
+        record("questions")
+    record("bridgecheck", "application")
+    record("bridgecheck", "terminology")
+    scores = [SCORES[0] if case in ("A1", "C1", "C4") else
+              (0, 2, "POSSIBLE_CONCEPT_GAP") if case in ("C2", "C5") else
+              (0, 0, "POSSIBLE_MIXED_GAP")]
+    session = attempt(scores[0])
+    session.language, session.fresh_demo = run.case.language, True
+    session.pair = SimpleNamespace(concept=run.case.concept)
+    session.state, session.transfer = ns["State"].DIAGNOSIS_READY, None
+    if case != "A1":
+        if not scores[0][0]:
+            record("lesson")
+        for _ in range(generation):
+            record("other")
+        session.calls = calls.copy()
+        calls = calls[-generation:]
+        record("bridgeback", "application")
+        record("bridgeback", "terminology")
+        scores.append((2, 2, "UNDERSTANDING_DEMONSTRATED"))
+        session.transfer = attempt(scores[1])
+    ns["session"] = lambda: session
+    assert launcher["accept"](None, run.id, run.case.expected, scores)["status"] == "PASS"
+
+
+def test_no_authorization_defaults_to_dry_run(monkeypatch):
+    from scripts import provider_stage2_eval as stage2
+
+    monkeypatch.setattr(smoke, "load_api_key", lambda: "mock")
+    monkeypatch.setattr(smoke, "dry_run", lambda *args: 71)
+    monkeypatch.setattr(stage2, "dry_run", lambda *args, **kwargs: 72)
+    assert smoke.main([CASES["A1"].model]) == 71
+    assert stage2.main([]) == 72
+    with pytest.raises(SystemExit):
+        smoke.main([CASES["A1"].model, "--authorize"])
+
+
+def test_cleanup_fails_closed_if_kill_does_not_finish():
+    worker = Mock()
+    worker.is_alive.return_value = True
+    with pytest.raises(RuntimeError, match="cleanup timed out"):
+        smoke._stop_worker(worker)
+    assert [call.args for call in worker.join.call_args_list] == [(1,), (1,)]

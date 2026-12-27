@@ -405,7 +405,7 @@ def test_hard_deadline_terminates_stuck_worker():
     process = StuckProcess()
     assert not smoke._join_with_deadline(process, 0.01)
     assert process.terminated
-    assert process.joins == [0.01, None]
+    assert process.joins == [0.01, 1]
 
 
 def test_spawned_worker_entrypoint_passes_loaded_key_without_generation():
@@ -426,8 +426,7 @@ def test_spawned_worker_entrypoint_passes_loaded_key_without_generation():
         assert results.get(timeout=1) == 0
     finally:
         if process.pid is not None and process.is_alive():
-            process.terminate()
-            process.join()
+            smoke._stop_worker(process)
         results.close()
 
 

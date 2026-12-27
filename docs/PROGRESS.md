@@ -439,3 +439,16 @@ Independent Phase 5E.9F acceptance review issued **`GO`** at checkpoint **`25824
   2. Authorized live Gemini QA for Physics, Chemistry, and Math Hinglish Stage 2C closure.
   3. `BUG-004` upstream provider reliability / `503` mitigation.
   4. Owner approval prior to removing dev/test-only opt-in gates (`flags.ts` / `/api/material`) or merging to `main`.
+
+
+## Dec 27 — Phase 5F.2: Bounded Live QA Infrastructure Hardening
+
+Hardened live QA harnesses and accounting against `6d207f6` with zero live Gemini calls, zero hosted writes, zero new dependencies, and zero production routing/scoring/gate changes. See [BOUNDED_LIVE_QA.md](BOUNDED_LIVE_QA.md).
+
+- **Changes:** Added `scripts/qa_budget.py`, `scripts/qa_browser.mjs`, `apps/api/tests/test_qa_budget.py`, and `docs/BOUNDED_LIVE_QA.md`; updated `scripts/instrumented_live_api.py`, `scripts/mock_qa_api.py`, `scripts/stage2c_journey_qa.py`, `scripts/provider_smoke_test.py`, `scripts/provider_stage2_eval.py`, `scripts/*_browser_journey.mjs` (`105s` waits), `apps/api/app/live.py` (comment only: two shared retries), `apps/api/tests/test_provider_smoke.py`, `docs/PROVIDER_SMOKE_TEST.md`, and `docs/PROVIDER_STAGE2.md`.
+- **Verification:**
+  - Focused mocked pytest (`tests/test_qa_budget.py`, `tests/test_provider_smoke.py`): **`53 passed in 4.83s`** (concurrent race safety, request/cost/time/model/transient limits, acceptance rejection of mock/truncated/stale/axis/score defects, SDK `countTokens` boundary, worker kill/timeout cleanup, dry-run default without `--authorize-live`).
+  - QA matrix dry-runs (`stage2c_journey_qa.py`, `instrumented_live_api.py`): **`0` network requests**, `79` expected / **`96` max generations + `96` max `countTokens`**, **`USD 0.5308416` max reservation**, **`3,600s` total monotonic deadline**.
+  - `provider_stage2_eval.py --dry-run`: safely failed closed (`credential missing`) with zero network calls.
+  - Browser runners (`stage2c`, `physics`, `chemistry`): aligned to **`105,000 ms`** provider-operation waits.
+- **Remaining blockers (Production expansion = `NO-GO`):** Separate owner authorization + `--verified-billing` attestation before any live Gemini run, qualified educator sign-off on Physics & Chemistry review packets, and open `BUG-004` upstream provider availability.

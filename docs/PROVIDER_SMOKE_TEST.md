@@ -1,5 +1,7 @@
 # Gemini Stage 1 Smoke Test
 
+Phase 5F.2 defaults to dry-run. Only add `--authorize-live` after separate authorization for the standalone smoke request. See [bounded QA](BOUNDED_LIVE_QA.md).
+
 21 December 2026 IST · Results supplied by the owner
 
 ## Result summary

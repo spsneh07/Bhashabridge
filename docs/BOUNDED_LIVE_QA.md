@@ -1,0 +1,93 @@
+# Phase 5F.2 | Bounded provider verification
+
+BUG-004 is open. This procedure grants no live authorization. Use synthetic data only.
+From the repo root with the existing API environment, run these offline checks first.
+
+```powershell
+python scripts/stage2c_journey_qa.py
+python scripts/stage2c_journey_qa.py --mock-verify
+python scripts/instrumented_live_api.py
+```
+
+The first and third commands print the plan. The second rehearses the two original
+full synthetic journeys (25 mock calls). The live control A1 stops after BridgeCheck.
+For offline Chromium use `scripts/mock_qa_api.py` with the same loopback setup below
+and omit the browser live arguments. Mock summaries carry `MOCK_PASS` or `FAIL`.
+
+## One case per authorized process
+
+| Case | Browser script prefix | Mode | Baseline concept/term | Expected generations | Generation cap | Seconds |
+|---|---|---|---|---:|---:|---:|
+| A1 | stage2c | bio-hi | 2/0 | 6 | 8 | 240 |
+| B1 | stage2c | math-hinglish | 0/0 | 13 | 16 | 480 |
+| C1 | physics | en-voltage | 2/0 | 8 | 10 | 480 |
+| C2 | physics | hi-current | 0/2 | 11 | 13 | 480 |
+| C3 | physics | hinglish-resistance | 0/0 | 11 | 13 | 480 |
+| C4 | chemistry | en-first | 2/0 | 8 | 10 | 480 |
+| C5 | chemistry | hi-second | 0/2 | 11 | 13 | 480 |
+| C6 | chemistry | hinglish-tie | 0/0 | 11 | 13 | 480 |
+
+A1 and C use gemini-3.1-flash-lite. B1 pins gemini-3.5-flash-lite for historical comparison.
+B1 requires distance_as_speed. B1 and C require complete Insights and a distinct
+2/2 transfer. The QA launcher seeds local candidate scenario cursors before starting
+a single worker. It never enables an adapter. No mock scenario endpoint is needed live.
+
+## Bounds and prerequisites
+
+- Get explicit owner authorization for the named case, model, synthetic inputs,
+  time, generation requests **and separate countTokens requests**. Run sequentially.
+  Never reuse approval for another process, restart, manual retry or follow-up.
+- Each generation attempt reserves the full 8,192 input and 2,048 output tokens
+  including thinking before any HTTP request. One countTokens preflight uses the
+  actual SDK generation payload, including system instruction and response schema.
+  Over-limit, missing or rejected counts block generation. No reservation is refunded.
+  Each transport retry, regeneration, review, translation or repair consumes a new slot.
+- Each case permits at most its cap in count requests and again in generations.
+  One pass through the table permits 79 expected generations, at most 96 generations
+  plus 96 counts (192 HTTP requests), and 3,600 seconds summed across cases.
+  No shared allowance across server restarts. A process is closed to new calls at
+  its monotonic deadline. The browser uses 105-second operation waits within that limit.
+- Rates in the repository are planning assumptions. Before using `--verified-billing`,
+  verify the provider contract for this account and pinned model. Require free counts,
+  an authoritative count covering every billed input token, a hard maxOutputTokens
+  limit including thoughts, no other charges and rates at most USD 0.25/1.50 per
+  million input/output for 3.1 or 0.30/2.50 for 3.5. If any condition is uncertain,
+  **do not authorize execution**. The flag is operator attestation. The harness
+  cannot inspect account terms or impose a provider billing limit.
+- Reservations are 5,120,000 or 7,577,600 nanodollars per slot respectively.
+  One pass reserves at most USD 0.5308416 against the proposed USD 0.60 ceiling.
+  Stop if provider usage or reported model disagrees. A failed call can still be billed.
+
+## Local execution after separate authorization
+
+1. Use a clean local development/test environment. Unset hosted, staging and database
+   variables. Share a fresh random gateway secret of at least 32 characters via
+   `BRIDGE_GATEWAY_TOKEN` only between the three local processes. Supply the Gemini
+   key only to the live API process. Never print keys. Use a dedicated browser profile.
+2. Start the local web app on 127.0.0.1:13000 with `BRIDGE_ENV=test` and
+   `API_BASE_URL=http://127.0.0.1:18001`. Use the same API URL in the browser runner.
+   C cases require existing development opt-ins for the relevant subject in the API
+   and the matching NEXT_PUBLIC flag at web build time. Never change production gates.
+3. After verifying the constraints above, the API command shape is
+   `python scripts/instrumented_live_api.py --authorize-live CASE --verified-billing`.
+   Use the printed run_id and check the case and model. The clock starts at launch.
+4. From the repo root use `node scripts/PREFIX_browser_journey.mjs MODE --authorize-live RUN_ID`.
+   Substitute the table entries and the exact run ID. Use only the matched local app.
+   Stop both services after the case. Review evidence before any further authorization.
+5. Verify the exclusive `.runtime/qa/RUN_ID/` directory. Require matching
+   `events.jsonl`, `acceptance.json` and `browser/*summary.json`. Check every event,
+   model, attempt sequence, scores, scientific key, source, Unicode, language and
+   transfer. The browser directory contains synthetic answers and screenshots.
+   Keep all these files local. An incomplete run, stale summary, mock, missing event,
+   mismatch or browser error cannot close a gate.
+
+Stop on two consecutive transient generation failures, any quota/authentication error,
+preflight failure, deadline, unresolved provider failure, invalid scientific result,
+unverified evidence, lost answers or unexpected routing. No model switch or silent
+retry of a journey. The API retains production retry policy inside the stricter QA
+budget. A successful run establishes that case only. Educator and release approvals
+remain separate.
+
+The standalone smoke and Stage 2 comparison tools default to dry-run and require
+`--authorize-live` for their separate protocols. Their calls are outside this matrix.
+Do not combine them with a case authorization.

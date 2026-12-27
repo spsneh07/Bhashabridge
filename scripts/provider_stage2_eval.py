@@ -1,6 +1,7 @@
 """Bounded multilingual Stage 2 Gemini comparison; dry-run is offline."""
 from __future__ import annotations
 
+from uuid import uuid4
 import argparse
 import json
 import multiprocessing
@@ -789,6 +790,7 @@ class JsonlWriter:
         model_order = [SINGLE_MODEL] if single_model else list(_ordered_models(first_model))
         self.write({
             "record_type": "run_header",
+            "run_id": uuid4().hex,
             "schema_version": 1,
             "matrix": (
                 "provider-stage2-single-3.5-flash-lite-v1"
@@ -934,18 +936,20 @@ def dry_run(first_model: str, api_key: str | None, *, single_model: bool = False
 
 
 def main(argv: list[str] | None = None):
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--first-model", choices=MODELS, default=MODELS[0])
     parser.add_argument(
         "--single-model",
         action="store_true",
         help="run only gemini-3.5-flash-lite against all four frozen cases",
     )
-    parser.add_argument("--dry-run", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--dry-run", action="store_true")
+    mode.add_argument("--authorize-live", action="store_true")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args(argv)
     api_key = smoke.load_api_key()
-    if args.dry_run:
+    if not args.authorize_live:
         return dry_run(args.first_model, api_key, single_model=args.single_model)
     if not api_key:
         print("Stage 2 stopped: credential missing (value not displayed).", flush=True)
@@ -1016,8 +1020,7 @@ def main(argv: list[str] | None = None):
         return 5
     finally:
         if process.pid is not None and process.is_alive():
-            process.terminate()
-            process.join()
+            smoke._stop_worker(process)
         results.close()
 
 

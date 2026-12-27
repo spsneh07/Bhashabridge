@@ -1,17 +1,4 @@
-"""Stage 2C Full Live Journey QA Runner (PREPARED ONLY — zero live calls without --execute).
-
-Plans two full isolated in-memory learner journeys:
-  1. Biology Hindi: baseline 2/0 (LIKELY_LANGUAGE_GAP) -> TermBridge -> fresh BridgeBack 2/2.
-  2. Math Hinglish: baseline 0/0 (POSSIBLE_MIXED_GAP) -> combined support (steps + term_only) -> fresh BridgeBack 2/2.
-
-Synthetic learner answers are derived dynamically from the ACTUAL generated typed scenario,
-never from hardcoded numbers or labels.
-
-Modes:
-  python scripts/stage2c_journey_qa.py                 # Dry-run cost & gate plan (default)
-  python scripts/stage2c_journey_qa.py --mock-verify   # Offline end-to-end verification (zero network)
-  python scripts/stage2c_journey_qa.py --execute --max-http-attempts 42
-"""
+"""Offline journeys and bounded A/B/C plan. Live entry point: instrumented_live_api.py."""
 from __future__ import annotations
 
 import argparse
@@ -39,40 +26,6 @@ from app.questions import (  # noqa: E402
     scenario_signature,
 )
 from app.workflow import Session, State, transition  # noqa: E402
-
-COST_BREAKDOWN = {
-    "journey_1_biology_hi": {
-        "baseline_generation": {"expected": 4, "worst_case": 6},
-        "baseline_evaluation": {"expected": 2, "worst_case": 4},
-        "support_term_only": {"expected": 0, "worst_case": 0, "note": "deterministic template"},
-        "bridgeback_generation": {"expected": 4, "worst_case": 6},
-        "bridgeback_evaluation": {"expected": 2, "worst_case": 4},
-        "total_expected": 12,
-        "total_worst_case": 20,
-    },
-    "journey_2_math_hinglish": {
-        "baseline_generation": {"expected": 4, "worst_case": 6},
-        "baseline_evaluation": {"expected": 2, "worst_case": 4},
-        "support_combined_steps_plus_term": {"expected": 1, "worst_case": 2, "note": "plan_for on steps"},
-        "bridgeback_generation": {"expected": 4, "worst_case": 6},
-        "bridgeback_evaluation": {"expected": 2, "worst_case": 4},
-        "total_expected": 13,
-        "total_worst_case": 22,
-    },
-    "combined_expected": 25,
-    "combined_worst_case": 42,
-    "recommended_hard_cap": 42,
-}
-
-EARLY_STOP_GATES = [
-    "Stop immediately if total HTTP attempts reach --max-http-attempts (including internal retries)",
-    "Stop on any scientific/math key mismatch or mutated scenario",
-    "Stop on any invalid Unicode / control character / U+FFFD",
-    "Stop if BridgeBack scenario matches baseline scenario",
-    "Stop if baseline/BridgeBack outcomes or dimension scores diverge unexpectedly from synthetic target",
-    "Stop if Insights state != complete or SourceTrace excerpt_id mismatches",
-]
-
 
 def derive_bio_hi_correct(scenario: Gradient) -> str:
     low, high = sorted(scenario.concentrations, key=scenario.concentrations.get)
@@ -107,6 +60,33 @@ class HttpBudget:
             raise HardCapExceeded(f"Hard HTTP-attempt cap reached ({self.max_attempts})")
         self.used += 1
         self.events.append({"attempt": self.used, "op": operation})
+
+
+def mock_translation(protected, schema):
+    if "water" in protected.lower() or "sugar" in protected.lower():
+        hi = (
+            protected.replace(
+                ". Temperature and pressure are equal on both sides. Only water can cross. In which direction will water move overall, and why?",
+                " को अलग करती है। दोनों तरफ़ तापमान और दबाव समान हैं। केवल पानी पार जा सकता है। कुल मिलाकर पानी किस दिशा में जाएगा और क्यों?",
+            )
+            .replace(
+                ". Temperature and pressure are equal on both sides. Only water can cross. Which way is the net flow of water and why?",
+                " को अलग करती है। दोनों तरफ़ तापमान और दबाव समान हैं। केवल पानी पार जा सकता है। पानी का शुद्ध बहाव किस दिशा में होगा और क्यों?",
+            )
+            .replace("A membrane separates", "एक झिल्ली")
+            .replace("sugar", "चीनी")
+            .replace("and", "और")
+        )
+        return schema.model_validate({"question": hi})
+    hinglish = (
+        protected.replace("A cart moves along a line. Its position in metres is", "Ek cart line ke along move karti hai. Iski position metres mein")
+        .replace("A robot travels along a track. Its position in metres is", "Ek robot track ke along travel karta hai. Iski position metres mein")
+        .replace(", with t in seconds.", " hai, jahan t seconds mein hai.")
+        .replace("What is its instantaneous velocity at", "Iski instantaneous velocity")
+        .replace("what velocity should its sensor show at that instant, and why?", "sensor ko us instant par kaunsi velocity dikhani chahiye, aur kyun?")
+        .replace("and why?", "par kya hogi aur kyun?")
+    )
+    return schema.model_validate({"question": hinglish})
 
 
 class MockJourneyAI:
@@ -159,11 +139,7 @@ class MockJourneyAI:
         if name == "Review":
             return schema.model_validate({"grounded": True, "independent": True, "safe": True})
         if name == "Translation":
-            protected = data["application"]
-            if "Beaker" in protected or "Jar" in protected or "Chamber" in protected or "Flask" in protected or "Tank" in protected:
-                # Preserve exact digits/labels from the source prompt in mock Hindi
-                return schema.model_validate({"question": protected.replace("Which way is net water flow and why?", "पानी का शुद्ध बहाव किस दिशा में होगा और क्यों?")})
-            return schema.model_validate({"question": protected.replace("what is instantaneous velocity at", "instantaneous velocity kya hogi at").replace("and why?", "aur kyun?")})
+            return mock_translation(data["application"], schema)
         if name == "Plan":
             return schema.model_validate({
                 "source_id": data["source_id"],
@@ -340,26 +316,20 @@ def run_mock_verification() -> dict:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Stage 2C full live journey QA runner")
+    parser = argparse.ArgumentParser(description="Offline A/B/C plan and Stage 2C mock journeys")
     parser.add_argument("--mock-verify", action="store_true", help="Run offline mock end-to-end verification")
-    parser.add_argument("--max-http-attempts", type=int, default=42, help="Hard HTTP-attempt cap")
+
     args = parser.parse_args()
 
     if args.mock_verify:
         print(json.dumps(run_mock_verification(), indent=2, ensure_ascii=False))
         return 0
 
-    print(json.dumps({
-        "mode": "DRY_RUN (zero network calls — Stage 2C live execution requires explicit owner approval)",
-        "cost_breakdown": COST_BREAKDOWN,
-        "early_stop_gates": EARLY_STOP_GATES,
-        "recovery_behavior": {
-            "transient_503_429": "Retried cleanly within Gemini() allowance and counted in HttpBudget",
-            "validation_or_semantic_rejection": "Fail-closed 422; no silent synthetic fallback; locked submissions preserved",
-            "budget_exhaustion": "HardCapExceeded halts immediately before next outbound HTTP request",
-        },
-        "storage_isolation": "Local in-memory Memory() only; zero hosted Supabase writes",
-    }, indent=2))
+    from qa_budget import plan
+    cases = plan()
+    print(json.dumps({"mode": "DRY_RUN", "network_requests": 0, "cases": cases,
+                      "totals": {k: sum(c[k] for c in cases.values()) for k in
+                                 ("expected", "cap", "max_count_requests", "reserve_nusd", "seconds")}}, indent=2))
     return 0
 
 

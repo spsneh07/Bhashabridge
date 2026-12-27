@@ -1,20 +1,17 @@
-"""QA-only instrumented uvicorn launcher enforcing a HARD global HTTP-attempt cap.
-
-Wraps ``app.live.Gemini._request`` across the entire server process so EVERY
-browser-triggered provider request (generation, Review, translation, eval,
-span repair, lesson plan, BridgeBack, and internal transient retries) is
-counted and strictly capped. Zero production code modified.
-"""
-from __future__ import annotations
-
+"""Single-case loopback QA launcher. Without an explicit authorization, only print the plan."""
+import argparse
+import asyncio
 import json
 import os
 import sys
-import threading
 from pathlib import Path
-from time import perf_counter
+from time import monotonic
+
+import httpx
+from fastapi import HTTPException, Request
 
 from qa_guard import require_local_qa, safe_environment
+from qa_budget import CASES, INPUT, OUTPUT, TRANSIENT, Run, StopRun, plan
 
 if not safe_environment():
     raise RuntimeError("QA requires local development or test with in-memory storage")
@@ -22,89 +19,166 @@ if not safe_environment():
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "apps" / "api"))
 
-import app.live as live  # noqa: E402
-from fastapi import Request  # noqa: E402
-from app.main import app  # noqa: E402
-from app.materials import FailureKind, Problem  # noqa: E402
+from app import live, routes
+from app.insights import insights
+from app.main import app
+from app.workflow import Memory, State
 
-CAP = int(os.environ.get("STAGE2C_HTTP_CAP", "20"))
-LOG_PATH = Path(os.environ.get("STAGE2C_HTTP_LOG", str(ROOT / ".runtime" / "qa" / "stage2c-http-log.jsonl")))
-LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
-if LOG_PATH.exists():
-    LOG_PATH.unlink()
-
-_lock = threading.Lock()
-_count = 0
-_events: list[dict] = []
-_orig_request = live.Gemini._request
+run = None
 
 
-async def _capped_request(self, **kwargs):
-    global _count
-    with _lock:
-        if _count >= CAP:
-            raise Problem(
-                429,
-                f"Stage 2C hard HTTP cap reached ({CAP})",
-                code="qa_cap_exceeded",
-                kind=FailureKind.RATE,
-            )
-        _count += 1
-        num = _count
-    started = perf_counter()
+async def bounded_request(ai, **kwargs):
+    if run is None or not safe_environment():
+        raise StopRun()
+    event = run.reserve(kwargs["model"], ai.trace.operation, ai.axis)
+    started = monotonic()
+    event.update(count_status=None, upstream_status=None)
+    transient = False
+    model = run.case.model
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}"
+    key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
+
+    async def preflight(request):
+        # Count the exact SDK payload including system instruction and response schema.
+        run.require(str(request.url) == url + ":generateContent" and event["count_status"] is None)
+        body = json.loads(request.content)
+        run.require(body["generationConfig"]["maxOutputTokens"] == OUTPUT)
+        body["model"] = "models/" + model
+        async with httpx.AsyncClient(trust_env=False, timeout=live.REQUEST_SECONDS) as counter:
+            response = await counter.post(url + ":countTokens", headers={"x-goog-api-key": key},
+                                          json={"generateContentRequest": body})
+        event["count_status"] = response.status_code
+        run.require(response.status_code == 200)
+        tokens = response.json()["totalTokens"]
+        run.require(type(tokens) is int and 0 < tokens <= INPUT)
+        event["counted"] = tokens
+
+    async def status(response):
+        ai.upstream_status = event["upstream_status"] = response.status_code
+
     try:
-        return await _orig_request(self, **kwargs)
+        kwargs["config"].max_output_tokens = OUTPUT
+        remaining = min(ai.remaining(), run.deadline - monotonic())
+        run.require(remaining > 0)
+        async with asyncio.timeout(remaining), httpx.AsyncClient(
+            trust_env=False, timeout=live.REQUEST_SECONDS,
+            event_hooks={"request": [preflight], "response": [status]},
+        ) as transport:
+            options = live.types.HttpOptions(
+                api_version="v1beta", httpx_async_client=transport,
+                timeout=live.REQUEST_SECONDS * 1000,
+                retry_options=live.types.HttpRetryOptions(attempts=1))
+            with live.genai.Client(api_key=key, vertexai=False, http_options=options) as client:
+                async with client.aio as api:
+                    result = await api.models.generate_content(**kwargs)
+        usage = result.usage_metadata
+        prompt, total = usage.prompt_token_count, usage.total_token_count
+        run.require(event["upstream_status"] == 200 and result.model_version == model
+                    and type(prompt) is int and type(total) is int
+                    and 0 < prompt <= event["counted"] and 0 < total - prompt <= OUTPUT)
+        event.update(version=result.model_version, input=prompt, output=total - prompt)
+        return result
+    except BaseException as exc:
+        transient = (event["count_status"] == 200 and
+                     (event["upstream_status"] in TRANSIENT or
+                      isinstance(exc, (httpx.ConnectError, httpx.ConnectTimeout))))
+        if not transient:
+            run.closed = True
+        raise
     finally:
-        elapsed_ms = round((perf_counter() - started) * 1000)
-        entry = {
-            "attempt": num,
-            "cap": CAP,
-            "operation": self.trace.operation,
-            "axis": self.axis,
-            "model": self.model,
-            "duration_ms": elapsed_ms,
-            "upstream_status": getattr(self, "upstream_status", None),
-        }
-        with _lock:
-            _events.append(entry)
-            with LOG_PATH.open("a", encoding="utf-8") as fh:
-                fh.write(json.dumps(entry) + "\n")
+        event["duration_ms"] = round((monotonic() - started) * 1000)
+        run.finish(event, transient)
 
 
-live.Gemini._request = _capped_request
+live.Gemini._request = bounded_request
 
 
 @app.get("/_qa/http-count")
 def qa_http_count(request: Request):
     require_local_qa(request)
-    with _lock:
-        return {"count": _count, "cap": CAP, "events": list(_events)}
+    return run.snapshot() if run else {"source": "disabled"}
+
+
+def session():
+    if not isinstance(routes.store, Memory):
+        raise HTTPException(403)
+    with routes.store.lock:
+        sessions = [s for (k, _), (_, s) in routes.store.records.items() if k == "session"]
+    return sessions[0] if len(sessions) == 1 else None
 
 
 @app.get("/_qa/latest-scenario")
 def qa_latest_scenario(request: Request):
-    """QA-only loopback endpoint for active typed scenario (no secrets/learner text)."""
     require_local_qa(request)
-    import app.routes as routes
-    from app.workflow import Memory
-    if not isinstance(routes.store, Memory):
+    s = session()
+    if not s:
         return {"available": False}
-    with routes.store.lock:
-        sessions = [v for (k, _), (_, v) in routes.store.records.items() if k == "session"]
-    if not sessions:
-        return {"available": False}
-    latest = sessions[-1]
-    active = latest.transfer or latest
-    return {
-        "available": True,
-        "concept": active.pair.concept,
-        "scenario": active.pair.scenario.model_dump() if active.pair.scenario else None,
-        "is_transfer": latest.transfer is not None,
-    }
+    active = s.transfer or s
+    return {"available": True, "concept": active.pair.concept,
+            "scenario": active.pair.scenario.model_dump() if active.pair.scenario else None,
+            "is_transfer": s.transfer is not None}
+
+
+@app.post("/_qa/accept")
+def accept(request: Request, run_id: str, count: int, scores: list[tuple[int, int, str]]):
+    require_local_qa(request)
+    s = session()
+    if run is None or not s:
+        raise HTTPException(409)
+    try:
+        run.require(s.pair.concept == run.case.concept and s.language == run.case.language
+                    and s.live and s.generated and s.fresh_demo and s.finding is not None)
+        if run.key == "A1":
+            run.require(s.state == State.DIAGNOSIS_READY and not s.transfer)
+            attempts = [s]
+        else:
+            run.require(s.transfer and s.transfer.live and s.transfer.generated
+                        and insights(s).state == "complete")
+            attempts = [s, s.transfer]
+            if run.key == "B1":
+                run.require(insights(s).baseline.misconception == "distance_as_speed")
+        run.require(all(a.finding.provider == run.case.model for a in attempts))
+        run.require(scores == [(a.finding.concept.score, a.finding.terminology.score,
+                                a.finding.outcome) for a in attempts])
+        # The transfer session also carries its generation calls in the parent history.
+        calls = s.calls.copy()
+        if s.transfer:
+            overlap = len(s.transfer.calls) - sum(
+                e["operation"] == "bridgeback" and e["upstream_status"] == 200
+                for e in run.events)
+            run.require(overlap > 0 and s.calls[-overlap:] == s.transfer.calls[:overlap])
+            calls.extend(s.transfer.calls[overlap:])
+        run.require(all(c["provider"] == "google-genai" and c["model"] == run.case.model for c in calls)
+                    and sum(1 + c["retries"] for c in calls) == count)
+        return run.accept(run_id, count, scores)
+    except StopRun:
+        raise HTTPException(409, "QA evidence rejected") from None
 
 
 if __name__ == "__main__":
     import uvicorn
-
-    port = int(os.environ.get("STAGE2C_API_PORT", "18001"))
-    uvicorn.run(app, host="127.0.0.1", proxy_headers=False, port=port, log_level="warning")
+    parser = argparse.ArgumentParser(allow_abbrev=False)
+    parser.add_argument("--authorize-live", choices=CASES)
+    parser.add_argument("--verified-billing", action="store_true")
+    args = parser.parse_args()
+    case = args.authorize_live
+    if not case:
+        print(json.dumps(plan(), indent=2))
+        sys.exit()
+    if (not args.verified_billing or not isinstance(routes.store, Memory)
+            or len(os.getenv("BRIDGE_GATEWAY_TOKEN", "")) < 32
+            or not (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY"))):
+        parser.error("Require verified billing limits, isolated memory, private gateway and credential")
+    from app import ohms_law, limiting_reactant
+    from app.adapters import get_adapter
+    if not get_adapter(CASES[case].concept):
+        parser.error("Subject unavailable under current development gates")
+    if case in ("C1", "C2", "C3"):
+        ohms_law._CIRCUIT_CURSOR = {"C1": 8, "C2": 0, "C3": 12}[case]
+    if case in ("C4", "C5", "C6"):
+        limiting_reactant._REACTION_CURSOR = {"C4": 0, "C5": 1, "C6": 2}[case]
+    os.environ["GEMINI_MODEL"] = CASES[case].model
+    run = Run(ROOT / ".runtime" / "qa", case)
+    print(json.dumps(run.snapshot()), flush=True)
+    uvicorn.run(app, host="127.0.0.1", proxy_headers=False,
+                port=int(os.getenv("STAGE2C_API_PORT", "18001")), log_level="warning")

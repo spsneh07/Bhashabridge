@@ -1,6 +1,6 @@
-// Stage 2C real browser-driven live journey runner (Chromium via Playwright).
+// Local Chromium QA. Defaults to mock. See docs/BOUNDED_LIVE_QA.md.
 // Usage: node scripts/stage2c_browser_journey.mjs bio-hi | math-hinglish
-import { mkdirSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { createRequire } from "node:module";
 
@@ -13,25 +13,7 @@ if (!["bio-hi", "math-hinglish"].includes(MODE)) {
   process.exit(2);
 }
 
-const BASE = process.env.PLAYWRIGHT_BASE_URL || "http://127.0.0.1:13000";
-const API = process.env.API_BASE_URL || "http://127.0.0.1:18001";
-const GW = process.env.BRIDGE_GATEWAY_TOKEN || "qa-ephemeral-token-0123456789abcdef";
-const QA_DIR = resolve(process.cwd(), ".runtime/qa");
-mkdirSync(QA_DIR, { recursive: true });
-
-async function httpCount() {
-  const res = await fetch(`${API}/_qa/http-count`, {
-    headers: { "x-bridge-gateway": GW },
-  });
-  return res.json();
-}
-
-async function latestScenario() {
-  const res = await fetch(`${API}/_qa/latest-scenario`, {
-    headers: { "x-bridge-gateway": GW },
-  });
-  return res.json();
-}
+import { QA_DIR, BASE, latestScenario, httpCount, live, complete } from "./qa_browser.mjs";
 
 function deriveBioHiFromScenario(scenario) {
   const entries = Object.entries(scenario.concentrations).sort((a, b) => a[1] - b[1]);
@@ -61,6 +43,7 @@ async function run() {
   const browser = await chromium.launch({ channel: "chrome", headless: true });
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await context.newPage();
+  page.setDefaultTimeout(105000);
   const consoleErrors = [];
   page.on("console", (msg) => {
     if (msg.type() === "error") consoleErrors.push(msg.text());
@@ -77,7 +60,7 @@ async function run() {
     await page.getByRole("button", { name: "Check material" }).click();
     await page.locator(".success").waitFor({ timeout: 10000 });
     await page.getByRole("button", { name: "Generate BridgeCheck" }).click();
-    await page.locator("#question").waitFor({ timeout: 60000 });
+    await page.locator("#question").waitFor({ timeout: 105000 });
 
     const baselinePrompt = (await page.locator("#question").innerText()).trim();
     summary.steps.baselinePrompt = baselinePrompt;
@@ -105,7 +88,7 @@ async function run() {
 
     await lockAnswer(page, baseTermAnswer);
     await page.getByRole("button", { name: /Evaluate responses|उत्तर जाँचें और परिणाम देखें|Answers evaluate karein/ }).click();
-    await page.locator(".finding").waitFor({ timeout: 60000 });
+    await page.locator(".finding").waitFor({ timeout: 105000 });
 
     const baseCheck = await (await page.request.get(`${BASE}/api/check`)).json();
     summary.steps.baselineDiagnosis = {
@@ -128,9 +111,14 @@ async function run() {
       throw new Error(`EARLY STOP: Unexpected baseline diagnosis: ${JSON.stringify(summary.steps.baselineDiagnosis)} expected ${JSON.stringify(expBase)}`);
     }
 
+    if (live && isBio) {
+      await complete(summary, baseCheck.diagnosis);
+      return;
+    }
+
     // 3. Support (unique selector for TermBridge vs PersonaClass + TermBridge)
     const finishBtnRe = /Mark activity complete|Activity complete karein|गतिविधि पूरी|अभ्यास पूरा/i;
-    const startLessonRe = /^(?:Start|शुरू करें|Shuru karein)\s*·/i;
+    const startLessonRe = /^(?:Begin|Start|शुरू करें|Shuru karein)\s*·/i;
     const startBbRe = /Start BridgeBack|BridgeBack शुरू करें|BridgeBack shuru karein/i;
     if (isBio) {
       await page.getByRole("radio", { name: /^(?:Suggested|सुझाव|Suggestion)?\s*TermBridge\b/i }).check();
@@ -161,7 +149,7 @@ async function run() {
     const readyBbRe = /Ready for BridgeBack|BridgeBack के लिए तैयार|BridgeBack ke liye ready/i;
     await page.getByRole("button", { name: readyBbRe }).click();
     await page.getByRole("button", { name: startBbRe }).click();
-    await page.locator("#question").waitFor({ timeout: 60000 });
+    await page.locator("#question").waitFor({ timeout: 105000 });
     const bbPrompt = (await page.locator("#question").innerText()).trim();
     summary.steps.bridgebackPrompt = bbPrompt;
     summary.steps.httpAfterBridgeBackGen = (await httpCount()).count;
@@ -189,7 +177,7 @@ async function run() {
     await page.locator("#question").waitFor({ timeout: 10000 });
     await lockAnswer(page, bbTermAnswer);
     await page.getByRole("button", { name: /Evaluate responses|उत्तर जाँचें और परिणाम देखें|Answers evaluate karein/ }).click();
-    await page.locator("a[href='/learn/insights']").waitFor({ timeout: 60000 });
+    await page.locator("a[href='/learn/insights']").waitFor({ timeout: 105000 });
     summary.steps.httpAfterBridgeBackEval = (await httpCount()).count;
 
     // 5. Insights + PDF
@@ -247,18 +235,18 @@ async function run() {
     if (!reportChecks.hasReportRoot || !reportChecks.hasPrintingClass || reportChecks.printCalls !== 1) {
       throw new Error(`Dedicated BridgeReport export failed: ${JSON.stringify(summary.steps.bridgeReport)}`);
     }
-    summary.status = "PASS";
+    await complete(summary, baseCheck.diagnosis, insData);
   } catch (err) {
     summary.status = "FAIL";
     summary.error = err.message;
     await page.screenshot({ path: resolve(QA_DIR, `stage2c-${MODE}-error.png`), fullPage: true }).catch(() => {});
   } finally {
     summary.http = await httpCount().catch(() => null);
-    writeFileSync(resolve(QA_DIR, `stage2c-${MODE}-summary.json`), JSON.stringify(summary, null, 2), "utf8");
-    console.log(JSON.stringify(summary, null, 2));
+    writeFileSync(resolve(QA_DIR, `stage2c-${MODE}-summary.json`), JSON.stringify(summary, null, 2), { encoding: "utf8", flag: "wx" });
+    console.log(summary.status, QA_DIR);
     await browser.close();
   }
-  process.exit(summary.status === "PASS" ? 0 : 1);
+  process.exit(["PASS", "MOCK_PASS"].includes(summary.status) ? 0 : 1);
 }
 
 run();

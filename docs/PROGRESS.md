@@ -420,3 +420,22 @@ Closed residual Phase 5E.9B findings against `f06da9c` with zero backend changes
 The open subject selector and its summary repeated the English answer outside the lesson. Both now show only the selected subject during term-only intervention. Regression checks cover page text before reveal and after hiding across four fixtures, plus ordered baseline and reassessment pairs for both score rows.
 
 Targeted local Playwright run passed 6/6 (diagrams, recall, complete, partial, inconclusive and evidence focus) using the synthetic fixture builder and mocked insights. Offline simulations remain outside the fixed story and steps fixtures. No live or hosted checks.
+
+
+## Dec 27 — Phase 5E Closeout: Independent 5E.9F `GO`
+
+Independent Phase 5E.9F acceptance review issued **`GO`** at checkpoint **`258245b`** (`feat/production-readiness`). All Phase 5E objectives are closed and accepted offline:
+
+- **Checkpoint:** **`258245b`** (preceded by `0f91d32`, `152ea41`, `a9638c8`, `424cd25`, `c0cc05b`, `2880536`, `f06da9c`, `d0b9856`).
+- **Key verification evidence:**
+  - Backend pytest (baseline `0f91d32`, backend untouched thereafter): **`1,091 passed, 0 failed`** (`31/31` new in `tests/test_offline_demo.py`; 1 pre-existing Starlette deprecation warning).
+  - Frontend build (`258245b`): `typecheck`, `lint` (**0 errors, 0 warnings**), and `next build --webpack` **passed**.
+  - Playwright & Chromium verification: `43/43` across `insights.spec.ts` (excl. live `/pilot` setup), `path.spec.ts`, `profile.spec.ts`, and `offline-demo.spec.ts`; `7/7` `lesson.spec.ts`; **`8/8` targeted Phase 5E.9E recall/score regressions** (`body.innerText()`/`ariaSnapshot()` concealment across all 4 `term_only` fixtures; exact ordered `baseline→reassessment` pairs).
+  - Visual & PDF evidence: All **12/12** offline subject × language combinations verified (`choice`/`format` DOM match, distinct Physics circuit & Chemistry stoichiometry SVGs, zero osmosis leakage); **9/9 pages** visually inspected across 3 fresh A4 `BridgeReport` PDFs (`math-en`, `physics-hi`, `chem-hinglish`, exact 3 pages each); **zero horizontal overflow** at `390px` mobile and `1440px` desktop.
+  - **Measured mobile Insights height reduction (Phase 5E.7A):** **`52.4%`** (summary card + independent scores + next step + `Export PDF` within first two mobile viewports).
+  - **Simulation reachability:** `OsmosisSimulation` and `DerivativeSimulation` remain available in `PersonaClass` visual mode (`content.tsx`), but are not reachable in the current 12 offline fixtures (`osmosis` uses `story`, `derivative` uses `steps`).
+- **Remaining external production gates (`NO-GO` for production expansion):**
+  1. Qualified educator sign-off on [OHMS_LAW_EDUCATOR_REVIEW.md](OHMS_LAW_EDUCATOR_REVIEW.md) & [LIMITING_REACTANT_EDUCATOR_REVIEW.md](LIMITING_REACTANT_EDUCATOR_REVIEW.md).
+  2. Authorized live Gemini QA for Physics, Chemistry, and Math Hinglish Stage 2C closure.
+  3. `BUG-004` upstream provider reliability / `503` mitigation.
+  4. Owner approval prior to removing dev/test-only opt-in gates (`flags.ts` / `/api/material`) or merging to `main`.

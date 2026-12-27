@@ -196,3 +196,11 @@ Resolved all 4 Phase 5D.3D Chemistry findings (`D-01`–`D-04`) against `f202b3e
 - Lifted `termRevealed` state to `OfflineDemo` (`apps/web/app/offline-demo/offline-demo.tsx`) so the selected subject chip, `<summary>`, and stage kicker conceal the target vocabulary during `term_only` recall until revealed, restore on reveal, re-conceal on hide, and reset on stage/topic/lang changes while keeping selectors usable.
 - Strengthened all 4 `term_only` regression tests in `apps/web/tests/offline-demo.spec.ts` to assert whole-page `body.innerText()` and `body.ariaSnapshot()` (not just `.offline-lesson`).
 - Restored exact ordered axis-specific `baseline→reassessment` assertions in `apps/web/tests/insights.spec.ts`: complete (`0/2→2/2`, `0/2→2/2`), partial (`0/2→1/2`, `0/2→0/2`), inconclusive (`2/2→N/A`, `2/2→2/2`), and missing evidence (`0/2→2/2`, `0/2→2/2`).
+
+
+## Phase 5E Closeout — Independent 5E.9F `GO`
+
+Independent Phase 5E.9F review accepted **`258245b`** with **`GO`** for the Phase 5E offline four-subject demo, student-friendly UI modernization, interactive guided learning, Learning Insights summary-first redesign, teaching-only simulations, and all residual acceptance fixes (`D-01`–`D-05`, `D-07`, `F-01`–`F-07`).
+
+- **Accepted code checkpoint:** **`258245b`** (`feat/production-readiness`).
+- **Remaining open external gates (Production expansion = `NO-GO`):** Qualified educator sign-off (`OHMS_LAW_EDUCATOR_REVIEW.md`, `LIMITING_REACTANT_EDUCATOR_REVIEW.md`), authorized live Gemini QA across EN/HI/Hinglish (Physics, Chemistry, and Math Hinglish Stage 2C closure), `BUG-004` upstream provider reliability, and explicit owner approval before removing dev/test-only opt-in gates.

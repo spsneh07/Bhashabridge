@@ -22,6 +22,7 @@ def restricted(monkeypatch):
 
 
 @pytest.mark.parametrize("name,value", [
+    ("BRIDGE_RESTRICTED_DEMO", "0"),
     ("BRIDGE_RESTRICTED_DEMO", None), ("BRIDGE_RESTRICTED_DEMO", "yes"),
     ("BRIDGE_RESTRICTED_DEMO", ""), ("BRIDGE_GATEWAY_TOKEN", "short"),
     ("GEMINI_API_KEY", "fake"), ("GOOGLE_API_KEY", "fake"),
@@ -51,8 +52,12 @@ def test_restricted_surface(restricted, monkeypatch):
                                      base_url="http://test") as client:
             assert (await client.get("/health")).status_code == 200
             assert (await client.get("/offline-demo")).status_code == 403
+            assert (await client.get("/internal/mode", headers={
+                "X-Bridge-Nonce": "a" * 32, "X-Bridge-Mode": "1",
+            })).status_code == 403
             client.headers["X-Bridge-Gateway"] = "x" * 64
-            for path in ("/docs", "/openapi.json", "/diagnose", "/v2/workspaces",
+            assert (await client.get("/internal/mode")).status_code == 403
+            for path in ("/internal/mode/", "/docs", "/openapi.json", "/diagnose", "/v2/workspaces",
                          "/v2/materials/pdf", "/v2/sessions/evaluate", "/%76%32/workspaces",
                          "/offline-demo/", "/offline-demo%2f..%2fv2/workspaces"):
                 for method in ("GET", "POST", "DELETE"):

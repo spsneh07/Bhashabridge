@@ -1,3 +1,4 @@
+import hmac
 import logging
 import os
 from time import perf_counter
@@ -8,7 +9,7 @@ from threading import Lock
 from typing import Literal
 
 from fastapi import APIRouter, Header, UploadFile
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from pydantic import Field
 
 from . import learning, workspaces
@@ -37,7 +38,7 @@ router = APIRouter(prefix="/v2")
 def restricted_demo():
     mode = os.getenv("BRIDGE_RESTRICTED_DEMO")
     staging = os.getenv("BRIDGE_ENV", "").strip().lower() == "staging"
-    if mode == "0" or (mode is None and not staging):
+    if not staging and mode in (None, "0"):
         return False
     token = os.getenv("BRIDGE_GATEWAY_TOKEN", "")
     if (mode != "1" or len(token) < 32 or not token.isascii() or not token.isprintable()
@@ -87,10 +88,22 @@ async def handle_problem(request, exc):
 
 async def limit_body(request, call_next):
     path = request.scope["path"]
-    if RESTRICTED_DEMO and (request.method != "GET" or path not in {"/health", "/offline-demo"}):
+    if RESTRICTED_DEMO and (request.method != "GET" or path not in {"/health", "/offline-demo", "/internal/mode"}):
         return JSONResponse({"detail": "Not found"}, status_code=404,
                             headers={"Cache-Control": "no-store"})
     gateway = os.getenv("BRIDGE_GATEWAY_TOKEN")
+    if path == "/internal/mode":
+        nonce = request.headers.get("x-bridge-nonce", "")
+        if (not gateway or request.method != "GET" or len(nonce) != 32
+                or any(c not in "0123456789abcdef" for c in nonce)):
+            return Response(status_code=403)
+        challenge = f"bridge-mode:v1:{nonce}"
+        expected = hmac.digest(gateway.encode(), challenge.encode(), "sha256").hex()
+        if not secrets.compare_digest(request.headers.get("x-bridge-challenge", "").encode(), expected.encode()):
+            return Response(status_code=403)
+        message = f"{challenge}:{int(RESTRICTED_DEMO)}"
+        proof = hmac.digest(gateway.encode(), message.encode(), "sha256").hex()
+        return Response(status_code=204, headers={"Cache-Control": "no-store", "X-Bridge-Proof": proof})
     if not gateway and (request.url.path.startswith("/v2/workspaces") or
                         request.headers.get("x-session-key", "").startswith("ws.")):
         return JSONResponse({"detail": "Private API"}, status_code=403)
@@ -126,6 +139,8 @@ async def limit_body(request, call_next):
     status = 500
     try:
         response = await call_next(request)
+        if path == "/offline-demo":
+            response.headers["X-Bridge-Mode"] = str(int(RESTRICTED_DEMO))
         status = response.status_code
         response.headers["Cache-Control"] = "no-store"
         return response

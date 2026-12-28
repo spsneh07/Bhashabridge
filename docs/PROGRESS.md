@@ -582,3 +582,16 @@ Local evidence on the production web build with loopback test API and memory sto
 - Initial concurrent normal browser and configuration probes timed out. Separate reruns passed with longer test deadlines. No application timeout changes.
 
 No live requests, token counting, hosted writes, deployment or feature activation. Platform enforcement and current hosted readiness remain unverified. Keep ingress closed. A1/B1 and production expansion remain NO-GO.
+
+## Dec 28 - Phase 5G.2C cross-service mode consistency
+
+Added a per-request HMAC challenge and response, private web readiness and a second mode check on demo data. Both staging processes require explicit restricted mode. Normal deployments outside staging retain unset or explicit normal mode and need an upgraded API and shared gateway key. See [startup and ingress requirements](RESTRICTED_STAGING.md).
+
+Focused local evidence with memory storage and production web build:
+
+- 75 pytest passes across restricted demo, offline demo and storage configuration. Initial Windows temporary directory permissions caused 17 setup errors. A fresh workspace basetemp resolved all 17.
+- Web production build including TypeScript passed. Targeted ESLint covered the three changed web files.
+- scripts/check_demo_modes.py passed all four combinations, stopped API, forged client headers, missing, malformed, forged and replayed proof, mixed replica response, internal routing headers and staging configuration checks.
+- Chrome restricted 8/8 including all 12 synthetic combinations. Normal offline 6/6 plus 2/2 disabled candidate checks after setting QA_CANDIDATES=disabled for the initially skipped cases.
+
+No hosted verification, live generation, migrations, deployment or assessment changes. Restricted staging ingress and production expansion remain NO-GO.

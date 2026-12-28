@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { restrictedDemo } from "../../../demo-mode";
 
 const TOPICS = new Set([
   "osmosis",
@@ -47,6 +48,9 @@ export async function GET(req: NextRequest) {
       redirect: "error",
       signal: AbortSignal.timeout(8000),
     });
+    // A different replica can serve the data after the proxy verifies readiness.
+    if (response.headers.get("x-bridge-mode") !== String(Number(restrictedDemo())))
+      throw new Error("Inconsistent demo mode");
     if (response.status === 422) {
       return NextResponse.json(
         { code: "invalid_offline_demo_query" },

@@ -327,3 +327,8 @@ acceptances now reject. Independent acceptance remains pending. BUG-004 stays op
 - G1-01 application isolation and G1-03 unavailable navigation closed locally for restricted mode only. Normal mode still reports missing generation credentials. The demo is never an automatic fallback.
 - G1-10 addressed for restricted requests by bypassing Supabase session refresh. Omit Supabase public settings for this build.
 - G1-02 and G1-04 remain open pending platform evidence. G1-05, BUG-004, A1/B1 and educator gates remain open. G1-06 through G1-09 still need operational verification. See the [restricted runbook](RESTRICTED_STAGING.md).
+
+## Phase 5G.2C - Cross-service mode consistency
+
+- **P1 closed locally (G1-01)**. Previously either mixed-mode pair served the demo and a normal web process could expose learning pages. Web now verifies fresh authenticated API mode evidence before dynamic access, including readiness. Both mismatches return 503 for readiness and demo requests. Staging rejects unset mode and explicit normal mode.
+- G1-03 and G1-10 remain closed for restricted requests. Direct origin isolation, ingress, egress and other hosting controls remain unverified. A matching normal pair cannot certify restricted staging. Keep ingress closed.

@@ -431,6 +431,21 @@ Independent acceptance recorded at **`92e685f55c96f0454b8a9e4dc34dcee7ac68bf08`*
 - **Cleanup verified:** Ports `18001`/`13000` closed, temporary secrets cleared, zero restarts/manual retries.
 - **Remaining gates:** `A1` **`PASS`**. `BUG-004` remains **OPEN** (`1× HTTP 504` observed and auto-recovered). **`B1` (`math-hinglish`, `gemini-3.5-flash-lite`)** is **`GO`** pending explicit owner authorization; `C1–C6`, educator sign-off, and Phase 5G ingress remain separate gates.
 
+## Phase 5F.6B — Authorized `B1` Live Acceptance **`FAIL`** (`0372ca82006043ce8c157e473fa5b633`)
+
+- **Result:** **`FAIL`** — baseline `bridgecheck/application` returned **`HTTP 502`**, **`category=semantic_rejection.unsupported_rule`** (no `acceptance.json`, no false finding, answers remained safely locked).
+- **Runtime:** `API_READY` `2,653 ms`, `WEB_READY` `1,660 ms`, total `~2m10s` (browser waited out 105 s `.finding` timeout after `502`; `355,984 ms` remaining on `480 s` deadline).
+- **Calls (within `16/16` cap):** **`5` generations** (`4` `HTTP 200` + `1` auto-recovered `503` retry) and **`5` `countTokens`** (`HTTP 200` × 5):
+  1. `questions` `Review` (`ef27df3bc24c8337b4265866:1`): `HTTP 200` (`1,266 ms`, `1,319 in / 16 out`)
+  2. `questions` `Translation` (`ef27df3bc24c8337b4265866:2`): `HTTP 200` (`2,969 ms`, `184 in / 60 out`)
+  3. `questions` `Review` (`ef27df3bc24c8337b4265866:3`): `HTTP 200` (`1,140 ms`, `249 in / 24 out`)
+  4. `bridgecheck` `Semantics` (`0ea473dc89e34b08e03f30cb:1`): `HTTP 503` (`2,171 ms`, `counted=828`, `service_unavailable`) → auto-retried
+  5. `bridgecheck` `Semantics` (`0ea473dc89e34b08e03f30cb:1`): `HTTP 200` (`6,781 ms`, `828 in / 129 out`) → rejected with `502 semantic_rejection.unsupported_rule`
+- **Tokens & Cost:** **`2,580` input / `229` output** (`thinking_tokens=null`). Summed provider latency: **`14,327 ms`** (`12,156 ms` successful + `2,171 ms` retried `503`). Reserved cost: **`37,888,000` nUSD (`$0.037888`)** under `$0.1212416` ceiling.
+- **Scores / Diagnosis / Insights:** None (stopped cleanly at baseline `bridgecheck/application` semantic check).
+- **Cleanup verified:** Ports `18001`/`13000` closed, temporary secrets cleared, zero restarts/manual retries.
+- **Gate status:** **`A1` — `PASS`**; **`B1` — `FAIL`** (`semantic_rejection.unsupported_rule` on `gemini-3.5-flash-lite`); **`BUG-004` — `OPEN`** (`1× HTTP 503` auto-recovered); **`C1`/`C4` — `NO-GO`** pending separate owner authorization.
+
 ## Phase 5G.4 disposition and 5G.5A gates
 
 **Closed for the empty private host.** Owner verified inbound denial, persistent bridge filtering, policy integrity and guard-before-Docker ordering. Synthetic IPv4 denials passed 72/72 before and 72/72 after reboot. Script 03 cleanup diagnostics were redundant deletion attempts. Final checks passed. See [progress](PROGRESS.md). The timer was canceled after persistence. Recovery and paired release rollback still need rehearsal.

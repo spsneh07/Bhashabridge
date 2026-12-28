@@ -668,6 +668,12 @@ Independent acceptance recorded at **`92e685f55c96f0454b8a9e4dc34dcee7ac68bf08`*
 - **Diagnosis & Scores:** **`concept=2` (`2/2`), `terminology=0` (`0/2`), `LIKELY_LANGUAGE_GAP`, `recommended="term_only"`, `available=true`**.
 - **Cleanup & Status:** Ports `18001`/`13000` closed, secrets cleared. **`BUG-004` stays OPEN** (`1× HTTP 504` auto-recovered). **`B1` (`math-hinglish`, `gemini-3.5-flash-lite`) — `GO`** pending explicit single-process owner authorization.
 
+## Dec 28 — Phase 5F.6B: Authorized `B1` Live Acceptance **`FAIL`** (`0372ca82006043ce8c157e473fa5b633`)
+
+- **Result:** **`FAIL`** — `questions` passed 3/3 `HTTP 200` on `gemini-3.5-flash-lite` (`5,436 ms`), then baseline `bridgecheck/application` recovered from `1× HTTP 503` and was **rejected with `HTTP 502` `semantic_rejection.unsupported_rule`** (no `acceptance.json`, no false finding, answers remained locked).
+- **Usage:** `5` generations (`4` `HTTP 200` + `1` auto-recovered `503`) + `5` `countTokens` (`HTTP 200`), **`2,580` in / `229` out tokens**, **`14,327 ms` summed provider latency**, **`$0.037888` reserved** (under `$0.1212416` ceiling), `356.0 s` remaining on `480 s` deadline.
+- **Cleanup & Status:** Ports `18001`/`13000` closed, secrets cleared, zero restarts. **`A1` — `PASS`**; **`B1` — `FAIL`**; **`BUG-004` — `OPEN`** (`1× HTTP 503` auto-recovered); **`C1`/`C4` — `NO-GO`** pending separate authorization.
+
 ## Phase 5G.4 closed | Private Azure host only
 
 Owner-reported Azure results reviewed against 469fa43bff6edd2c693800376f203f4c0ae16538. The private B2ls_v2 VM runs Ubuntu 24.04.5, kernel 7.0.0-1027-azure, Docker 29.10.2 and Compose 5.8.1. No public IP. Effective NSG priority 100 denies all inbound traffic. Outbound connectivity and Azure Agent remained available. Host addresses, account identifiers and credentials are omitted.

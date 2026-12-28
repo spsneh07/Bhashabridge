@@ -563,6 +563,14 @@ Independent acceptance recorded at **`92e685f55c96f0454b8a9e4dc34dcee7ac68bf08`*
 - **Cleanup verified:** Ports `18001`/`13000` closed, temporary secrets and Chemistry candidate flags cleared, zero restarts/manual retries.
 - **Updated gate status:** **`A1` — `PASS`**; **`B1` — `PASS`**; **`C4` — `PASS`**; **`C1` — `GO`** for one fresh authorized retry (`BUG-004` `2× 503` on prior attempt); **`BUG-004` — `OPEN`**; educator sign-off & Phase 5G ingress remain separate gates.
 
+## Phase 5F.7F — Final Authorized `C1` Physics Live Run (`822cf902fdf04eadb99c2b5d5bcac16e`)
+
+- **Result:** **`FAIL`** — **pure `BUG-004` upstream `read_timeout` (`provider_timeout` `503` at `20,250 ms` on `bridgecheck/Semantics`)**, aborted cleanly in **`39 s`** (no `acceptance.json`, no code/validation/clarification error).
+- **Calls (within `10/10` cap):** **`2` generations** (`questions` `Review` `HTTP 200`, `2,609 ms`, `1,148 in / 24 out`; `bridgecheck` `Semantics` `read_timeout`, `20,250 ms`, `counted=975`, `upstream_status=null` → `503`, `decision=stop`) + **`2` `countTokens`** (`HTTP 200`).
+- **Tokens & Cost:** **`1,148` input / `24` output** (`thinking_tokens=null`). Summed provider latency: **`22,859 ms`**. Reserved cost: **`10,240,000` nUSD (`$0.01024`)** under `$0.0512` ceiling.
+- **Cleanup verified:** Ports `18001`/`13000` closed, temporary secrets and Physics candidate flags cleared, zero restarts/manual retries.
+- **Final four-subject live QA status:** **`A1` (Bio HI) — `PASS`**; **`B1` (Math Hinglish) — `PASS`**; **`C4` (Chem EN) — `PASS`**; **`C1` (Physics EN) — `NO-GO` / blocked by `BUG-004` (`read_timeout`/`503`)** (deterministic backend verified live across `7b15dc37`/`311903aa`/`822cf902`). **Offline 4-subject × 3-language demo (`/offline-demo`) remains `GO` (`5E.9F`).** **`BUG-004` — `OPEN`.**
+
 ## Phase 5G.4 disposition and 5G.5A gates
 
 **Closed for the empty private host.** Owner verified inbound denial, persistent bridge filtering, policy integrity and guard-before-Docker ordering. Synthetic IPv4 denials passed 72/72 before and 72/72 after reboot. Script 03 cleanup diagnostics were redundant deletion attempts. Final checks passed. See [progress](PROGRESS.md). The timer was canceled after persistence. Recovery and paired release rollback still need rehearsal.

@@ -743,6 +743,12 @@ Independent acceptance recorded at **`92e685f55c96f0454b8a9e4dc34dcee7ac68bf08`*
 - **Scores & Insights:** **`2/0` `LIKELY_LANGUAGE_GAP`** (`term_only`) → **`2/2` `UNDERSTANDING_DEMONSTRATED`** → complete Insights (`terminology_improved`, `misconception="insufficient"`). Ports closed, secrets and Chemistry flags cleared.
 - **Updated status:** **`A1` (Bio HI) — `PASS`**; **`B1` (Math Hinglish) — `PASS`**; **`C4` (Chem EN) — `PASS`**; **`C1` (Physics EN) — `GO`** for one fresh authorized retry; **`BUG-004` — `OPEN`**.
 
+## Dec 28 — Phase 5F.7F: Final `C1` Physics Run (`822cf902`) & Four-Subject Summary
+
+- **5F.7F `C1` (Physics `en-voltage`, `gemini-3.1-flash-lite`, `822cf902fdf04eadb99c2b5d5bcac16e`):** **`FAIL`** — **pure `BUG-004` (`read_timeout` / `provider_timeout` `503` at `20,250 ms` on `bridgecheck/Semantics`)**, aborted cleanly in **`39 s`** (no code/validation/clarification defect).
+  - `questions` `Review` (`200`, `2,609 ms`, `1,148 in / 24 out`) + `Semantics` (`read_timeout`, `20,250 ms`). **`$0.01024` reserved** (under `$0.0512` ceiling). Ports closed, secrets and Physics flags cleared.
+- **Final four-subject readiness:** **`3/4` live `PASS`** (**`A1` Bio HI**, **`B1` Math Hinglish**, **`C4` Chem EN**); **`C1` Physics EN** offline `GO` + deterministic construction confirmed live (blocked from full live `PASS` only by `BUG-004` `503`/`read_timeout`); **all 4 subjects × 3 languages `/offline-demo` — `GO` (`5E.9F`)** for GHCI submission!
+
 ## Phase 5G.4 closed | Private Azure host only
 
 Owner-reported Azure results reviewed against 469fa43bff6edd2c693800376f203f4c0ae16538. The private B2ls_v2 VM runs Ubuntu 24.04.5, kernel 7.0.0-1027-azure, Docker 29.10.2 and Compose 5.8.1. No public IP. Effective NSG priority 100 denies all inbound traffic. Outbound connectivity and Azure Agent remained available. Host addresses, account identifiers and credentials are omitted.

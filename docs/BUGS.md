@@ -286,3 +286,11 @@ Offline verification passed. Live A1 remains unverified. BUG-004, educator sign-
 ## Phase 5F.5B.1 - QA evidence reconciliation
 
 **QA evidence reconciliation P1 closed offline.** Aggregate retry totals previously allowed an unrelated failed request to pass alongside mismatched session usage. A1 and B1 now reject the reproduced evidence and require ordered per-call reconciliation. Live acceptance remains unverified. BUG-004 stays open.
+
+## Phase 5F.5B — Independent Acceptance at `27f436e`
+
+- **Target commit:** `27f436eb7b915495f3a83db1ba52fed8f4034261` (`feat/production-readiness`).
+- **Deterministic assessment architecture (`b64ace3`):** **ACCEPTED**.
+- **QA evidence reconciliation P1 (`27f436e`):** **CLOSED**.
+- **Independent verification:** **36/36** independent probes passed; **30/30** inconsistent cases rejected.
+- **Gate status:** **Revised `A1` — `CONDITIONAL GO`** (single authorized process, verified billing, clean loopback); **`BUG-004` — `OPEN`**; **Production expansion — `NO-GO`**.

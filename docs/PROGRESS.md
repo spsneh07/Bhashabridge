@@ -529,3 +529,12 @@ No live calls, token counting, hosted writes or full regression. Independent acc
 QA-only correlation now joins session usage to each transport attempt. A1/B1 retain 5/11 nominal successes and 8/16 attempt caps. No assessment, scoring or budget changes.
 
 Offline verification passed 85 tests in test_qa_budget.py and test_qa_counter.py, including seven mocked SDK simulations. Both supported cases rejected fabricated retries, duplicate identities, wrong attribution and token discrepancies. Clean runs, recovered retries and verified repairs passed. One Starlette TestClient deprecation warning. No live or hosted requests. Independent acceptance and separately authorized live verification remain pending.
+
+## Dec 28 — Phase 5F.5B Independent Acceptance at `27f436e`
+
+Independent acceptance recorded at **`27f436eb7b915495f3a83db1ba52fed8f4034261`** (`feat/production-readiness`):
+
+- **Deterministic assessment architecture (`b64ace3`):** **ACCEPTED**.
+- **QA reconciliation P1 (`27f436e`):** **CLOSED**.
+- **Independent probes:** **36/36** passed; **30/30** inconsistent cases rejected.
+- **Current gate status:** **Revised `A1` — `CONDITIONAL GO`** (single supervised process, verified billing, clean loopback); **`BUG-004` — `OPEN`**; **Production expansion — `NO-GO`**.

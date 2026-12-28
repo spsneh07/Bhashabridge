@@ -1,0 +1,18 @@
+tunnel: REPLACE_UUID
+credentials-file: /run/secrets/tunnel.json
+protocol: http2
+edge-ip-version: "4"
+ingress:
+  - hostname: demo.example.invalid
+    service: https://proxy:8443
+    originRequest:
+      originServerName: proxy.internal
+      httpHostHeader: demo.example.invalid
+      caPool: /run/secrets/origin.ca
+      noTLSVerify: false
+      http2Origin: false
+      access:
+        required: true
+        teamName: REPLACE_TEAM
+        audTag: [REPLACE_APPLICATION_AUD]
+  - service: http_status:404

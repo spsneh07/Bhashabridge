@@ -1,0 +1,9 @@
+# One immutable, previously accepted restricted pair. Supply secrets separately.
+RELEASE=
+WEB_DIGEST=
+API_DIGEST=
+NGINX_DIGEST=
+TUNNEL_DIGEST=
+NODE_DIGEST=
+PYTHON_DIGEST=
+# Record config revision, CA/key version references, acceptance date and approver here.

@@ -605,3 +605,7 @@ Independent Phase 5G.2D acceptance recorded at **`d12c36c`** (`feat/production-r
 - **Verified evidence:** **4/4** web/API mode matrix; **HMAC / freshness / route isolation** passed; **25 distinct challenges** verified.
 - **Deferred:** `P3` challenge reuse hardening.
 - **Gate status:** **Infrastructure preparation — `GO`**; **Ingress — `NO-GO`**; hosting blockers, coordinated web/API upgrade & rollback requirements, `BUG-004`, educator sign-off, and existing live QA gates remain open. See [RESTRICTED_STAGING.md](RESTRICTED_STAGING.md).
+
+## 2026-12-28 Phase 5G.3B offline implementation
+
+Added single-VM deployment templates, pair and ingress checks. Local production web build and lint passed, mode matrix 4/4, Playwright offline and restricted suites 8/8 including 12 fixtures and route denials. Initial pytest inherited restricted settings and hit temp permissions. Clean test environment with unique workspace basetemp passed 1,316 tests. Disposable TLS API returned web readiness 503 untrusted and 200 trusted. Node route/framing/subject checks, synthetic pair mismatch and Compose config/missing gateway checks passed. Disposable Docker internal network had no default route. Only postgres:17 was cached. No image builds, real proxy/Access, VM firewall, load, hosted operations or rollback rehearsal. Ingress NO-GO. See RESTRICTED_STAGING.md and BUGS.md.

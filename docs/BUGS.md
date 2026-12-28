@@ -341,3 +341,7 @@ Independent Phase 5G.2D review accepted **`d12c36c`** (`feat/production-readines
 - **Closed locally:** `G1-01`, `G1-03`, and `G1-10` (4/4 mode matrix, HMAC/freshness/route isolation passed, 25 distinct readiness challenges).
 - **Deferred (non-blocking):** `P3` challenge reuse hardening.
 - **Gate status:** **Infrastructure preparation — `GO`**; **Ingress / public access — `NO-GO`** (retaining hosting blockers, coordinated web/API upgrade & rollback requirements, and existing live QA / educator sign-off / `BUG-004` gates).
+
+## 5G.3B platform acceptance remains open
+
+Ingress NO-GO. Missing local image cache prevented container build and actual Nginx/njs, tunnel and Linux firewall rehearsal. Require verified identity and IP replacement, raw framing and header rejection, absolute deadline, concurrency/load, egress counters, log redaction and paired rollback evidence per RESTRICTED_STAGING.md. BUG-004 remains open.

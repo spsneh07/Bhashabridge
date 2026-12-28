@@ -680,6 +680,15 @@ Independent acceptance recorded at **`92e685f55c96f0454b8a9e4dc34dcee7ac68bf08`*
 - Added `clickAndWaitEval()` fail-fast response handler in `scripts/qa_browser.mjs` across `stage2c`, `physics`, and `chemistry` browser runners (aborts immediately on terminal `>=400` without logging raw bodies).
 - **Verified offline:** `248/248` targeted pytest passes + `node --check` `0,0,0,0`. **`B1` / `C1` / `C4` — `GO`** for individually authorized single-process live QA; **`BUG-004` remains OPEN**.
 
+## Dec 28 — Phase 5F.6B.3 Acceptance & Phase 5F.6B.4 `B1` Live Run (`6ce4e56e`)
+
+- **5F.6B.3 Independent Acceptance (`d070137`):** **`GO`** for individually authorized `B1`/`C1`/`C4` live QA. Deferred P3: `failPromise.catch(() => {})` in `clickAndWaitEval()`.
+- **5F.6B.4 `B1` (`math-hinglish`, `gemini-3.5-flash-lite`, `6ce4e56e957c489e9c9d9ffd575574cd`):** **`FAIL`** at **`lesson/Plan` (`stage=persona`)** — **`5F.6B.2` `S1` merge resolved the baseline `unsupported_rule` failure!**
+  - **Baseline succeeded (0 retries):** `questions` 3/3 `HTTP 200`, `bridgecheck` 2/2 `HTTP 200` → **`concept=0` (`0/2`), `terminology=0` (`0/2`), `POSSIBLE_MIXED_GAP`, `recommended="both"`, `available=true`**.
+  - **Stopped at `lesson/Plan`:** `HTTP 200` (`488 in / 117 out`) rejected by **`HTTP 502` `semantic_rejection`** (`stage=persona`).
+  - **Totals:** `6/6` `HTTP 200` generations + `6/6` `countTokens`, **`3,473` in / `405` out tokens**, **`15,467 ms` provider latency**, **`$0.0454656` reserved** (under `$0.1212416` ceiling), `346.3 s` remaining on `480 s` deadline. Ports closed, secrets cleared.
+- **Status:** **`A1` — `PASS`**; **`B1` full — `FAIL`** (`teaching.py` `Plan` rejection to inspect); **`C1`/`C4` — `GO`** pending individual owner authorization; **`BUG-004` — `OPEN`**.
+
 ## Phase 5G.4 closed | Private Azure host only
 
 Owner-reported Azure results reviewed against 469fa43bff6edd2c693800376f203f4c0ae16538. The private B2ls_v2 VM runs Ubuntu 24.04.5, kernel 7.0.0-1027-azure, Docker 29.10.2 and Compose 5.8.1. No public IP. Effective NSG priority 100 denies all inbound traffic. Outbound connectivity and Azure Agent remained available. Host addresses, account identifiers and credentials are omitted.

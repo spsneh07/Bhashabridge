@@ -453,6 +453,21 @@ Independent acceptance recorded at **`92e685f55c96f0454b8a9e4dc34dcee7ac68bf08`*
 - **Verification:** `248/248` targeted tests passed (`test_phase5f6b2_grounding.py`, `test_qa_budget.py`, `test_qa_counter.py`, `test_grounding_contract.py`), `node --check` exit `0` on all 4 JS scripts.
 - **Remaining uncertainty:** Exact raw JSON returned by `gemini-3.5-flash-lite` on `0372ca82` was never stored; live `B1` confirmation is still required. `BUG-004` remains **OPEN**.
 
+## Phase 5F.6B.3 — Independent Semantic Grounding Acceptance (`d070137`)
+
+- **Verdict:** **`GO`** for individually authorized `B1` / `C1` / `C4` live QA (no P0/P1/P2 defects; verbatim `MATH` `S1` merge, `source_quote` provenance, non-verbatim `ohms_law`/`limiting_reactant` separation, and `clickAndWaitEval()` probes all passed with `listeners_left=0`).
+- **Deferred (P3, non-blocking):** Add `failPromise.catch(() => {})` in `clickAndWaitEval()` before `clickFn()` to eliminate a theoretical unhandled-rejection edge case if `clickFn()` itself throws after a `>=400` response.
+
+## Phase 5F.6B.4 — Fresh Authorized `B1` Live Run (`6ce4e56e957c489e9c9d9ffd575574cd`)
+
+- **Result:** **`FAIL`** at **`lesson/Plan` (`stage=persona`)** — **baseline `questions` + `bridgecheck` passed 5/5 `HTTP 200` with 0 retries after the `5F.6B.2` `S1` merge!**
+  - **Baseline diagnosis (matched expected):** **`concept=0` (`0/2`), `terminology=0` (`0/2`), `POSSIBLE_MIXED_GAP`, `recommended="both"`, `available=true`**.
+  - **Failure:** `lesson` `Plan` (`e8a2c953a612e6202b0db943:1`) returned `HTTP 200` (`1,984 ms`, `488 in / 117 out`) → rejected with **`HTTP 502` `category=semantic_rejection`** (`stage=persona`, `teaching.py`). No `acceptance.json`, no BridgeBack/Insights.
+- **Calls (within `16/16` cap):** **`6` generations** (**6/6 `HTTP 200`, 0 retries**) + **`6` `countTokens`** (`HTTP 200` × 6).
+- **Tokens & Cost:** **`3,473` input / `405` output** (`thinking_tokens=null`). Summed provider latency: **`15,467 ms`** (`346,264 ms` remaining on `480 s` deadline). Reserved cost: **`45,465,600` nUSD (`$0.0454656`)** under `$0.1212416` ceiling.
+- **Cleanup verified:** Ports `18001`/`13000` closed, temporary secrets cleared, zero restarts/manual retries.
+- **Gate status:** **`A1` — `PASS`** (`70e20a5b...`); **`B1` baseline — confirmed live (`0/0 POSSIBLE_MIXED_GAP`)**, **`B1` full journey — `FAIL`** at `lesson/Plan` `semantic_rejection`; **`BUG-004` — `OPEN`** (0 transport errors on this run); **`C1`/`C4` — `GO`** pending individual owner authorization.
+
 ## Phase 5G.4 disposition and 5G.5A gates
 
 **Closed for the empty private host.** Owner verified inbound denial, persistent bridge filtering, policy integrity and guard-before-Docker ordering. Synthetic IPv4 denials passed 72/72 before and 72/72 after reboot. Script 03 cleanup diagnostics were redundant deletion attempts. Final checks passed. See [progress](PROGRESS.md). The timer was canceled after persistence. Recovery and paired release rollback still need rehearsal.

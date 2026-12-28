@@ -799,6 +799,11 @@ def _osmosis_application(pair: Pair) -> str:
                        rf"{scenario.concentrations[label]}\s*(?:%|percent\b)")
             if not re.search(binding, text):
                 raise Problem(422, "Gradient label and concentration mismatch", kind=FailureKind.SEMANTIC)
+    return _osmosis_prompt(scenario)
+
+
+def _osmosis_prompt(scenario: Gradient) -> str:
+    vals = list(scenario.concentrations.values())
     givens = " and ".join(f"{_display_side(label)} ({pct}% sugar)" for label, pct in scenario.concentrations.items())
     question = ("Which way is the net flow of water and why?" if vals[0] % 2
                 else "In which direction will water move overall, and why?")
@@ -1318,11 +1323,37 @@ def _motion_application(pair: Pair) -> str:
         result = re.fullmatch(rf"(?:{prefix}\s*)?([+-]?\d+)\s*{units}(?: at {t} (?:s|seconds?))?\.?", key)
         if not result or int(result[1]) != velocity:
             raise Problem(422, "Motion key does not match calculated velocity", kind=FailureKind.SEMANTIC)
+    return _motion_prompt(s)
+
+
+def _motion_prompt(s: Motion) -> str:
+    _, t, _, _, _, equation_text, _, _, _ = _motion_metrics(s)
     if t % 2:
         return (f"A cart moves along a line. Its position in metres is {equation_text}, with t in seconds. "
                 f"What is its instantaneous velocity at {t} seconds and why?")
     return (f"A robot travels along a track. Its position in metres is {equation_text}, with t in seconds. "
             f"At {t} seconds, what velocity should its sensor show at that instant, and why?")
+
+
+def build_supported_pair(adapter: ConceptAdapter, scenario: Gradient | Motion, answer: str,
+                         *, transfer: bool) -> Pair:
+    base = adapter.build_predefined_pair()
+    if isinstance(scenario, Gradient):
+        application = _osmosis_prompt(scenario)
+        stem = ("Which process moves water through a selective membrane toward the more concentrated sugar solution?"
+                if transfer else
+                "Which term describes net water movement across a selectively permeable membrane due to a solute gradient?")
+        options = ["evaporation", "filtration"]
+    else:
+        application = _motion_prompt(scenario)
+        stem = ("Which term describes the slope of the tangent to a position-time graph at a given instant?"
+                if transfer else
+                "Which term names the instantaneous rate of change of position with respect to time?")
+        options = ["integral", "mean"]
+    options.insert(int(scenario_fingerprint(scenario), 16) % 3, base.term)
+    choices = " ".join(f"{label}) {option}" for label, option in zip("ABC", options))
+    return Pair.model_validate(dict(base.model_dump(), scenario=scenario, application=application,
+                                    expected_application=answer, terminology=f"{stem} {choices}"))
 
 
 def _derivative_canonical_expected(scenario: Motion) -> str | None:

@@ -28,6 +28,9 @@ from app.questions import (
 from app.storage import decode, encode
 from app.workflow import Memory, Session, State, transition
 
+PASTED_OSMOSIS = DEMOS["osmosis"].model_copy(update={"origin": "pasted"})
+PASTED_DERIVATIVE = DEMOS["derivative"].model_copy(update={"origin": "pasted"})
+
 
 class ScriptedAI:
     """Deterministic fake Gemini client. Never makes network calls."""
@@ -139,7 +142,7 @@ def _bio_for_sampled(exclude=(), *, app_text=None, term_q=None, expected=None):
 def test_fresh_generation_succeeds_with_grounding_review():
     cand = _bio_for_sampled()
     ai = ScriptedAI([cand, _OK_REVIEW])
-    pair = generate_fresh(DEMOS["osmosis"], "osmosis", 1, ai)
+    pair = generate_fresh(PASTED_OSMOSIS, "osmosis", 1, ai)
     assert isinstance(pair.scenario, Gradient)
     assert pair.scenario.model_dump() == cand["scenario"]
     assert pair.excerpt_id == DEMOS["osmosis"].pages[0].excerpt_id
@@ -188,7 +191,7 @@ def test_fresh_generation_rejects_duplicate_and_retries_bounded():
     fresh = _bio_for_sampled(excl)
     ai = ScriptedAI([dup, fresh, _OK_REVIEW])
     pair = generate_fresh(
-        DEMOS["osmosis"],
+        PASTED_OSMOSIS,
         "osmosis",
         1,
         ai,
@@ -201,7 +204,7 @@ def test_fresh_generation_rejects_duplicate_and_retries_bounded():
     exhausted = ScriptedAI([dup, dup])
     with pytest.raises(Problem) as exc:
         generate_fresh(
-            DEMOS["osmosis"],
+            PASTED_OSMOSIS,
             "osmosis",
             1,
             exhausted,
@@ -249,7 +252,7 @@ def test_grounding_review_rejection_raises_explicit_error():
     cand = _bio_for_sampled()
     ai = ScriptedAI([cand, _BAD_REVIEW, cand, _BAD_REVIEW])
     with pytest.raises(Problem) as exc:
-        generate_fresh(DEMOS["osmosis"], "osmosis", 1, ai)
+        generate_fresh(PASTED_OSMOSIS, "osmosis", 1, ai)
     assert exc.value.status == 422
     assert "uncertain" in exc.value.detail.lower()
 
@@ -260,7 +263,7 @@ def test_fresh_transfer_guarantees_independent_scenario_and_source_trace():
     distinct = _bio_for_sampled({scenario_fingerprint(baseline.scenario)})
     ai = ScriptedAI([same_as_base, distinct, _OK_REVIEW])
 
-    child = generate_fresh_transfer(baseline, DEMOS["osmosis"], 1, ai)
+    child = generate_fresh_transfer(baseline, PASTED_OSMOSIS, 1, ai)
     assert child.scenario != baseline.scenario
     assert child.excerpt_id == baseline.excerpt_id
     assert child.quote == baseline.quote
@@ -274,7 +277,7 @@ def test_workspace_attach_fresh_is_stable_on_resume(monkeypatch):
     monkeypatch.delenv("BRIDGE_GATEWAY_TOKEN", raising=False)
     monkeypatch.setenv("BRIDGE_GATEWAY_TOKEN", "x" * 32)
     cand = _bio_for_sampled()
-    fake_ai = ScriptedAI([cand, _OK_REVIEW])
+    fake_ai = ScriptedAI([_OK_REVIEW])
     monkeypatch.setattr(routes, "Gemini", lambda: fake_ai)
 
     client = TestClient(app)
@@ -297,7 +300,7 @@ def test_workspace_attach_fresh_is_stable_on_resume(monkeypatch):
     assert first["question"] == second["question"]
     for pct in cand["scenario"]["concentrations"].values():
         assert f"{pct}%" in first["question"]
-    assert len(fake_ai.prompts) == 2  # Never regenerated on refresh/resume
+    assert [p[2] for p in fake_ai.prompts] == ["Review"]  # Never regenerated on refresh/resume
 
 
 def test_legacy_persisted_session_without_seen_fields_decodes():
@@ -357,14 +360,14 @@ def test_bug009_retries_malformed_stem_and_fails_explicitly_when_exhausted():
     good = _math_pair(a=m.a, b=m.b, c=m.c, seconds=m.seconds, app_text=app_txt)
 
     ai = ScriptedAI([bad, good, _OK_REVIEW])
-    pair = generate_fresh(DEMOS["derivative"], "derivative", 1, ai)
+    pair = generate_fresh(PASTED_DERIVATIVE, "derivative", 1, ai)
     assert "..." not in pair.terminology
     assert len(ai.prompts) == 3
     assert "Which ...?" not in ai.prompts[0][0]
 
     exhausted = ScriptedAI([bad, bad])
     with pytest.raises(Problem) as exc:
-        generate_fresh(DEMOS["derivative"], "derivative", 1, exhausted)
+        generate_fresh(PASTED_DERIVATIVE, "derivative", 1, exhausted)
     assert exc.value.status == 422
 
 

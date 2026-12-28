@@ -60,6 +60,7 @@ class Session:
     seen_signatures: list[str] = field(default_factory=list)
     seen_scenarios: list[str] = field(default_factory=list)
     fresh_demo: bool | None = None  # Older snapshots rely on the original source and history checks.
+    construction: str | None = None
 
 
 class Store(Protocol):

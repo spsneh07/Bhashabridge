@@ -25,6 +25,7 @@ from .questions import (
     generate_fresh,
     scenario_fingerprint,
     scenario_signature,
+    supported_demo,
 )
 from .storage import configured_store
 from .teaching import Choice, Format
@@ -288,6 +289,7 @@ def attach(data: Selection, x_workspace_key: str = Header()):
             True,
             language=language,
             generated=generated,
+            construction="deterministic" if use_fresh and supported_demo(doc, concept) else None,
             fresh_demo=use_fresh and doc == demo_match,
             calls=ai.calls,
             seen_signatures=seen_sigs,
@@ -338,7 +340,7 @@ def questions(data: Selection, x_material_key: str = Header()):
     if data.fresh:
         pair = generate_fresh(doc, data.concept, data.page, ai)
         generated = True
-        mode = "gemini-fresh"
+        mode = "deterministic" if supported_demo(doc, data.concept) else "gemini-fresh"
     else:
         pair = generate(doc, data.concept, data.page, ai)
         demo_match = _active_or_candidate_demo(data.concept)
@@ -346,19 +348,19 @@ def questions(data: Selection, x_material_key: str = Header()):
         mode = "gemini" if generated else "predefined"
     demo_match = _active_or_candidate_demo(data.concept)
     fresh_demo = bool(data.fresh) and doc == demo_match
-    return dict(pair_key=store.put("pair", (pair, generated, fresh_demo)),
+    return dict(pair_key=store.put("pair", (pair, generated, fresh_demo, mode)),
                 generation=mode, usage=ai.calls)
 
 
 @router.post("/sessions")
 def create(data: Start, x_pair_key: str = Header()):
-    pair, generated, fresh_demo = store.get("pair", x_pair_key)
+    pair, generated, fresh_demo, mode = store.get("pair", x_pair_key)
     if generated and data.mode == "mock":
         raise Problem(422, "Uploaded questions require live evidence extraction")
     ai = Gemini() if generated else None
     translated = localize(pair, data.language, ai)
     session = Session(translated, data.mode == "gemini", language=data.language, generated=generated,
-                      fresh_demo=fresh_demo,
+                      construction=mode if mode == "deterministic" else None, fresh_demo=fresh_demo,
                       seen_signatures=append_signature([], scenario_signature(pair)) if generated else [],
                       seen_scenarios=append_signature([], scenario_fingerprint(pair.scenario)) if generated else [],
                       calls=ai.calls if ai else [])

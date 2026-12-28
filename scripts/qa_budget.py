@@ -29,8 +29,8 @@ class Case:
 
 
 CASES = {
-    "A1": Case("bio-hi", "osmosis", "hi", 6, 8),
-    "B1": Case("math-hinglish", "derivative", "hinglish", 13, 16, CANDIDATE),
+    "A1": Case("bio-hi", "osmosis", "hi", 5, 8),
+    "B1": Case("math-hinglish", "derivative", "hinglish", 11, 16, CANDIDATE),
     "C1": Case("en-voltage", "ohms_law", "en", 8, 10),
     "C2": Case("hi-current", "ohms_law", "hi", 11, 13),
     "C3": Case("hinglish-resistance", "ohms_law", "hinglish", 11, 13),
@@ -125,7 +125,25 @@ class Run:
             axes = [(op, axis) for op, axis in good if axis != "none"]
             self.require([pair for i, pair in enumerate(axes) if i == 0 or pair != axes[i-1]] ==
                          [(op, axis) for op in phases for axis in ("application", "terminology")])
-            generation = 2 if self.case.language == "en" else 3 if self.key.startswith("C") else 4
+            generation = 2 if self.case.language == "en" else 3
+            if self.key in ("A1", "B1"):
+                stages = [(e["operation"], e["axis"], e.get("schema")) for e in self.events
+                          if e["upstream_status"] == 200]
+                expected_stages = []
+                for phase in phases:
+                    if phase == "bridgeback":
+                        expected_stages.append(("lesson", "none", "Plan"))
+                    operation = "questions" if phase == "bridgecheck" else "other"
+                    expected_stages.extend((operation, "none", schema)
+                                           for schema in ("Review", "Translation", "Review"))
+                    expected_stages.extend([(phase, "application", "Semantics"),
+                                            (phase, "terminology", "Recognition")])
+                # A span repair must immediately follow the corresponding diagnosis.
+                for i, (op, axis, schema) in enumerate(stages):
+                    if schema == "SpanRepair":
+                        self.require(i > 0 and stages[i-1][:2] == (op, axis)
+                                     and stages[i-1][2] in ("Semantics", "Recognition"))
+                self.require([stage for stage in stages if stage[2] != "SpanRepair"] == expected_stages)
             self.require(good[:generation] == [("questions", "none")] * generation
                          and good[-1] == axes[-1])
             if self.key != "A1":

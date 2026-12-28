@@ -515,3 +515,11 @@ Independent acceptance recorded at **`e04071d`** (`feat/production-readiness`):
 - **Unicode distractor P1:** **CLOSED** (`NFKC` normalization in `questions.py` `_term_key()`, `26/26` passed in `tests/test_grounding_contract.py`).
 - **Retained P2:** Physics/Chemistry browser serializer `comparison` allowlist prior to candidate live QA.
 - **Current gate status:** **`A1` — `CONDITIONAL GO`** (single supervised process, verified billing, clean loopback); **`BUG-004` — `OPEN`**; **Production expansion — `NO-GO`**.
+
+## Phase 5F.5A - Deterministic supported assessments
+
+Fresh Osmosis and Derivative demos and BridgeBack now use canonical adapter applications, exact page grounding and fingerprint-based A/B/C placement. Construction provenance is separate from live review and evidence calls. A1 now expects 5 successful calls and B1 expects 11. Original caps remain 8 and 16 respectively.
+
+Focused offline pytest run passed 567 tests, including 32 scenarios, raw and canonical leakage, negative review, three languages, provenance, QA rejection cases, ownership and candidate routing. Six SDK boundary simulations were excluded to avoid token-count requests. One Starlette TestClient deprecation warning. Both local Chromium mock journeys passed with complete Insights. Biology Hindi scored 2/0 then 2/2 (5 calls through diagnosis, 10 total). Mathematics Hinglish scored 0/0 then 2/2 (11 total). These are synthetic checks only.
+
+No live calls, token counting, hosted writes or full regression. Independent acceptance and separately authorized bounded A1 remain pending. BUG-004 and educator review remain open. Production expansion stays NO-GO.

@@ -31,6 +31,9 @@ async def bounded_request(ai, **kwargs):
     if run is None or not safe_environment():
         raise StopRun()
     event = run.reserve(kwargs["model"], ai.trace.operation, ai.axis)
+    if run.key in ("A1", "B1"):
+        title = (kwargs["config"].response_json_schema or {}).get("title")
+        event["schema"] = title if title in ("Review", "Translation", "Semantics", "Recognition", "Plan", "SpanRepair") else None
     started = monotonic()
     event.update(count_status=None, upstream_status=None)
     transient = False
@@ -138,6 +141,8 @@ def accept(request: Request, run_id: str, count: int, scores: list[tuple[int, in
             attempts = [s, s.transfer]
             if run.key == "B1":
                 run.require(insights(s).baseline.misconception == "distance_as_speed")
+        if run.key in ("A1", "B1"):
+            run.require(all(a.construction == "deterministic" for a in attempts))
         run.require(all(a.finding.provider == run.case.model for a in attempts))
         run.require(scores == [(a.finding.concept.score, a.finding.terminology.score,
                                 a.finding.outcome) for a in attempts])

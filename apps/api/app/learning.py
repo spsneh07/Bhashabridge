@@ -11,6 +11,7 @@ from .questions import (
     generate_fresh_transfer,
     scenario_fingerprint,
     scenario_signature,
+    supported_demo,
 )
 from .teaching import Choice, Format, is_supported_demo, lesson, verified_pack
 from .workflow import Session, State, transition, view
@@ -170,6 +171,7 @@ def bridge(s, action, answer=""):
                 s.live,
                 language=s.language,
                 generated=True,
+                construction="deterministic" if supported_demo(adapter.document, fresh_pair.concept) else None,
                 calls=list(ai.calls),
                 seen_signatures=list(seen_sigs),
                 seen_scenarios=list(seen_scens),

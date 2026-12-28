@@ -58,7 +58,7 @@ def test_raw_key_never_masked(key, monkeypatch):
     monkeypatch.setattr(adapters, "_MOTION_TUPLES", ((2, 0, 3, 3),))
     ai = DynamicMathAI(lambda v, t: key)
     with pytest.raises(Problem):
-        generate_fresh(DEMOS["derivative"], "derivative", 1, ai)
+        generate_fresh(DEMOS["derivative"].model_copy(update={"origin": "pasted"}), "derivative", 1, ai)
     assert all(schema != "Review" for _, _, schema in ai.prompts)
 
 
@@ -77,7 +77,7 @@ def test_valid_motion(a, b, c, eq, v):
 @pytest.mark.parametrize("concept,cursor", [("osmosis", "_OSMOSIS_CURSOR"), ("derivative", "_MOTION_CURSOR")])
 def test_rendered_question_review_and_localization(concept, cursor, monkeypatch):
     monkeypatch.setattr(adapters, cursor, 0)
-    doc = DEMOS[concept]
+    doc = DEMOS[concept].model_copy(update={"origin": "pasted"})
     applications = set()
 
     def candidate(payload, attempt):

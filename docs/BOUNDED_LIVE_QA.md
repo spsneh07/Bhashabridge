@@ -10,7 +10,7 @@ python scripts/instrumented_live_api.py
 ```
 
 The first and third commands print the plan. The second rehearses the two original
-full synthetic journeys (25 mock calls). The live control A1 stops after BridgeCheck.
+full synthetic journeys (21 mock calls). The live control A1 stops after BridgeCheck.
 For offline Chromium use `scripts/mock_qa_api.py` with the same loopback setup below
 and omit the browser live arguments. Mock summaries carry `MOCK_PASS` or `FAIL`.
 
@@ -18,8 +18,8 @@ and omit the browser live arguments. Mock summaries carry `MOCK_PASS` or `FAIL`.
 
 | Case | Browser script prefix | Mode | Baseline concept/term | Expected generations | Generation cap | Seconds |
 |---|---|---|---|---:|---:|---:|
-| A1 | stage2c | bio-hi | 2/0 | 6 | 8 | 240 |
-| B1 | stage2c | math-hinglish | 0/0 | 13 | 16 | 480 |
+| A1 | stage2c | bio-hi | 2/0 | 5 | 8 | 240 |
+| B1 | stage2c | math-hinglish | 0/0 | 11 | 16 | 480 |
 | C1 | physics | en-voltage | 2/0 | 8 | 10 | 480 |
 | C2 | physics | hi-current | 0/2 | 11 | 13 | 480 |
 | C3 | physics | hinglish-resistance | 0/0 | 11 | 13 | 480 |
@@ -32,6 +32,18 @@ B1 requires distance_as_speed. B1 and C require complete Insights and a distinct
 2/2 transfer. The QA launcher seeds local candidate scenario cursors before starting
 a single worker. It never enables an adapter. No mock scenario endpoint is needed live.
 
+## Supported case evidence (5F.5A)
+
+A1 and B1 require deterministic construction provenance on each assessed session. Local construction consumes no provider request. Record only allowlisted response schema names from actual requests. A1 requires five successful operations in order.
+
+1. Independent question review (`Review`)
+2. Application localization (`Translation`)
+3. Localization review (`Review`)
+4. Application evidence (`Semantics`)
+5. Terminology evidence (`Recognition`)
+
+B1 adds a lesson plan and the same five operations for BridgeBack, for eleven nominal successes. Existing span repair must immediately follow the corresponding evidence request. Transport attempts and repairs still consume the original budget. A missing review, wrong schema, mock provider, mismatched model, missing provenance or wrong score cannot pass. The C cases retain their previous requirements.
+
 ## Bounds and prerequisites
 
 - Get explicit owner authorization for the named case, model, synthetic inputs,
@@ -43,7 +55,7 @@ a single worker. It never enables an adapter. No mock scenario endpoint is neede
   Over-limit, missing or rejected counts block generation. No reservation is refunded.
   Each transport retry, regeneration, review, translation or repair consumes a new slot.
 - Each case permits at most its cap in count requests and again in generations.
-  One pass through the table permits 79 expected generations, at most 96 generations
+  One pass through the table permits 76 expected generations, at most 96 generations
   plus 96 counts (192 HTTP requests), and 3,600 seconds summed across cases.
   No shared allowance across server restarts. A process is closed to new calls at
   its monotonic deadline. The browser uses 105-second operation waits within that limit.

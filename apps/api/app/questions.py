@@ -520,6 +520,10 @@ def _fresh_task(extra_note: str = "") -> str:
     return base + (" " + extra_note if extra_note else "")
 
 
+def supported_demo(doc: Document, concept: str) -> bool:
+    return concept in ("osmosis", "derivative") and doc == DEMOS[concept]
+
+
 def generate_fresh(
     doc: Document,
     concept: str,
@@ -529,9 +533,9 @@ def generate_fresh(
     exclude_signatures: Iterable[str] = (),
     exclude_scenarios: Iterable[str] = (),
     max_attempts: int = MAX_GENERATION_ATTEMPTS,
-    extra_instruction: str = "",
+    transfer: bool = False,
 ) -> Pair:
-    """Generate a fresh, validated, source-grounded, non-duplicate Pair via live AI.
+    """Generate a fresh, validated, source-grounded, non-duplicate Pair with independent live review.
 
     Never falls back silently to predefined/synthetic scenarios on failure.
     """
@@ -552,7 +556,8 @@ def generate_fresh(
 
     seen_sigs = set(exclude_signatures)
     seen_scens = set(exclude_scenarios)
-    from .adapters import adapter_for_scenario, get_adapter
+    from .adapters import adapter_for_scenario, build_supported_pair, get_adapter
+    deterministic = supported_demo(doc, concept)
     concept_adapter = get_adapter(concept)
     required_scenario = (
         concept_adapter.sample_scenario(seen_scens, advance=True)
@@ -567,47 +572,56 @@ def generate_fresh(
     if concept_adapter and (not isinstance(required_scenario, concept_adapter.scenario_type)
                             or not authoritative_answer or required_scenario.prediction() in (None, "none")):
         raise Problem(422, "Scenario lacks a verified solution", kind=FailureKind.SEMANTIC)
-    scoped_pair = create_model(
-        "SelectedPair",
-        __base__=Pair,
-        concept=(Literal[concept], ...),
-        excerpt_id=(Literal[page.excerpt_id], ...),
-    )
+    if deterministic:
+        if concept_adapter is None:
+            raise Problem(422, "Unsupported scenario", kind=FailureKind.SEMANTIC)
+        pair = build_supported_pair(concept_adapter, required_scenario, authoritative_answer, transfer=transfer)
+    else:
+        scoped_pair = create_model(
+            "SelectedPair",
+            __base__=Pair,
+            concept=(Literal[concept], ...),
+            excerpt_id=(Literal[page.excerpt_id], ...),
+        )
 
     trace = current_trace.get() or getattr(ai, "trace", None)
     if not isinstance(trace, GenerationTrace) or not re.fullmatch(r"[0-9a-f]{24}", trace.id):
         trace = GenerationTrace("questions")
     last_error: Problem | None = None
-    for attempt in range(max(1, min(max_attempts, MAX_GENERATION_ATTEMPTS))):
+    attempts = 1 if deterministic else max(1, min(max_attempts, MAX_GENERATION_ATTEMPTS))
+    for attempt in range(attempts):
         data = {
             "concept": concept,
             "source": page.model_dump(),
             "attempt": attempt + 1,
         }
-        note_parts = []
-        if concept == "osmosis" and doc == DEMOS["osmosis"]:
-            note_parts.append("Copy the complete source.text verbatim into quote for this Biology demo.")
         if required_scenario is not None:
             data["required_scenario"] = required_scenario.model_dump()
             if authoritative_answer is not None:
                 data["authoritative_answer"] = authoritative_answer
-            note_parts.append(
-                "CRITICAL: Copy `required_scenario` EXACTLY into `scenario` without changing any "
-                "label, concentration, coefficient, condition, or time. "
-                f"{concept_adapter.generation_rules} Copy authoritative_answer exactly as expected_application. "
-                f"Use only these misconception IDs: {', '.join(concept_adapter.misconception_ids)}."
-            )
-        if extra_instruction:
-            note_parts.append(extra_instruction)
-        if seen_sigs or seen_scens:
-            note_parts.append(
-                f"Avoid repeating any of the {len(seen_sigs) + len(seen_scens)} previously used "
-                "scenario fingerprints; choose genuinely different phrasing and context."
-            )
-        if last_error is not None:
-            data["retry_reason"] = _diagnostic(last_error)[2]
-
-        pair = ai.ask(_fresh_task(" ".join(note_parts)), data, scoped_pair)
+        if not deterministic:
+            note_parts = []
+            if required_scenario is not None:
+                note_parts.append(
+                    "CRITICAL: Copy `required_scenario` EXACTLY into `scenario` without changing any "
+                    "label, concentration, coefficient, condition, or time. "
+                    f"{concept_adapter.generation_rules} Copy authoritative_answer exactly as expected_application. "
+                    f"Use only these misconception IDs: {', '.join(concept_adapter.misconception_ids)}."
+                )
+            if transfer:
+                note_parts.append(
+                    "This is a BridgeBack transfer reassessment. Create a genuinely DIFFERENT "
+                    "example with new labels, context, and quantities than the baseline prompt, "
+                    "testing the same underlying rule from source.text."
+                )
+            if seen_sigs or seen_scens:
+                note_parts.append(
+                    f"Avoid repeating any of the {len(seen_sigs) + len(seen_scens)} previously used "
+                    "scenario fingerprints; choose genuinely different phrasing and context."
+                )
+            if last_error is not None:
+                data["retry_reason"] = _diagnostic(last_error)[2]
+            pair = ai.ask(_fresh_task(" ".join(note_parts)), data, scoped_pair)
         stage = "raw_validation"
         try:
             if required_scenario is not None and pair.scenario != required_scenario:
@@ -691,11 +705,7 @@ def generate_fresh_transfer(
         exclude_signatures=sigs,
         exclude_scenarios=scens,
         max_attempts=max_attempts,
-        extra_instruction=(
-            "This is a BridgeBack transfer reassessment. Create a genuinely DIFFERENT "
-            "example with new labels, context, and quantities than the baseline prompt, "
-            "testing the same underlying rule from source.text."
-        ),
+        transfer=True,
     )
     if pair.excerpt_id != baseline.excerpt_id or pair.term.casefold() != baseline.term.casefold():
         raise Problem(

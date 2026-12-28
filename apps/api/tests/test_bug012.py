@@ -17,6 +17,8 @@ from app.questions import (
 
 _OK_REVIEW = Review(grounded=True, independent=True, safe=True)
 
+PASTED_OSMOSIS = DEMOS["osmosis"].model_copy(update={"origin": "pasted"})
+
 
 class ScenarioAwareAI:
     """Echoes data['required_scenario'] cleanly unless mutator is supplied."""
@@ -101,7 +103,7 @@ def test_sample_scenario_diversity_respects_exclusions():
 
 def test_scenario_first_generation_supplies_immutable_scenario_and_canonical_key():
     ai = ScenarioAwareAI(concept="osmosis")
-    pair = generate_fresh(DEMOS["osmosis"], "osmosis", 1, ai)
+    pair = generate_fresh(PASTED_OSMOSIS, "osmosis", 1, ai)
     req_data = ai.prompts[0][1]
     assert "required_scenario" in req_data
     assert "authoritative_answer" in req_data
@@ -119,7 +121,7 @@ def test_scenario_mutation_rejected_for_gradient_and_motion():
 
     ai_bio = ScenarioAwareAI(concept="osmosis", mutator=mutate_bio)
     with pytest.raises(Problem) as exc:
-        generate_fresh(DEMOS["osmosis"], "osmosis", 1, ai_bio)
+        generate_fresh(PASTED_OSMOSIS, "osmosis", 1, ai_bio)
     assert exc.value.status == 422
     assert "mutated" in exc.value.detail.lower()
 
@@ -129,14 +131,14 @@ def test_scenario_mutation_rejected_for_gradient_and_motion():
 
     ai_math = ScenarioAwareAI(concept="derivative", mutator=mutate_math)
     with pytest.raises(Problem) as exc:
-        generate_fresh(DEMOS["derivative"], "derivative", 1, ai_math)
+        generate_fresh(DEMOS["derivative"].model_copy(update={"origin": "pasted"}), "derivative", 1, ai_math)
     assert exc.value.status == 422
     assert "mutated" in exc.value.detail.lower()
 
 
 def test_sanitized_rejection_diagnostic_names_missing_label():
     ai = ScenarioAwareAI(concept="osmosis")
-    pair = generate_fresh(DEMOS["osmosis"], "osmosis", 1, ai)
+    pair = generate_fresh(PASTED_OSMOSIS, "osmosis", 1, ai)
     bad = pair.model_copy(update={"application": "If jar one has 2% sugar and jar two has 9% sugar, which way does water flow?"})
     with pytest.raises(Problem) as exc:
         validate_dynamic_structure(bad)
@@ -152,6 +154,8 @@ def test_transfer_generates_independent_scenario():
     assert child.scenario != base.scenario
     assert child.excerpt_id == base.excerpt_id
     assert child.term == base.term
+    assert child.terminology.split("?")[0] != base.terminology.split("?")[0]
+    assert [p[2] for p in ai_base.prompts + ai_child.prompts] == ["Review", "Review"]
 
 
 @pytest.mark.parametrize("semantic", [False, True])
@@ -173,10 +177,10 @@ def test_attach_rejections_are_ordered_and_private(monkeypatch, caplog, semantic
 
     ai = ScenarioAwareAI(mutator=mutate)
     ai.trace = GenerationTrace("questions")
-    pending = Mock(value=DEMOS["osmosis"])
+    pending = Mock(value=PASTED_OSMOSIS)
     monkeypatch.setattr(routes, "Gemini", lambda: ai)
     monkeypatch.setattr(routes.workspaces, "internal_key", lambda key: key)
-    monkeypatch.setattr(routes.workspaces, "lookup", lambda *_: {"demo": "osmosis", "language": "hi"})
+    monkeypatch.setattr(routes.workspaces, "lookup", lambda *_: {"demo": None, "language": "hi"})
     monkeypatch.setattr(routes.workspaces, "lease", lambda *a, **kw: nullcontext(pending))
     monkeypatch.setattr(routes, "localize", Mock(side_effect=AssertionError))
     with pytest.raises(Problem) as error:
@@ -200,7 +204,7 @@ def test_recovery_preserves_review_and_prompt_contract(caplog):
         return payload
 
     ai = ScenarioAwareAI(mutator=mutate)
-    pair = generate_fresh(DEMOS["osmosis"], "osmosis", 1, ai)
+    pair = generate_fresh(PASTED_OSMOSIS, "osmosis", 1, ai)
     assert pair.term == "osmosis"
     assert [p[2] for p in ai.prompts] == ["SelectedPair", "SelectedPair", "Review"]
     assert len(caplog.messages) == 1 and "rule=question_format" in caplog.messages[0]
@@ -214,7 +218,7 @@ def test_recovery_preserves_review_and_prompt_contract(caplog):
 def test_review_rejection_events(caplog):
     ai = ScenarioAwareAI(review=Review(grounded=False, independent=True, safe=True))
     with pytest.raises(Problem):
-        generate_fresh(DEMOS["osmosis"], "osmosis", 1, ai)
+        generate_fresh(PASTED_OSMOSIS, "osmosis", 1, ai)
     assert len(ai.calls) == 4
     assert len(caplog.messages) == 2
     for attempt, message in enumerate(caplog.messages, 1):
@@ -230,7 +234,7 @@ def test_unknown_detail_never_reaches_rejection_log(monkeypatch, caplog):
     monkeypatch.setattr(questions, "validate_dynamic_structure", reject)
     ai = ScenarioAwareAI()
     with pytest.raises(Problem):
-        generate_fresh(DEMOS["osmosis"], "osmosis", 1, ai)
+        generate_fresh(PASTED_OSMOSIS, "osmosis", 1, ai)
     assert "private" not in ai.prompts[1][1]["retry_reason"]
     assert len(caplog.messages) == 2
     assert "private" not in caplog.text

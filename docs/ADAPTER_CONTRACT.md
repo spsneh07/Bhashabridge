@@ -2,6 +2,14 @@
 
 Updated in Phase 5D.2B (`d9fc9b4` baseline). **Normal learner activation remains Biology (`osmosis`) and Mathematics (`derivative`) only.** Physics (`ohms_law`) and Chemistry (`limiting_reactant`) are implemented as **dev/test-only opt-in candidates** and remain fail-closed in staging/production.
 
+## Fresh supported assessments (5F.5A)
+
+Only the exact predefined Osmosis and Derivative documents use deterministic construction for fresh baseline and BridgeBack attempts. Sample a new scientific key with the existing exclusions and exhaustion rules. Reuse canonical application renderers, worked answers, aliases, rubric and misconception metadata. Ground each pair in the full matching source page. Use a separate transfer stem and place the single correct English option by scenario fingerprint. Never show terminology before application lock.
+
+Run raw checks, dynamic structure validation, canonical checks and duplicate detection before mandatory independent semantic review. A failed deterministic candidate ends the operation without regeneration or fallback. Non-English applications still require translation and review. Diagnosis, evidence, scoring and teaching retain their existing contracts.
+
+The direct questions endpoint reports `generation=deterministic`. New supported fresh sessions and their transfers persist `construction=deterministic` separately from provider call history. `generated` still selects fresh live workflows. Missing historical provenance stays unknown. Pasted text, uploads, candidate subjects and fixed offline exercises retain their prior construction paths.
+
 ## Active contract
 
 - Register through `register_adapter`. Each canonical concept owns one distinct scenario model in `Pair.scenario`. Duplicate concept IDs, overlapping model dispatch, missing scientific hooks and ambiguous misconception mappings are rejected. Planned entries grant no runtime access.

@@ -25,6 +25,8 @@ from stage1_live_qa import verify_independently  # noqa: E402
 
 _OK_REVIEW = Review(grounded=True, independent=True, safe=True)
 
+PASTED_DERIVATIVE = DEMOS["derivative"].model_copy(update={"origin": "pasted"})
+
 
 class ScriptedAI:
     def __init__(self, responses):
@@ -161,13 +163,13 @@ def test_bounded_retry_on_u0010_and_explicit_failure_on_exhaustion():
     )
     good = _math_pair(a=m.a, b=m.b, c=m.c, seconds=m.seconds)
     ai = ScriptedAI([bad.model_dump(), good.model_dump(), _OK_REVIEW])
-    result = generate_fresh(DEMOS["derivative"], "derivative", 1, ai)
+    result = generate_fresh(PASTED_DERIVATIVE, "derivative", 1, ai)
     assert "\x10" not in result.application and "t²" in result.application
     assert result.misconceptions == {"average": "Dividing position by elapsed time."}
 
     exhausted = ScriptedAI([bad.model_dump(), bad.model_dump()])
     with pytest.raises(Problem) as exc:
-        generate_fresh(DEMOS["derivative"], "derivative", 1, exhausted)
+        generate_fresh(PASTED_DERIVATIVE, "derivative", 1, exhausted)
     assert exc.value.status == 422
 
 
@@ -230,7 +232,7 @@ def test_corrupted_unicode_blocked_in_transfer_and_teaching():
     )
     ai = ScriptedAI([corrupted_transfer.model_dump(), corrupted_transfer.model_dump()])
     with pytest.raises(Problem) as exc:
-        generate_fresh_transfer(base, DEMOS["derivative"], 1, ai)
+        generate_fresh_transfer(base, PASTED_DERIVATIVE, 1, ai)
     assert exc.value.status == 422
 
     bad_pair = _math_pair(

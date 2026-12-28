@@ -22,7 +22,7 @@ def test_matrix_and_exclusive_files(tmp_path, monkeypatch):
     rows = plan().values()
     assert [sum(row[k] for row in rows) for k in
             ("expected", "cap", "max_count_requests", "reserve_nusd", "seconds")] == [
-                79, 96, 96, 530841600, 3600]
+                76, 96, 96, 530841600, 3600]
     run = Run(tmp_path, "A1")
     run.log.write_text("prior")
     monkeypatch.setattr("scripts.qa_budget.uuid4", lambda: Mock(hex=run.id))
@@ -72,13 +72,17 @@ def test_limits(tmp_path, limit):
     assert run.closed
 
 
-@pytest.mark.parametrize("defect", ["none", "mock", "truncated", "run", "count", "model", "axis", "scores"])
+@pytest.mark.parametrize("defect", ["none", "mock", "truncated", "run", "count", "model", "axis", "scores", "review", "translation", "localization_review", "diagnosis"])
 def test_acceptance(tmp_path, defect):
     run = Run(tmp_path, "A1")
-    for op, axis in [("questions", "none")] * 4 + [
+    schemas = ["Review", "Translation", "Review", "Semantics", "Recognition"]
+    for i, name in enumerate(["review", "translation", "localization_review", "diagnosis"]):
+        if defect == name:
+            schemas[i] = "SelectedPair"
+    for op, axis in [("questions", "none")] * 3 + [
             ("bridgecheck", "application"), ("bridgecheck", "terminology")]:
         event = run.reserve(run.case.model, op, axis)
-        event.update(count_status=200, upstream_status=200, counted=200, input=200, output=20,
+        event.update(schema=schemas.pop(0), count_status=200, upstream_status=200, counted=200, input=200, output=20,
                      version=run.case.model)
         if defect == "model":
             event["version"] = "offline-mock"
@@ -90,12 +94,12 @@ def test_acceptance(tmp_path, defect):
     if defect == "mock":
         run.events.clear()
     if defect == "none":
-        assert run.accept(run.id, 6, SCORES)["status"] == "PASS"
+        assert run.accept(run.id, 5, SCORES)["status"] == "PASS"
         with pytest.raises(StopRun):
-            run.accept(run.id, 6, SCORES)
+            run.accept(run.id, 5, SCORES)
     else:
         with pytest.raises(StopRun):
-            run.accept("stale" if defect == "run" else run.id, 5 if defect == "count" else 6,
+            run.accept("stale" if defect == "run" else run.id, 4 if defect == "count" else 5,
                        [] if defect == "scores" else SCORES)
         assert not (run.folder / "acceptance.json").exists()
 
@@ -163,8 +167,8 @@ def test_kill_after_terminate_timeout():
     assert [call.args for call in worker.join.call_args_list] == [(1,), (1,)]
 
 
-@pytest.mark.parametrize("case", CASES)
-def test_assessment_gate(launcher, tmp_path, case):
+@pytest.mark.parametrize("case,missing_provenance", [(key, False) for key in CASES] + [("A1", True)])
+def test_assessment_gate(launcher, tmp_path, case, missing_provenance):
     ns = launcher["accept"].__globals__
     run = ns["Run"](tmp_path, case)
     ns["run"] = run
@@ -174,8 +178,9 @@ def test_assessment_gate(launcher, tmp_path, case):
                                                baseline=SimpleNamespace(misconception="distance_as_speed"))
     calls = []
 
-    def record(operation, axis="none"):
+    def record(operation, axis="none", schema=None):
         event = run.reserve(model, operation, axis)
+        event["schema"] = {"application": "Semantics", "terminology": "Recognition"}.get(axis, schema)
         event.update(count_status=200, upstream_status=200, counted=20, input=20, output=10, version=model)
         run.finish(event)
         calls.append(dict(model=model, retries=0, provider="google-genai"))
@@ -184,11 +189,12 @@ def test_assessment_gate(launcher, tmp_path, case):
         c, t, outcome = score
         finding = SimpleNamespace(concept=SimpleNamespace(score=c), terminology=SimpleNamespace(score=t),
                                   outcome=outcome, provider=model)
-        return SimpleNamespace(live=True, generated=True, finding=finding, calls=calls.copy())
+        return SimpleNamespace(live=True, generated=True, construction="deterministic", finding=finding, calls=calls.copy())
 
-    generation = 4 if case in ("A1", "B1") else 2 if case in ("C1", "C4") else 3
-    for _ in range(generation):
-        record("questions")
+    generation = 2 if case in ("C1", "C4") else 3
+    schemas = ["Review", "Translation", "Review"][:generation]
+    for schema in schemas:
+        record("questions", schema=schema)
     record("bridgecheck", "application")
     record("bridgecheck", "terminology")
     scores = [SCORES[0] if case in ("A1", "C1", "C4") else
@@ -200,9 +206,9 @@ def test_assessment_gate(launcher, tmp_path, case):
     session.state, session.transfer = ns["State"].DIAGNOSIS_READY, None
     if case != "A1":
         if not scores[0][0]:
-            record("lesson")
-        for _ in range(generation):
-            record("other")
+            record("lesson", schema="Plan")
+        for schema in schemas:
+            record("other", schema=schema)
         session.calls = calls.copy()
         calls = calls[-generation:]
         record("bridgeback", "application")
@@ -210,7 +216,13 @@ def test_assessment_gate(launcher, tmp_path, case):
         scores.append((2, 2, "UNDERSTANDING_DEMONSTRATED"))
         session.transfer = attempt(scores[1])
     ns["session"] = lambda: session
-    assert launcher["accept"](None, run.id, run.case.expected, scores)["status"] == "PASS"
+    if missing_provenance:
+        session.construction = None
+        with pytest.raises(ns["HTTPException"]) as error:
+            launcher["accept"](None, run.id, run.case.expected, scores)
+        assert error.value.status_code == 409 and run.closed
+    else:
+        assert launcher["accept"](None, run.id, run.case.expected, scores)["status"] == "PASS"
 
 
 def test_no_authorization_defaults_to_dry_run(monkeypatch):

@@ -8,6 +8,8 @@ from app.questions import Review, RUBRIC, generate_fresh
 
 _OK_REVIEW = Review(grounded=True, independent=True, safe=True)
 
+PASTED_DERIVATIVE = DEMOS["derivative"].model_copy(update={"origin": "pasted"})
+
 
 class DynamicMathAI:
     def __init__(self, expected_builder, review=_OK_REVIEW):
@@ -47,14 +49,14 @@ class DynamicMathAI:
 
 def test_fresh_task_explicitly_requests_velocity_units():
     ai = DynamicMathAI(lambda vel, t: f"Derivative gives {vel} m/s at {t} s.")
-    generate_fresh(DEMOS["derivative"], "derivative", 1, ai)
+    generate_fresh(PASTED_DERIVATIVE, "derivative", 1, ai)
     assert "m/s" in ai.prompts[0][0]
 
 
 def test_missing_units_rejected_before_review():
     ai = DynamicMathAI(lambda vel, t: f"Derivative gives {vel} at {t} s.")
     with pytest.raises(Problem, match="Missing velocity units"):
-        generate_fresh(DEMOS["derivative"], "derivative", 1, ai)
+        generate_fresh(PASTED_DERIVATIVE, "derivative", 1, ai)
     assert all(schema != "Review" for _, _, schema in ai.prompts)
 
 
@@ -62,7 +64,7 @@ def test_missing_units_rejected_before_review():
 def test_incorrect_velocity_units_still_rejected(bad_unit):
     ai = DynamicMathAI(lambda vel, t: f"Derivative gives {vel} {bad_unit} at {t} s.")
     with pytest.raises(Problem) as exc:
-        generate_fresh(DEMOS["derivative"], "derivative", 1, ai)
+        generate_fresh(PASTED_DERIVATIVE, "derivative", 1, ai)
     assert exc.value.status == 422
     assert "incorrect velocity units" in exc.value.detail.lower()
 
@@ -70,7 +72,7 @@ def test_incorrect_velocity_units_still_rejected(bad_unit):
 def test_wrong_velocity_still_rejected():
     ai = DynamicMathAI(lambda vel, t: f"Derivative gives {vel + 7} m/s at {t} s.")
     with pytest.raises(Problem) as exc:
-        generate_fresh(DEMOS["derivative"], "derivative", 1, ai)
+        generate_fresh(PASTED_DERIVATIVE, "derivative", 1, ai)
     assert exc.value.status == 422
     assert "calculated velocity" in exc.value.detail.lower()
 
@@ -80,7 +82,7 @@ def test_negative_velocity_with_raw_units_canonicalizes_correctly(monkeypatch):
     monkeypatch.setattr(_adapters, "_MOTION_TUPLES", ((-1, 2, 0, 4),))
     monkeypatch.setattr(_adapters, "_MOTION_CURSOR", 0)
     ai = DynamicMathAI(lambda vel, t: f"Slope at {t} s gives {vel} m/s".replace("-", "−"))
-    pair = generate_fresh(DEMOS["derivative"], "derivative", 1, ai)
+    pair = generate_fresh(PASTED_DERIVATIVE, "derivative", 1, ai)
     assert int(pair.scenario.prediction()) == -6
     assert "-6 m/s" in pair.expected_application
 

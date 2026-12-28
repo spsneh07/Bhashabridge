@@ -191,11 +191,12 @@ def test_dynamic_bridgeback_and_insights_complete_journey(monkeypatch):
     g = get_adapter("osmosis").sample_scenario(set(s.seen_scenarios))
     (l1, c1), (l2, c2) = list(g.concentrations.items())
     transfer_pair = _bio_pair(c_a=c1, c_b=c2, l1=l1, l2=l2)
-    fake_ai = ScriptedAI([transfer_pair.model_dump(), _OK_REVIEW])
+    fake_ai = ScriptedAI([_OK_REVIEW])
     monkeypatch.setattr(learning, "Gemini", lambda: fake_ai)
 
     learning.bridge(s, "start")
     assert s.transfer is not None
+    assert s.transfer.construction == "deterministic"
     assert s.transfer.pair.scenario != s.pair.scenario
     assert s.transfer.pair.excerpt_id == s.pair.excerpt_id
     assert len(s.seen_scenarios) == 2
@@ -238,7 +239,7 @@ def test_workspace_duplicate_history_survives_and_does_not_extend_retention(monk
     g = get_adapter("osmosis").sample_scenario(())
     (l1, c1), (l2, c2) = list(g.concentrations.items())
     pair1 = _bio_pair(c_a=c1, c_b=c2, l1=l1, l2=l2)
-    fake_ai = ScriptedAI([pair1.model_dump(), _OK_REVIEW])
+    fake_ai = ScriptedAI([_OK_REVIEW])
     monkeypatch.setattr(routes, "Gemini", lambda: fake_ai)
 
     client = TestClient(app)
@@ -264,6 +265,7 @@ def test_workspace_duplicate_history_survives_and_does_not_extend_retention(monk
     session = memory.get("session", ws_internal)
     assert session.seen_signatures == ws_record["metadata"]["seen_signatures"]
     assert teaching.is_supported_demo(session)
+    assert session.construction == "deterministic"
     for history in (session.seen_signatures, session.seen_scenarios):
         assert len(history) == 16 and history[0] == "1"
     assert session.seen_scenarios == ws_record["metadata"]["seen_scenarios"]
@@ -340,7 +342,9 @@ def test_bug008_dynamic_substring_quote_inconclusive_full_journey(monkeypatch):
     g = get_adapter("osmosis").sample_scenario(set(s.seen_scenarios))
     (l1, c1), (l2, c2) = list(g.concentrations.items())
     transfer_pair = _bio_pair(c_a=c1, c_b=c2, l1=l1, l2=l2).model_copy(update={"quote": transfer_substring})
-    transfer_ai = ScriptedAI([transfer_pair.model_dump(), _OK_REVIEW])
+    # Exercise historical partial-quote provenance independently of today's full-page builder.
+    monkeypatch.setattr(learning, "generate_fresh_transfer", lambda *a, **kw: transfer_pair)
+    transfer_ai = ScriptedAI([])
     monkeypatch.setattr(learning, "Gemini", lambda: transfer_ai)
     learning.bridge(s, "start")
     assert s.transfer is not None and s.transfer.pair.scenario != s.pair.scenario
@@ -390,9 +394,12 @@ def test_direct_fresh_history(monkeypatch, demo):
     saved = store.get("pair", result["pair_key"])
     payload = encode("pair", saved)
     key = store.put("pair", decode("pair", payload))
+    assert result["generation"] == ("deterministic" if demo else "gemini-fresh")
     payload.pop("fresh_demo")
-    assert decode("pair", payload) == (pair, True, False)
+    payload.pop("construction")
+    assert decode("pair", payload) == (pair, True, False, None)
     session = store.get("session", routes.create(routes.Start(mode="gemini"), key)["session_key"])
+    assert (session.construction == "deterministic") is demo
     assert teaching.is_supported_demo(session) is demo
     historical = encode("session", session)
     historical.pop("fresh_demo")

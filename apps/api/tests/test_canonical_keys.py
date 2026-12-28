@@ -17,6 +17,8 @@ from app.questions import (
 
 _OK_REVIEW = Review(grounded=True, independent=True, safe=True)
 
+PASTED_OSMOSIS = DEMOS["osmosis"].model_copy(update={"origin": "pasted"})
+
 
 class RecordingAI:
     def __init__(self, responses):
@@ -113,7 +115,7 @@ def test_generate_fresh_canonicalizes_before_review_and_does_not_mask_hallucinat
 
     # Valid raw pair with valid "from the more dilute solution" phrasing passes BUG-011 regex
     ai = RecordingAI([_bio_raw(l1, c1, l2, c2), _OK_REVIEW])
-    pair = generate_fresh(DEMOS["osmosis"], "osmosis", 1, ai)
+    pair = generate_fresh(PASTED_OSMOSIS, "osmosis", 1, ai)
     assert f"{low} ({c_low}% sugar) to {high} ({c_high}% sugar)" in pair.expected_application
     review_payload = ai.prompts[1][1]["candidate"]
     assert review_payload["expected_application"] == pair.expected_application
@@ -127,7 +129,7 @@ def test_generate_fresh_canonicalizes_before_review_and_does_not_mask_hallucinat
     )
     ai_bad = RecordingAI([bad, bad])
     with pytest.raises(Problem) as exc:
-        generate_fresh(DEMOS["osmosis"], "osmosis", 1, ai_bad)
+        generate_fresh(PASTED_OSMOSIS, "osmosis", 1, ai_bad)
     assert exc.value.status == 422
     assert "left/right" in exc.value.detail.lower()
     assert len(ai_bad.prompts) == 2  # Never reached Review
@@ -144,6 +146,6 @@ def test_generate_fresh_transfer_uses_canonical_authoritative_key():
         app_text=f"Given x(t) = {m.a}t²{b_term}{c_term}, what is instantaneous velocity at {m.seconds} seconds and why?",
     )
     ai = RecordingAI([transfer_raw, _OK_REVIEW])
-    child = generate_fresh_transfer(base, DEMOS["derivative"], 1, ai)
+    child = generate_fresh_transfer(base, DEMOS["derivative"].model_copy(update={"origin": "pasted"}), 1, ai)
     assert child.scenario != base.scenario
     assert f"{2 * m.a * m.seconds + m.b} m/s" in child.expected_application

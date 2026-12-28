@@ -98,7 +98,7 @@ def test_generated_alias_is_canonical_before_review():
         return payload
 
     ai = ScenarioAwareAI(concept="derivative", mutator=candidate)
-    pair = generate_fresh(adapters.get_adapter("derivative").document, "derivative", 1, ai)
+    pair = generate_fresh(adapters.get_adapter("derivative").document.model_copy(update={"origin": "pasted"}), "derivative", 1, ai)
     assert set(pair.misconceptions) == {"distance_as_speed"}
     assert ai.prompts[1][1]["candidate"]["misconceptions"] == pair.misconceptions
 
@@ -111,7 +111,7 @@ def test_unknown_or_colliding_errors_rejected_before_review(keys):
 
     ai = ScenarioAwareAI(concept="derivative", mutator=candidate)
     with pytest.raises(Problem, match="misconception"):
-        generate_fresh(adapters.get_adapter("derivative").document, "derivative", 1, ai)
+        generate_fresh(adapters.get_adapter("derivative").document.model_copy(update={"origin": "pasted"}), "derivative", 1, ai)
     assert all(schema != "Review" for _, _, schema in ai.prompts)
 
 

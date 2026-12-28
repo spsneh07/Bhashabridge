@@ -282,3 +282,7 @@ Verified offline. A separately authorized, billing-verified, isolated A1 run is 
 A1 run `b83f89bbd51c46b5b16b0da3fb2c33ab` returned two HTTP 200 candidates rejected for `term_missing_in_question` before review. Earlier grouped failures remain unattributed. The exact supported demos now construct the target option and its distractors locally and retain leakage, grounding and independent review gates. The provider omission failure mode is removed for these templates. No historical attempt is reclassified.
 
 Offline verification passed. Live A1 remains unverified. BUG-004, educator sign-off and production expansion gates remain open.
+
+## Phase 5F.5B.1 - QA evidence reconciliation
+
+**QA evidence reconciliation P1 closed offline.** Aggregate retry totals previously allowed an unrelated failed request to pass alongside mismatched session usage. A1 and B1 now reject the reproduced evidence and require ordered per-call reconciliation. Live acceptance remains unverified. BUG-004 stays open.

@@ -96,22 +96,53 @@ class Run:
                         remaining_ms=max(0, int((self.deadline - monotonic()) * 1000)),
                         closed=self.closed or monotonic() >= self.deadline, events=self.events.copy())
 
-    def accept(self, run_id, count, scores):
+    def reconcile(self, calls):
+        seen = set()
+        n = 0
+        for call in calls:
+            identity = call.get("call_id")
+            # Two consecutive transport failures already close the run in finish().
+            retries = call.get("retries")
+            self.require(isinstance(identity, str) and identity and identity not in seen
+                         and call.get("provider") == "google-genai" and call.get("model") == self.case.model
+                         and type(retries) is int and 0 <= retries <= 1 and n + retries < self.count)
+            seen.add(identity)
+            counted = self.events[n].get("counted")
+            for retry in range(retries + 1):
+                e = self.events[n]
+                n += 1
+                self.require(e.get("run_id") == self.id and e.get("attempt") == n
+                             and e.get("count_status") == 200 and type(e.get("counted")) is int
+                             and 0 < e["counted"] == counted <= INPUT and "upstream_status" in e
+                             and all(call.get(k) and call[k] == e.get(k)
+                                     for k in ("call_id", "model", "operation", "axis", "schema")))
+                if retry < retries:
+                    # A failed transport has a preflight count but no provider usage.
+                    self.require(e["upstream_status"] in (None, 500, 502, 503, 504)
+                                 and all(e.get(k) is None for k in
+                                         ("version", "input", "output", "output_tokens", "thinking_tokens")))
+                    continue
+                self.require(e["upstream_status"] == 200 and e.get("version") == self.case.model
+                             and type(e.get("input")) is int and 0 < e["input"] <= e["counted"]
+                             and type(e.get("output")) is int and 0 < e["output"] <= OUTPUT
+                             and type(call.get("input_tokens")) is int and type(call.get("tokens")) is int
+                             and call["input_tokens"] == e["input"]
+                             and call.get("tokens") == e["input"] + e["output"])
+                for k in ("output_tokens", "thinking_tokens"):
+                    value = e.get(k)
+                    self.require(type(value) is type(call.get(k)) and value == call.get(k) and
+                                 (value is None or type(value) is int and 0 <= value <= e["output"]))
+                self.require((e.get("output_tokens") or 0) + (e.get("thinking_tokens") or 0) <= e["output"])
+        self.require(n == self.count)
+
+    def accept(self, run_id, count, scores, calls):
         with self.lock:
             self.require(run_id == self.id and self.case.expected <= count == self.count
                          and count == len(self.events) and count <= self.case.cap)
             self.require(self.log.read_text(encoding="utf-8").splitlines()
                          == [json.dumps(e) for e in self.events])
-            good = []
-            for n, e in enumerate(self.events, 1):
-                self.require(e["run_id"] == self.id and e["attempt"] == n
-                             and e["model"] == self.case.model and e["count_status"] == 200)
-                if e["upstream_status"] == 200:
-                    self.require(e["version"] == self.case.model and 0 < e["input"] <= e["counted"] <= INPUT
-                                 and 0 < e["output"] <= OUTPUT)
-                    good.append((e["operation"], e["axis"]))
-                else:
-                    self.require(e["upstream_status"] in TRANSIENT or e["upstream_status"] is None)
+            self.reconcile(calls)
+            good = [(c["operation"], c["axis"]) for c in calls]
             baseline = ({"A1": (2, 0), "C1": (2, 0), "C4": (2, 0),
                          "C2": (0, 2), "C5": (0, 2)}.get(self.key, (0, 0)))
             outcome = {(2, 0): "LIKELY_LANGUAGE_GAP", (0, 2): "POSSIBLE_CONCEPT_GAP",
@@ -127,8 +158,7 @@ class Run:
                          [(op, axis) for op in phases for axis in ("application", "terminology")])
             generation = 2 if self.case.language == "en" else 3
             if self.key in ("A1", "B1"):
-                stages = [(e["operation"], e["axis"], e.get("schema")) for e in self.events
-                          if e["upstream_status"] == 200]
+                stages = [(e["operation"], e["axis"], e.get("schema")) for e in calls]
                 expected_stages = []
                 for phase in phases:
                     if phase == "bridgeback":
@@ -141,7 +171,8 @@ class Run:
                 # A span repair must immediately follow the corresponding diagnosis.
                 for i, (op, axis, schema) in enumerate(stages):
                     if schema == "SpanRepair":
-                        self.require(i > 0 and stages[i-1][:2] == (op, axis)
+                        self.require(i > 0 and calls[i].get("repaired") is True
+                                     and calls[i-1].get("initial_failure") and stages[i-1][:2] == (op, axis)
                                      and stages[i-1][2] in ("Semantics", "Recognition"))
                 self.require([stage for stage in stages if stage[2] != "SpanRepair"] == expected_stages)
             self.require(good[:generation] == [("questions", "none")] * generation

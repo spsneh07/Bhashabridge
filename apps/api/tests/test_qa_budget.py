@@ -31,6 +31,12 @@ def test_matrix_and_exclusive_files(tmp_path, monkeypatch):
     assert run.log.read_text() == "prior"
 
 
+def usage(event, retries=0):
+    return dict(call_id=event["call_id"], operation=event["operation"], axis=event["axis"],
+                schema=event["schema"], model=event["model"], provider="google-genai",
+                retries=retries, input_tokens=event["input"], tokens=event["input"] + event["output"])
+
+
 def reserve(run):
     return run.reserve(run.case.model, "questions", "none")
 
@@ -75,6 +81,7 @@ def test_limits(tmp_path, limit):
 @pytest.mark.parametrize("defect", ["none", "mock", "truncated", "run", "count", "model", "axis", "scores", "review", "translation", "localization_review", "diagnosis"])
 def test_acceptance(tmp_path, defect):
     run = Run(tmp_path, "A1")
+    calls = []
     schemas = ["Review", "Translation", "Review", "Semantics", "Recognition"]
     for i, name in enumerate(["review", "translation", "localization_review", "diagnosis"]):
         if defect == name:
@@ -82,8 +89,9 @@ def test_acceptance(tmp_path, defect):
     for op, axis in [("questions", "none")] * 3 + [
             ("bridgecheck", "application"), ("bridgecheck", "terminology")]:
         event = run.reserve(run.case.model, op, axis)
-        event.update(schema=schemas.pop(0), count_status=200, upstream_status=200, counted=200, input=200, output=20,
+        event.update(call_id=str(run.count), schema=schemas.pop(0), count_status=200, upstream_status=200, counted=200, input=200, output=20,
                      version=run.case.model)
+        calls.append(usage(event))
         if defect == "model":
             event["version"] = "offline-mock"
         if defect == "axis":
@@ -94,13 +102,13 @@ def test_acceptance(tmp_path, defect):
     if defect == "mock":
         run.events.clear()
     if defect == "none":
-        assert run.accept(run.id, 5, SCORES)["status"] == "PASS"
+        assert run.accept(run.id, 5, SCORES, calls)["status"] == "PASS"
         with pytest.raises(StopRun):
-            run.accept(run.id, 5, SCORES)
+            run.accept(run.id, 5, SCORES, calls)
     else:
         with pytest.raises(StopRun):
             run.accept("stale" if defect == "run" else run.id, 4 if defect == "count" else 5,
-                       [] if defect == "scores" else SCORES)
+                       [] if defect == "scores" else SCORES, calls)
         assert not (run.folder / "acceptance.json").exists()
 
 
@@ -109,6 +117,7 @@ def launcher(monkeypatch, tmp_path):
     scripts = Path(__file__).resolve().parents[3] / "scripts"
     monkeypatch.syspath_prepend(str(scripts))
     monkeypatch.setattr(main, "app", FastAPI())
+    monkeypatch.setattr(live.Gemini, "ask", live.Gemini.ask)
     monkeypatch.setattr(live.Gemini, "_request", live.Gemini._request)
     monkeypatch.setenv("GEMINI_API_KEY", "mocked-no-network")
     monkeypatch.setenv("GEMINI_MODEL", CASES["A1"].model)
@@ -119,7 +128,7 @@ def launcher(monkeypatch, tmp_path):
     return env
 
 
-@pytest.mark.parametrize("fault", ["none", "large", "unknown", "output", "transient", "quota"])
+@pytest.mark.parametrize("fault", ["none", "large", "unknown", "output", "transient", "quota", "recovered"])
 def test_sdk_boundary(launcher, monkeypatch, fault):
     launcher = launcher["bounded_request"].__globals__["run"]
     calls = []
@@ -132,6 +141,8 @@ def test_sdk_boundary(launcher, monkeypatch, fault):
             return httpx.Response(200, json={} if fault == "unknown" else
                                   {"totalTokens": INPUT + 1 if fault == "large" else 32})
         assert calls[-2:] == ["countTokens", "generateContent"]
+        if fault == "recovered" and calls.count("generateContent") == 1:
+            return httpx.Response(503, json={"error": {"code": 503, "message": "mock"}})
         if fault in ("transient", "quota"):
             code = 503 if fault == "transient" else 429
             return httpx.Response(code, json={"error": {"code": code, "message": "mock"}})
@@ -146,7 +157,19 @@ def test_sdk_boundary(launcher, monkeypatch, fault):
     monkeypatch.setattr(live, "sleep", lambda _: None)
     ai = live.Gemini()
     kwargs = dict(model=ai.model, contents="synthetic", config=live.types.GenerateContentConfig())
-    if fault == "none":
+    if fault == "recovered":
+        from app.models import Strict
+
+        class Review(Strict):
+            pass
+
+        ai.trace.operation = "questions"
+        ai.ask("synthetic", {}, Review)
+        ai.ask("synthetic", {}, Review)
+        assert [c["retries"] for c in ai.calls] == [1, 0]
+        assert len(launcher.events) == 3
+        launcher.reconcile(ai.calls)
+    elif fault == "none":
         assert ai.generate(None, **kwargs).text == "{}"
         assert calls == ["countTokens", "generateContent"]
         assert launcher.events[0]["input"] == 32
@@ -167,8 +190,12 @@ def test_kill_after_terminate_timeout():
     assert [call.args for call in worker.join.call_args_list] == [(1,), (1,)]
 
 
-@pytest.mark.parametrize("case,missing_provenance", [(key, False) for key in CASES] + [("A1", True)])
-def test_assessment_gate(launcher, tmp_path, case, missing_provenance):
+@pytest.mark.parametrize("case,defect", [(key, "clean") for key in CASES] + [
+    (key, defect) for key in ("A1", "B1") for defect in (
+        "provenance", "fabricated", "unrelated", "attribution", "tokens", "input", "thinking",
+        "duplicate", "duplicate_id", "orphan", "failed_usage", "missing_count", "changed_count", "wrong_schema",
+        "wrong_axis", "mock", "recovered", "connection", "repair", "fake_repair", "early_success")])
+def test_assessment_gate(launcher, tmp_path, case, defect):
     ns = launcher["accept"].__globals__
     run = ns["Run"](tmp_path, case)
     ns["run"] = run
@@ -179,11 +206,52 @@ def test_assessment_gate(launcher, tmp_path, case, missing_provenance):
     calls = []
 
     def record(operation, axis="none", schema=None):
+        schema = schema or {"application": "Semantics", "terminology": "Recognition"}[axis]
+        identity = str(run.count + 1)
+        retry = run.count == 1 and defect != "clean"
+        if retry and defect == "duplicate_id":
+            identity = calls[0]["call_id"]
+        if retry:
+            failed = run.reserve(model, operation, axis)
+            failed.update(call_id=identity, schema=schema, counted=20, count_status=200,
+                          upstream_status=None if defect == "connection" else 503)
+            if defect in ("unrelated", "fabricated"):
+                failed.update(operation="extension", schema="SelectedPair")
+            if defect == "wrong_schema":
+                failed.update(schema="Review")
+            if defect == "wrong_axis":
+                failed.update(axis="application")
+            if defect == "early_success":
+                failed.update(upstream_status=200)
+            if defect == "failed_usage":
+                failed.update(input=20)
+            if defect == "changed_count":
+                failed.update(counted=21)
+            if defect == "missing_count":
+                del failed["counted"]
+            if defect == "duplicate":
+                failed.update(attempt=1)
+            run.finish(failed, transient=True)
         event = run.reserve(model, operation, axis)
-        event["schema"] = {"application": "Semantics", "terminology": "Recognition"}.get(axis, schema)
-        event.update(count_status=200, upstream_status=200, counted=20, input=20, output=10, version=model)
+        event.update(call_id=identity, schema=schema, count_status=200, upstream_status=200,
+                     counted=20, input=20, output=10, version=model, output_tokens=7, thinking_tokens=3)
         run.finish(event)
-        calls.append(dict(model=model, retries=0, provider="google-genai"))
+        call = usage(event, int(retry))
+        call.update(output_tokens=7, thinking_tokens=3)
+        if retry:
+            if defect == "attribution":
+                calls[0]["retries"], call["retries"] = 1, 0
+            if defect == "orphan":
+                call["retries"] = 0
+            if defect in ("tokens", "fabricated"):
+                call["tokens"] = 101
+            if defect in ("input", "fabricated"):
+                call["input_tokens"] = 99
+            if defect == "thinking":
+                call["thinking_tokens"] = 2
+            if defect == "mock":
+                call["provider"] = "mock"
+        calls.append(call)
 
     def attempt(score):
         c, t, outcome = score
@@ -196,6 +264,11 @@ def test_assessment_gate(launcher, tmp_path, case, missing_provenance):
     for schema in schemas:
         record("questions", schema=schema)
     record("bridgecheck", "application")
+    if defect in ("repair", "fake_repair"):
+        record("bridgecheck", "application", "SpanRepair")
+        if defect == "repair":
+            calls[-2]["initial_failure"] = ["reason"]
+            calls[-1]["repaired"] = True
     record("bridgecheck", "terminology")
     scores = [SCORES[0] if case in ("A1", "C1", "C4") else
               (0, 2, "POSSIBLE_CONCEPT_GAP") if case in ("C2", "C5") else
@@ -216,13 +289,14 @@ def test_assessment_gate(launcher, tmp_path, case, missing_provenance):
         scores.append((2, 2, "UNDERSTANDING_DEMONSTRATED"))
         session.transfer = attempt(scores[1])
     ns["session"] = lambda: session
-    if missing_provenance:
+    if defect == "provenance":
         session.construction = None
+    if defect not in ("clean", "recovered", "connection", "repair"):
         with pytest.raises(ns["HTTPException"]) as error:
-            launcher["accept"](None, run.id, run.case.expected, scores)
+            launcher["accept"](None, run.id, run.count, scores)
         assert error.value.status_code == 409 and run.closed
     else:
-        assert launcher["accept"](None, run.id, run.case.expected, scores)["status"] == "PASS"
+        assert launcher["accept"](None, run.id, run.count, scores)["status"] == "PASS"
 
 
 def test_no_authorization_defaults_to_dry_run(monkeypatch):

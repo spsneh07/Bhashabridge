@@ -44,6 +44,20 @@ A1 and B1 require deterministic construction provenance on each assessed session
 
 B1 adds a lesson plan and the same five operations for BridgeBack, for eleven nominal successes. Existing span repair must immediately follow the corresponding evidence request. Transport attempts and repairs still consume the original budget. A missing review, wrong schema, mock provider, mismatched model, missing provenance or wrong score cannot pass. The C cases retain their previous requirements.
 
+### Per-call reconciliation (5F.5B.1)
+
+The QA launcher identifies a logical call by operation trace ID and first attempt number.
+Acceptance consumes the ordered log exactly once against session usage, counting shared
+BridgeBack generation once. Each unique call requires matching model, operation, axis,
+schema and preflight count across its attempts. A recovered call has one preceding
+connection failure or HTTP 500/502/503/504 and one terminal success. Two consecutive
+failures still close the run. Failed attempts retain their reservation and preflight
+count. Provider usage and version are unavailable for those attempts and must be absent
+or null. Successful input and total tokens must match session usage, including matching
+candidate and thinking counts when supplied. A1/B1 repairs require the corresponding
+initial evidence failure and confirmed repair. Missing identities, extra attempts and
+inconsistent evidence fail closed. Historical logs cannot substitute for a new run.
+
 ## Bounds and prerequisites
 
 - Get explicit owner authorization for the named case, model, synthetic inputs,

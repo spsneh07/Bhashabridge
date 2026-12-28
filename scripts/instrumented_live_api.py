@@ -31,9 +31,10 @@ async def bounded_request(ai, **kwargs):
     if run is None or not safe_environment():
         raise StopRun()
     event = run.reserve(kwargs["model"], ai.trace.operation, ai.axis)
-    if run.key in ("A1", "B1"):
-        title = (kwargs["config"].response_json_schema or {}).get("title")
-        event["schema"] = title if title in ("Review", "Translation", "Semantics", "Recognition", "Plan", "SpanRepair") else None
+    title = (kwargs["config"].response_json_schema or {}).get("title")
+    if title not in ("SelectedPair", "Review", "Translation", "Semantics", "Recognition", "Plan", "SpanRepair"):
+        title = None
+    event.update(call_id=getattr(ai, "qa_call_id", None), schema=title)
     started = monotonic()
     event.update(count_status=None, upstream_status=None)
     transient = False
@@ -79,7 +80,8 @@ async def bounded_request(ai, **kwargs):
         run.require(event["upstream_status"] == 200 and result.model_version == model
                     and type(prompt) is int and type(total) is int
                     and 0 < prompt <= event["counted"] and 0 < total - prompt <= OUTPUT)
-        event.update(version=result.model_version, input=prompt, output=total - prompt)
+        event.update(version=result.model_version, input=prompt, output=total - prompt,
+                     output_tokens=usage.candidates_token_count, thinking_tokens=usage.thoughts_token_count)
         return result
     except BaseException as exc:
         transient = (event["count_status"] == 200 and
@@ -94,6 +96,19 @@ async def bounded_request(ai, **kwargs):
         run.finish(event, transient)
 
 
+original_ask = live.Gemini.ask
+
+
+def tracked_ask(ai, task, data, schema):
+    # The trace spans multiple calls. Its next attempt identifies this call across retries.
+    ai.qa_call_id = f"{ai.trace.id}:{ai.trace.attempts + 1}"
+    result = original_ask(ai, task, data, schema)
+    ai.calls[-1].update(call_id=ai.qa_call_id, operation=ai.trace.operation,
+                        axis=ai.axis, schema=schema.__name__)
+    return result
+
+
+live.Gemini.ask = tracked_ask
 live.Gemini._request = bounded_request
 
 
@@ -150,13 +165,11 @@ def accept(request: Request, run_id: str, count: int, scores: list[tuple[int, in
         calls = s.calls.copy()
         if s.transfer:
             overlap = len(s.transfer.calls) - sum(
-                e["operation"] == "bridgeback" and e["upstream_status"] == 200
+                e.get("operation") == "bridgeback" and e.get("upstream_status") == 200
                 for e in run.events)
             run.require(overlap > 0 and s.calls[-overlap:] == s.transfer.calls[:overlap])
             calls.extend(s.transfer.calls[overlap:])
-        run.require(all(c["provider"] == "google-genai" and c["model"] == run.case.model for c in calls)
-                    and sum(1 + c["retries"] for c in calls) == count)
-        return run.accept(run_id, count, scores)
+        return run.accept(run_id, count, scores, calls)
     except StopRun:
         raise HTTPException(409, "QA evidence rejected") from None
 

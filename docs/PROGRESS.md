@@ -523,3 +523,9 @@ Fresh Osmosis and Derivative demos and BridgeBack now use canonical adapter appl
 Focused offline pytest run passed 567 tests, including 32 scenarios, raw and canonical leakage, negative review, three languages, provenance, QA rejection cases, ownership and candidate routing. Six SDK boundary simulations were excluded to avoid token-count requests. One Starlette TestClient deprecation warning. Both local Chromium mock journeys passed with complete Insights. Biology Hindi scored 2/0 then 2/2 (5 calls through diagnosis, 10 total). Mathematics Hinglish scored 0/0 then 2/2 (11 total). These are synthetic checks only.
 
 No live calls, token counting, hosted writes or full regression. Independent acceptance and separately authorized bounded A1 remain pending. BUG-004 and educator review remain open. Production expansion stays NO-GO.
+
+## Phase 5F.5B.1 - QA evidence reconciliation
+
+QA-only correlation now joins session usage to each transport attempt. A1/B1 retain 5/11 nominal successes and 8/16 attempt caps. No assessment, scoring or budget changes.
+
+Offline verification passed 85 tests in test_qa_budget.py and test_qa_counter.py, including seven mocked SDK simulations. Both supported cases rejected fabricated retries, duplicate identities, wrong attribution and token discrepancies. Clean runs, recovered retries and verified repairs passed. One Starlette TestClient deprecation warning. No live or hosted requests. Independent acceptance and separately authorized live verification remain pending.

@@ -1,0 +1,41 @@
+{
+  "images": {
+    "api": "bridge-api@sha256:59d267b048ff984b1c4a1b39e30e869c4ecdac35d8371832a7c4b56ec283785b",
+    "web": "bridge-web@sha256:4030c5e802018618fb092230fefff50d5cd7c4a93aef3abc9babc096ac01a308",
+    "nginx": "nginx@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8",
+    "python": "python@sha256:4766d8b510c428e595d74b9cc5bbb2fae8e26316fffb4adc89908d79aacd58a2",
+    "node": "node@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202"
+  },
+  "revisions": {
+    "api": "d41f4c24d40a1e15a7c93bf8949b0027f65441fe",
+    "web": "d41f4c24d40a1e15a7c93bf8949b0027f65441fe"
+  },
+  "config": {
+    "compose.yaml": "55ae938cd6b674b5112ecc997a80c75ba48971eb6625953a03a2305065fd7fe4",
+    "deadline.py": "2551fb8490ec2a1536e4ce7d5d2a88d74afecf924cb15e1c75864e5d22b931a3",
+    "identity.js": "509f4585d9a565548183bf7aafe556879382c32f0139cb79d156ab65eaa3deb7",
+    "nginx.conf": "6c476b4bdbfff91f75a209248cdfd2d614d80c9c2e0817f0c64d985adb49f14e",
+    "egress.nft": "9868824f123b61118adc47997842f7aefeb9c4571b00353310370b34feb62c05",
+    "tunnel.example.yml": "af5c8c9dbb0564f0278c76844ebcac910fd2154b01c25ad558e7ed0446500552"
+  }
+}
+njs 1.0.2
+blocked 8443
+blocked 8444
+raw1 200
+raw2 400
+raw3 400
+raw4 400
+raw5 400
+raw6 413
+raw7 413
+raw8 400
+raw9 403
+reviewer 429
+global 429
+released 200
+person 32
+ip 32
+deadline True
+elapsed=9.701 chunks=48
+17 upstream cancellations confirmed

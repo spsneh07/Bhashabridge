@@ -24,5 +24,9 @@ def revision(image):
 
 
 if __name__ == "__main__":
+    from pathlib import Path
+    import manifest
+
+    manifest.verify(Path(os.environ["RELEASE_PUBLIC_KEY"]), Path(os.environ["RELEASE_MANIFEST"]))
     verify(os.environ["RELEASE"], revision)
     print("Local image revisions match manifest")

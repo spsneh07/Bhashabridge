@@ -14,6 +14,7 @@ function subject(r) {
 }
 
 function framing(r) {
+    if (r.rawHeadersIn.filter(h => h[0].toLowerCase() === 'cf-connecting-ip').length > 1) return 'override';
     let size = 2;
     for (let i = 0; i < r.rawHeadersIn.length; i++) {
         const h = r.rawHeadersIn[i];

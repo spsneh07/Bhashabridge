@@ -71,13 +71,25 @@ services:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/ready"]
       interval: 15s
       timeout: 5s
+  deadline:
+    <<: *service
+    image: python@sha256:${PYTHON_DIGEST:?required}
+    user: "101:101"
+    network_mode: service:proxy
+    entrypoint: [python, -IB, /deadline.py]
+    volumes: ["./deadline.py:/deadline.py:ro"]
+    depends_on: {proxy: {condition: service_healthy}}
+    healthcheck:
+      test: ["CMD", "python", "-IB", "-c", "import socket; socket.create_connection(('172.29.1.3',8443),2).close()"]
+      interval: 5s
+      timeout: 3s
   tunnel:
     <<: *service
     profiles: [ingress]
     user: "65532:65532"
     image: cloudflare/cloudflared@sha256:${TUNNEL_DIGEST:?required}
     command: [tunnel, --no-autoupdate, --config, /run/secrets/tunnel.yml, run]
-    depends_on: {proxy: {condition: service_healthy}}
+    depends_on: {deadline: {condition: service_healthy}}
     networks:
       edge: {ipv4_address: 172.29.1.2}
       outbound: {ipv4_address: 172.29.5.2}

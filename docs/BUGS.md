@@ -352,3 +352,11 @@ Ingress NO-GO. Missing local image cache prevented container build and actual Ng
 - **Fixed P0 (`deploy/identity.js:18`):** Replaced ES6 `for (const h of r.rawHeadersIn)` with standard `for (let i = 0; i < r.rawHeadersIn.length; i++)` for `nginx:alpine`'s embedded `njs` runtime. Framing, duplicate-header detection, and all JWT/security semantics are preserved unchanged.
 - **Verified locally (isolated Docker rehearsal, zero cloud writes):** **`nginx.conf syntax is ok`**; **30/30 live container probes passed** (`api` private TLS `200`, `web` `/ready` `200`, `proxy` `/ready` `200`, staging DB fail-closed, `internal: true` egress isolation, direct-origin `403`, missing/malformed/expired/bad-sub JWT `403`, route allowlist `200` vs 8 denied routes `404`, `POST` `405`, method override `400`, body `413`, large headers `400`, long URI `414`, `Cache-Control: private, no-store` with no `Set-Cookie`, rate limit `[200, 200, 429, 429, 429]`, mismatched gateway `503`).
 - **Remaining Linux-host-only / external blockers:** `deploy/egress.nft` host firewall enforcement, live Cloudflare Access/Tunnel (`tunnel` profile) JWT signature verification, hosted PostgreSQL `verify-full` TLS from the Azure VM, capacity/concurrency tuning, `BUG-004`, educator sign-off, and live Gemini QA.
+
+## 5G.3B.4 local closure
+
+- G3-02 closed locally. The relay ends TLS forwarding at 9.7 seconds and closes the Nginx connection. The streaming fixture observed cancellation. The origin now drops unauthorized peers before TLS instead of returning 403.
+- G3-04 closed locally. Raw framing, zero-body, duplicate identity headers, sustained limits, concurrent limits, recovery and bypass checks passed in isolated Docker. See G3_REHEARSAL.txt.
+- G3-05 closed for local tooling. Digest-pinned replay and signed release verification are available. The earlier image pair is rehearsal evidence only. No production signing key or approved release was created.
+
+Ingress NO-GO pending host firewall and DNS isolation, Access identity and edge framing, DB TLS, log inspection, load and paired rollback on the target. BUG-004, educator review and live QA remain separate gates.

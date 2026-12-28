@@ -460,3 +460,13 @@ Closed the 3 residual Phase 5F.3 findings against `543ee84` with zero production
 
 - **Changes:** Disabled `scripts/stage1_live_qa.py --execute` (preserving dry-run), wrapped `run.closed = True` in `with run.lock:` in `scripts/instrumented_live_api.py`, allowed credential-free `scripts/provider_stage2_eval.py --dry-run` fixture/schema validation (`credential=absent`), updated `docs/BOUNDED_LIVE_QA.md`, and added 3 focused regression tests in `apps/api/tests/test_qa_budget.py`.
 - **Remaining limitations:** Budgets are strictly per-process in memory (no distributed ledger); operators must enforce explicit per-case authorization, prohibit restarts/retries under the same approval, and track cumulative spend across runs. `BUG-004`, educator sign-off, and live Gemini QA remain open (`NO-GO` for production expansion).
+
+
+## Dec 28 — Phase 5F.3B: Bounded QA Safeguards Accepted (`CONDITIONAL GO` for `A1`)
+
+Independent targeted review of `543ee84..d2ac05d` accepted Phase 5F.2/5F.3A bounded QA safeguards with **`CONDITIONAL GO` for supervised, single-process `A1` (`bio-hi`, `gemini-3.1-flash-lite`)**:
+
+- **Accepted checkpoint:** **`d2ac05d`** (`feat/production-readiness`; zero production code changes beyond the 1-line `live.py` retry comment in `543ee84`).
+- **Evidence recorded:** **`56/56` passed** in `tests/test_qa_budget.py` + `tests/test_provider_smoke.py`; legacy `stage1_live_qa.py --execute` blocked (exit `2`); lock-safe exception close with no deadlock; credential-free Stage 2 dry-run verified (`network_requests=0`, `output_file_created=false`).
+- **Accepted limitation:** Single-process in-memory budget only (no distributed ledger) — supervised per-case execution, no restarts/retries under the same approval, and operator-maintained cumulative allowance.
+- **Pending before execution:** `--verified-billing` attestation, explicit owner authorization for `A1`, and clean loopback setup with fresh `>=32`-char `BRIDGE_GATEWAY_TOKEN`. Unattended automation, Batch B/C without separate per-case authorization, and production expansion remain **`NO-GO`**.

@@ -223,3 +223,15 @@ Closed Phase 5F.1 QA harness risks while preserving production routing, retries,
 - **Lock-safe exception close (`scripts/instrumented_live_api.py`):** Wrapped `run.closed = True` in `with run.lock:`.
 - **Credential-free Stage 2 dry-run (`scripts/provider_stage2_eval.py`):** Dry-run now validates fixtures and schemas with zero network access and reports `credential=present|absent`; `--authorize-live` remains strictly fail-closed on missing credentials.
 - **Per-process limitation documented (`docs/BOUNDED_LIVE_QA.md`):** Explicitly recorded single-process memory budget, explicit per-case authorization, no restarts/retries, and operator-maintained cumulative allowance (no distributed ledger implemented).
+
+
+## Phase 5F.3B — Targeted Safeguard Acceptance (`CONDITIONAL GO` for `A1`)
+
+Independent review of `543ee84..d2ac05d` issued **`CONDITIONAL GO`** for supervised, single-process execution of **`A1` (`bio-hi`, `gemini-3.1-flash-lite`)** only:
+
+- Legacy `stage1_live_qa.py --execute` confirmed blocked (exit `2`); offline dry-run preserved.
+- Exception-path `with run.lock: run.closed = True` verified safe with no deadlock risk.
+- Credential-free `provider_stage2_eval.py --dry-run` validates fixtures/schemas with zero network access (`credential=absent`).
+- Reused **`56/56`** passing regression tests (`tests/test_qa_budget.py`, `tests/test_provider_smoke.py`).
+- Single-process in-memory budget limitation accepted for supervised per-case, no-restart execution only.
+- **Pending before any live call:** Operator `--verified-billing` attestation, explicit owner authorization for the single `A1` process, and clean loopback environment with fresh `>=32`-char `BRIDGE_GATEWAY_TOKEN`. (`BUG-004`, educator sign-off, and Batch B/C remain open; production expansion remains `NO-GO`.)

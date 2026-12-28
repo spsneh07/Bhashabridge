@@ -556,3 +556,17 @@ Offline verification from apps/api with python -m pytest -q tests/test_qa_budget
 tests/test_qa_counter.py passed 173 tests with one Starlette deprecation warning.
 No live provider requests, token counting or hosted writes. A1 remains on hold
 pending independent acceptance. Production expansion remains NO-GO.
+
+## Dec 28 — Phase 5F.5B.6: QA Evidence Blockers at `bce64c9`
+
+Audit recorded at **`bce64c9b74c6fd3cacec42bf5368d43124996339`** (`feat/production-readiness`):
+
+- **Results:** **157/157** persisted regressions passed; **40/49** invalid mutations rejected; **5/5** legitimate recoveries accepted.
+- **P1 OPEN:** Incomplete reservation field sets permit coordinated identity corruption.
+- **P2 OPEN:** B1 transfer history equality permits `bool`/`int`/`float` mismatches.
+- **Retained:** Candidate serializer P2 (`comparison` allowlist in Physics/Chemistry browser scripts), **`BUG-004` — `OPEN`**, educator sign-off gates.
+- **Gate status:** **Deterministic architecture — `ACCEPTED`**; **`A1`/`B1` — `NO-GO`**; **Production expansion — `NO-GO`**.
+
+## Dec 28 — Phase 5F.6: Application Runtime Diagnosis (Read-Only)
+
+Confirmed UI error (`"Generation is unavailable. Contact the operator before trying again."`) is **provider-free configuration**: `POST /api/check` → `POST /v2/sessions/evaluate` returned **HTTP `503`** (`provider_configuration`, `category=configuration`) with **zero provider calls** (`attempts=0`, `retries=0`, `key_present=False`). Running local processes predated `bce64c9` (QA script/test/doc commits only). No app edits, restarts, live calls, or hosted writes.

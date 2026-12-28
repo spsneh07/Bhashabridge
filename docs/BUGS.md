@@ -305,3 +305,19 @@ Both 5F.5B.4 P1 findings and both P2 findings closed offline. The prior gate acc
 malformed generation IDs, swapped or foreign transfer calls, unrelated finding
 provenance, excess retries and altered reservation amounts. All eight false
 acceptances now reject. Independent acceptance remains pending. BUG-004 stays open.
+
+## Phase 5F.5B.6 — QA Evidence Reconciliation Audit at `bce64c9`
+
+- **Target commit:** `bce64c9b74c6fd3cacec42bf5368d43124996339` (`feat/production-readiness`).
+- **Verification:** **157/157** persisted regressions passed; **40/49** invalid mutations rejected; **5/5** legitimate recoveries accepted.
+- **P1 OPEN:** Incomplete reservation field sets permit coordinated identity corruption.
+- **P2 OPEN:** B1 transfer history equality permits `bool`/`int`/`float` mismatches.
+- **Retained gates:** Candidate serializer P2 (`comparison` allowlist in `scripts/physics_browser_journey.mjs` and `scripts/chemistry_browser_journey.mjs`), **`BUG-004` — `OPEN`**, qualified educator sign-off gates.
+- **Gate status:** **Deterministic architecture — `ACCEPTED`**; **`A1`/`B1` — `NO-GO`**; **Production expansion — `NO-GO`**.
+
+## Phase 5F.6 — Application Runtime Diagnosis (Read-Only)
+
+- **Observed UI error:** `"Generation is unavailable. Contact the operator before trying again."`
+- **Root cause:** Confirmed **provider-free configuration** (`scripts/start-local.ps1` without `-Live`, `key_present=False`).
+- **Failing call:** `POST /api/check` → `POST /v2/sessions/evaluate` (`bridgecheck`), **HTTP `503`**, `code="provider_configuration"`, `category=configuration`, **0 provider calls** (`attempts=0`, `retries=0`).
+- **Note:** Processes were also stale relative to `bce64c9` (`3562f27` / `bce64c9` touched QA scripts/tests/docs only, not app runtime code). No edits, restarts, or live requests performed.

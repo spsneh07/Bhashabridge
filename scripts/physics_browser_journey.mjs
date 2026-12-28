@@ -142,7 +142,12 @@ async function run() {
       await page.getByRole("button", { name: /Save my choice|विकल्प सहेजें|Choice save karein/ }).click();
       await page.getByRole("link", { name: /Open workspace|पाठ खोलें|Lesson kholein/ }).click();
       await page.waitForURL(/\/learn\/lesson/, { timeout: 15000 });
-      await page.getByRole("button", { name: startLessonRe }).first().click();
+      await clickAndWaitEval(
+        page,
+        () => page.getByRole("button", { name: startLessonRe }).first().click(),
+        "/api/lesson",
+        () => page.getByRole("button", { name: finishBtnRe }),
+      );
       await page.waitForTimeout(500);
       await page.screenshot({ path: resolve(QA_DIR, `physics-${MODE}-lesson.png`), fullPage: true });
       await page.getByRole("button", { name: finishBtnRe }).click();
@@ -152,7 +157,12 @@ async function run() {
       await page.getByRole("button", { name: /Save my choice|विकल्प सहेजें|Choice save karein/ }).click();
       await page.getByRole("link", { name: /Open workspace|पाठ खोलें|Lesson kholein/ }).click();
       await page.waitForURL(/\/learn\/lesson/, { timeout: 15000 });
-      await page.getByRole("button", { name: startLessonRe }).first().click();
+      await clickAndWaitEval(
+        page,
+        () => page.getByRole("button", { name: startLessonRe }).first().click(),
+        "/api/lesson",
+        () => page.getByRole("button", { name: finishBtnRe }),
+      );
       await page.waitForTimeout(500);
       await page.screenshot({ path: resolve(QA_DIR, `physics-${MODE}-lesson.png`), fullPage: true });
       await page.getByRole("button", { name: finishBtnRe }).click();

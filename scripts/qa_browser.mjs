@@ -35,9 +35,11 @@ export const QA_DIR = resolve(".runtime/qa", live ? start.run_id : randomUUID(),
 mkdirSync(resolve(QA_DIR, ".."), { recursive: true });
 mkdirSync(QA_DIR);
 
-export async function clickAndWaitEval(page, clickFn, urlPart, selector, timeout = 105000) {
+export async function clickAndWaitEval(page, clickFn, urlPart, target, timeout = 105000) {
   let resolveFail;
   const failPromise = new Promise((_, reject) => { resolveFail = reject; });
+  // Prevent unhandled rejection if clickFn() throws after a >=400 response before Promise.race.
+  failPromise.catch(() => {});
   const onResponse = (res) => {
     const req = res.request();
     if (req.method() === "POST" && res.url().includes(urlPart) && res.status() >= 400) {
@@ -47,8 +49,9 @@ export async function clickAndWaitEval(page, clickFn, urlPart, selector, timeout
   page.on("response", onResponse);
   try {
     await clickFn();
+    const waitTarget = typeof target === "function" ? target() : page.locator(target);
     await Promise.race([
-      page.locator(selector).waitFor({ timeout }),
+      waitTarget.waitFor({ timeout }),
       failPromise,
     ]);
   } finally {

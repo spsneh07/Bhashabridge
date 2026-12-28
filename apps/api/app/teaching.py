@@ -1,4 +1,5 @@
 """Grounded lesson assembly from a closed multilingual teaching library."""
+import logging
 from typing import Literal
 
 from .adapters import canonicalize_misconception, get_adapter, misconception_description
@@ -7,6 +8,7 @@ from .materials import FailureKind, Problem, has_invalid_unicode, suspicious
 from .models import Strict
 from .questions import predefined
 
+log = logging.getLogger("bridge.teaching")
 Format = Literal["story", "visual", "steps"]
 Choice = Literal["term_only", "concept", "both", "extension", "learner_choice"]
 
@@ -80,7 +82,10 @@ def plan_for(s, mode, ai, sources):
                 term_status=s.evidence.terminology.status)
     task = ("Plan a short college lesson. Choose a lab or project setting and rule or contrast "
             "emphasis appropriate to the evidence. Copy focus and source_id exactly. "
-            "Check whether excerpts teach the correct relationship and refute target_error. The target_error describes a mistake, never a fact to endorse. Set supported false if the correction lacks evidence. "
+            "Check whether excerpts teach the general governing relationship and refute target_error; "
+            "exact numbers from the independently verified scenario or worked_application need not appear in excerpts. "
+            "The target_error describes a mistake, never a fact to endorse. "
+            "Set supported false only if excerpts lack the general rule or contrast needed to support the correction. "
             "No new facts, markup or learner judgments.")
     for attempt in range(2):
         try:
@@ -91,6 +96,7 @@ def plan_for(s, mode, ai, sources):
             data["repair"] = "Invalid schema. Return only the required typed plan fields."
             continue
         if not result.supported:
+            log.warning("plan_rejected operation=lesson reason=plan_unsupported concept=%s", s.pair.concept)
             raise Problem(502, "Lesson support uncertain", kind=FailureKind.SEMANTIC)
         bad = [k for k in ("source_id", "focus") if getattr(result, k) != data[k]]
         if not bad:

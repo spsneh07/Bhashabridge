@@ -150,3 +150,112 @@ def test_click_and_wait_eval_fails_fast_on_terminal_502():
     result = json.loads(proc.stdout)
     assert result["errMsg"] == "Evaluate failed: HTTP 502"
     assert result["elapsed"] < 2000
+
+
+def _make_plan_session():
+    return SimpleNamespace(
+        language="hinglish",
+        live=True,
+        pair=SimpleNamespace(
+            concept="derivative",
+            excerpt_id="demo:math",
+            expected_application="11 m/s",
+            misconceptions={"distance_as_speed": "Treats position as instantaneous velocity."},
+            scenario=SimpleNamespace(model_dump=lambda: {"a": 2, "b": 3, "c": 1, "seconds": 2}),
+        ),
+        finding=SimpleNamespace(concept=SimpleNamespace(misconception="distance_as_speed")),
+        evidence=SimpleNamespace(
+            application=SimpleNamespace(status="incorrect"),
+            terminology=SimpleNamespace(status="incorrect"),
+        ),
+    )
+
+
+def test_plan_for_prompt_and_valid_general_rule_grounding():
+    from app import teaching
+
+    s = _make_plan_session()
+    sources = {"rule": "Derivative is instantaneous velocity.", "example": "Position itself is not velocity."}
+    plan = teaching.Plan(source_id="demo:math", focus="distance_as_speed",
+                         setting="lab", emphasis="contrast", supported=True)
+    ai = _CaptureAI(plan)
+    out = teaching.plan_for(s, "steps", ai, sources)
+    assert out == plan
+    assert "general governing relationship" in ai.seen_task
+    assert "exact numbers from the independently verified scenario" in ai.seen_task
+    assert "Set supported false only if excerpts lack the general rule or contrast" in ai.seen_task
+
+
+def test_plan_for_unsupported_logs_sanitized_reason_and_fails_closed(caplog):
+    from app import teaching
+
+    s = _make_plan_session()
+    plan = teaching.Plan(source_id="demo:math", focus="distance_as_speed",
+                         setting="lab", emphasis="contrast", supported=False)
+    ai = _CaptureAI(plan)
+    with caplog.at_level("WARNING", logger="bridge.teaching"):
+        with pytest.raises(Problem) as exc:
+            teaching.plan_for(s, "steps", ai, {"rule": "Unrelated"})
+    assert exc.value.status == 502 and exc.value.kind == FailureKind.SEMANTIC
+    assert any("plan_rejected operation=lesson reason=plan_unsupported concept=derivative" in r.message
+               for r in caplog.records)
+
+
+def test_plan_for_mismatched_identifiers_fail_with_evidence_error():
+    from app import teaching
+
+    s = _make_plan_session()
+    bad = teaching.Plan(source_id="wrong", focus="distance_as_speed",
+                        setting="lab", emphasis="contrast", supported=True)
+    ai = _CaptureAI(bad)
+    with pytest.raises(Problem) as exc:
+        teaching.plan_for(s, "steps", ai, {"rule": "Derivative is instantaneous velocity."})
+    assert exc.value.status == 502 and exc.value.kind == FailureKind.EVIDENCE
+
+
+def test_click_and_wait_eval_function_target_and_no_unhandled_rejection():
+    import json
+
+    root = Path(__file__).resolve().parents[3]
+    qa_browser = (root / "scripts" / "qa_browser.mjs").read_text(encoding="utf-8")
+    start = qa_browser.index("export async function clickAndWaitEval(")
+    end = qa_browser.index("export async function complete(", start)
+    fn = qa_browser[start:end].replace("export ", "")
+    js = f"""
+    const EventEmitter = require('node:events');
+    let unhandled = 0;
+    process.on('unhandledRejection', () => {{ unhandled += 1; }});
+    {fn}
+    (async () => {{
+      // 1. Function target success + listener cleanup
+      let page = new EventEmitter();
+      await clickAndWaitEval(page, async () => {{}}, '/api/lesson',
+        () => ({{ waitFor: () => new Promise(r => setTimeout(r, 15)) }}), 1000);
+      const okListeners = page.listenerCount('response');
+
+      // 2. clickFn throws AFTER >=400 response -> no unhandledRejection
+      page = new EventEmitter();
+      let clickErr = null;
+      try {{
+        await clickAndWaitEval(page, async () => {{
+          page.emit('response', {{
+            url: () => 'http://127.0.0.1:13000/api/lesson',
+            status: () => 502,
+            request: () => ({{ method: () => 'POST' }}),
+          }});
+          throw new Error('click detached');
+        }}, '/api/lesson', () => ({{ waitFor: () => new Promise(() => {{}}) }}), 1000);
+      }} catch (e) {{
+        clickErr = e.message;
+      }}
+      await new Promise(r => setTimeout(r, 25));
+      console.log(JSON.stringify({{ okListeners, throwListeners: page.listenerCount('response'), clickErr, unhandled }}));
+    }})();
+    """
+    proc = subprocess.run(["node", "-e", js], check=True, capture_output=True, text=True)
+    assert json.loads(proc.stdout) == {
+        "okListeners": 0,
+        "throwListeners": 0,
+        "clickErr": "click detached",
+        "unhandled": 0,
+    }

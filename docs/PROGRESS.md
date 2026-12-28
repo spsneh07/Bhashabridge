@@ -689,6 +689,12 @@ Independent acceptance recorded at **`92e685f55c96f0454b8a9e4dc34dcee7ac68bf08`*
   - **Totals:** `6/6` `HTTP 200` generations + `6/6` `countTokens`, **`3,473` in / `405` out tokens**, **`15,467 ms` provider latency**, **`$0.0454656` reserved** (under `$0.1212416` ceiling), `346.3 s` remaining on `480 s` deadline. Ports closed, secrets cleared.
 - **Status:** **`A1` — `PASS`**; **`B1` full — `FAIL`** (`teaching.py` `Plan` rejection to inspect); **`C1`/`C4` — `GO`** pending individual owner authorization; **`BUG-004` — `OPEN`**.
 
+## Dec 28 — Phase 5F.6B.6: `PersonaClass` Grounding & Lesson Fail-Fast
+
+- Clarified `plan_for()` prompt in `apps/api/app/teaching.py` (general governing rule suffices; exact scenario numbers not required in excerpts; truly unsupported corrections must still return `supported=false`) and added sanitized `plan_rejected` warning logging. Schema, identifier checks, templates, and fail-closed validation unchanged.
+- Closed deferred `5F.6B.3` P3 (`failPromise.catch(() => {})`) in `scripts/qa_browser.mjs` and extended `clickAndWaitEval()` to `Start ·` (`POST /api/lesson`) across `stage2c`, `physics`, and `chemistry` runners.
+- **Verified offline:** `247` targeted pytest passes + `node --check` `0,0,0,0`. **`B1` / `C1` / `C4` — `GO`** for individually authorized single-process live QA; **`BUG-004` remains OPEN**.
+
 ## Phase 5G.4 closed | Private Azure host only
 
 Owner-reported Azure results reviewed against 469fa43bff6edd2c693800376f203f4c0ae16538. The private B2ls_v2 VM runs Ubuntu 24.04.5, kernel 7.0.0-1027-azure, Docker 29.10.2 and Compose 5.8.1. No public IP. Effective NSG priority 100 denies all inbound traffic. Outbound connectivity and Azure Agent remained available. Host addresses, account identifiers and credentials are omitted.

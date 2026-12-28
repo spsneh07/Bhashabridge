@@ -468,6 +468,13 @@ Independent acceptance recorded at **`92e685f55c96f0454b8a9e4dc34dcee7ac68bf08`*
 - **Cleanup verified:** Ports `18001`/`13000` closed, temporary secrets cleared, zero restarts/manual retries.
 - **Gate status:** **`A1` — `PASS`** (`70e20a5b...`); **`B1` baseline — confirmed live (`0/0 POSSIBLE_MIXED_GAP`)**, **`B1` full journey — `FAIL`** at `lesson/Plan` `semantic_rejection`; **`BUG-004` — `OPEN`** (0 transport errors on this run); **`C1`/`C4` — `GO`** pending individual owner authorization.
 
+## Phase 5F.6B.6 — `PersonaClass` Grounding & Lesson Fail-Fast Correction
+
+- **Prompt & logging (`apps/api/app/teaching.py`):** Clarified `plan_for()` prompt that excerpts need only state the **general governing relationship** and refute `target_error` (exact numbers from the independently verified `scenario`/`worked_application` need not appear in excerpts); truly unsupported corrections must still return `supported=false`. Added sanitized `plan_rejected operation=lesson reason=plan_unsupported concept=...` warning logging. Preserved `Plan` schema, `source_id`/`focus` checks, scientific rubric, deterministic templates, and fail-closed `502` validation.
+- **Browser fail-fast & P3 closure (`scripts/qa_browser.mjs` + `stage2c`/`physics`/`chemistry`):** Added `failPromise.catch(() => {})` (closes deferred `5F.6B.3` P3 unhandled-rejection edge case), supported locator-factory targets, and wrapped `Start ·` (`POST /api/lesson`) clicks across all three runners.
+- **Verification:** `247` targeted pytest passes + `node --check` exit `0` across all 4 JS scripts (including general-rule grounding, `plan_unsupported` log, `EVIDENCE` mismatch, function target, listener cleanup, and no-unhandled-rejection checks).
+- **Remaining uncertainty:** Raw `Plan` JSON from `6ce4e56e` was never stored; live `B1` confirmation is still required. `BUG-004` remains **OPEN**.
+
 ## Phase 5G.4 disposition and 5G.5A gates
 
 **Closed for the empty private host.** Owner verified inbound denial, persistent bridge filtering, policy integrity and guard-before-Docker ordering. Synthetic IPv4 denials passed 72/72 before and 72/72 after reboot. Script 03 cleanup diagnostics were redundant deletion attempts. Final checks passed. See [progress](PROGRESS.md). The timer was canceled after persistence. Recovery and paired release rollback still need rehearsal.

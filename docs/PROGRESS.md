@@ -506,3 +506,12 @@ Kept the exact quotation, suspicious-content, application leakage and independen
 ## Dec 28 — Phase 5F.4A.7A: Unicode-Equivalent Distractor Fix
 
 Closed the Unicode distractor P1 against `3e0daed`: applied `unicodedata.normalize("NFKC", value)` before `.casefold().split()` in `apps/api/app/questions.py` `_term_key()` without altering global scoring, localization, or retry contracts. Added focused NFKC regression cases (`ｆiltration`, `filtratiｏn`) in `apps/api/tests/test_grounding_contract.py` confirming rejection before `Review` or scoring. Zero live calls, hosted writes, or pushes.
+
+
+## Dec 28 — Independent Acceptance at `e04071d`: Grounding & Terminology Integrity
+
+Independent acceptance recorded at **`e04071d`** (`feat/production-readiness`):
+
+- **Unicode distractor P1:** **CLOSED** (`NFKC` normalization in `questions.py` `_term_key()`, `26/26` passed in `tests/test_grounding_contract.py`).
+- **Retained P2:** Physics/Chemistry browser serializer `comparison` allowlist prior to candidate live QA.
+- **Current gate status:** **`A1` — `CONDITIONAL GO`** (single supervised process, verified billing, clean loopback); **`BUG-004` — `OPEN`**; **Production expansion — `NO-GO`**.

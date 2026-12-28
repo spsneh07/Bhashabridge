@@ -269,3 +269,10 @@ Verified offline. A separately authorized, billing-verified, isolated A1 run is 
 
 - Applied `unicodedata.normalize("NFKC", value)` before `.casefold().split()` in `apps/api/app/questions.py` `_term_key()` only (no global scoring normalization).
 - Added regressions rejecting `["osmosis", "\uff46iltration"]` (`ｆiltration`) and `["osmosis", "filtrati\uff4fn"]` (`filtratiｏn`) before `Review` or scoring in `apps/api/tests/test_grounding_contract.py`. Ordinary distractor rejection and Hindi alias preservation remain verified.
+
+
+## Phase 5F.4A.7B — Independent Acceptance at `e04071d`
+
+- **Unicode distractor P1 (`_term_key()` NFKC normalization):** **CLOSED** at `e04071d` (`26/26` in `tests/test_grounding_contract.py`).
+- **Retained P2 (before candidate live QA):** Explicit `comparison` field allowlist in `scripts/physics_browser_journey.mjs` and `scripts/chemistry_browser_journey.mjs`.
+- **Gate status:** **`A1` — `CONDITIONAL GO`** (single authorized process, verified billing, clean loopback); **`BUG-004` — `OPEN`**; **Production expansion — `NO-GO`**.

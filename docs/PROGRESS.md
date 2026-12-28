@@ -495,3 +495,9 @@ Independent acceptance recorded at **`27b3203`** (`feat/production-readiness`):
 - **Original Stage 2C P1:** **CLOSED** (`stage2c_browser_journey.mjs` summary allowlist verified; `36/36` in `tests/test_qa_budget.py`, `node --check` exit `0`).
 - **Retained P2:** Apply explicit `comparison` field allowlist to `scripts/physics_browser_journey.mjs` and `scripts/chemistry_browser_journey.mjs` before candidate live QA.
 - **Current status:** **`A1` — `CONDITIONAL GO`** (single supervised process, verified billing, clean loopback); **`BUG-004` — `OPEN`**; **Production expansion — `NO-GO`**.
+
+## Phase 5F.4A.6 - Grounding and terminology contract
+
+Kept the exact quotation, suspicious-content, application leakage and independent review gates. Generation instructions now require a verbatim span of at least 40 trimmed characters containing the target and supporting rule, preserved line breaks, an ASCII target with letters, nonblank rubric and genuine variants. Only the predefined osmosis demo requests the whole source. Pasted and uploaded documents retain the supporting-span contract. The existing two-candidate limit, provider routing, localization and scoring are unchanged.
+
+202 affected backend tests passed offline, including 16 grouped predicates, ordered raw/canonical rejections, static retry feedback, sensitive sentinels, alias preservation, distractor rejection, recovery, terminal 422, SDK 502 and all 16 Biology concentration configurations reaching mocked review. One Starlette TestClient deprecation warning. No live generation, token counting, hosted writes or full regression. Historical A1 causes remain unresolved. BUG-004, multilingual live acceptance and educator sign-off remain pending.

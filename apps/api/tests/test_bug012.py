@@ -188,8 +188,8 @@ def test_attach_rejections_are_ordered_and_private(monkeypatch, caplog, semantic
     prefix = f"question_rejection id={ai.trace.id} attempt="
     category, rule = ("semantic_rejection", "answer_leak") if semantic else ("schema_validation", "question_format")
     assert caplog.messages == [
-        prefix + f"1 stage=validation category={category} field=application rule={rule}",
-        prefix + "2 stage=validation category=schema_validation field=terminology rule=option_format",
+        prefix + f"1 stage=raw_validation category={category} field=application rule={rule}",
+        prefix + "2 stage=raw_validation category=schema_validation field=terminology rule=option_format",
     ]
 
 
@@ -228,8 +228,10 @@ def test_unknown_detail_never_reaches_rejection_log(monkeypatch, caplog):
         raise Problem(422, "private adapter detail")
 
     monkeypatch.setattr(questions, "validate_dynamic_structure", reject)
+    ai = ScenarioAwareAI()
     with pytest.raises(Problem):
-        generate_fresh(DEMOS["osmosis"], "osmosis", 1, ScenarioAwareAI())
+        generate_fresh(DEMOS["osmosis"], "osmosis", 1, ai)
+    assert "private" not in ai.prompts[1][1]["retry_reason"]
     assert len(caplog.messages) == 2
     assert "private" not in caplog.text
     assert all("field=pair rule=adapter_validation" in message for message in caplog.messages)

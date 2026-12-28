@@ -255,3 +255,11 @@ The three browser runners stop on failed create responses and retain only the HT
 - **Original Stage 2C P1 (nested assessment evidence in summary JSON):** **CLOSED** at `27b3203` (`allowAttempt` + explicit `comparison` allowlist verified by `test_browser_summary_redacts_nested_evidence_sentinels`).
 - **Retained P2 (non-blocking for `A1`, address before candidate live QA):** Apply the same explicit `comparison` field allowlist in `scripts/physics_browser_journey.mjs` and `scripts/chemistry_browser_journey.mjs`.
 - **Gate status:** **`A1` — `CONDITIONAL GO`** (single authorized process, verified billing, clean loopback); **`BUG-004` — `OPEN`**; **Production expansion — `NO-GO`** (pending educator sign-off, live candidate QA, and upstream reliability).
+
+## Phase 5F.4A.6 - A1 grounding diagnostics and variant integrity
+
+P1 live acceptance remains open. The earlier two support_or_leakage events identify only the grouped check. The historical predicate cannot be recovered. The recovered upstream 504 remains separate from the deterministic failures and BUG-004 remains open.
+
+The grouped 422 now has typed field/rule diagnostics for each predicate. Candidate events distinguish raw_validation, canonical_validation and review. The second candidate receives only fixed repair guidance for the rejection. Unmapped adapter details use static scientific guidance. No rejected values or exception messages enter retry_reason. Generated variants must include the canonical target and exclude incorrect options after case folding and whitespace normalization. Missing targets and distractors fail closed without editing answers.
+
+Verified offline. A separately authorized, billing-verified, isolated A1 run is still needed to establish live compatibility. Production expansion remains NO-GO.

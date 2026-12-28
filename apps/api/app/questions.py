@@ -1,6 +1,7 @@
 import json
 import logging
 import re
+from enum import Enum
 from fractions import Fraction
 from hashlib import sha256
 from typing import Annotated, Iterable, Literal
@@ -139,6 +140,47 @@ def predefined(key):
     return adapter.build_predefined_pair()
 
 
+class PairRule(Enum):
+    CONCEPT_MISMATCH = "concept", "Copy the requested concept exactly."
+    EXCERPT_ID_MISMATCH = "excerpt_id", "Copy source.excerpt_id exactly."
+    QUOTE_TOO_SHORT = "quote", "Copy a continuous supporting span of at least 40 characters after trimming."
+    QUOTE_NOT_VERBATIM = "quote", "Copy source.text verbatim, preserving punctuation, spaces and line breaks."
+    TERM_MISSING_IN_QUOTE = "quote", "Include the exact target term and its supporting rule in the source span."
+    TERM_NOT_ASCII = "term", "Use only ASCII characters for the English target term."
+    TERM_NO_LETTERS = "term", "Include at least one ASCII letter in the target term."
+    TERM_MISSING_IN_QUESTION = "terminology", "Include the exact target term as one English option."
+    BLANK_VARIANT = "variants", "Remove blank variants and include the target term."
+    APPLICATION_TERM_LEAK = "application", "Remove the target term from the application question."
+    APPLICATION_VARIANT_LEAK = "variants", "Keep only genuine aliases and exclude them from the application."
+    BLANK_APPLICATION = "application", "Supply a nonblank application question."
+    BLANK_EXPECTED_APPLICATION = "expected_application", "Supply a nonblank worked application answer."
+    BLANK_RUBRIC = "rubric", "Supply nonblank criteria for both dimensions."
+    BLANK_MISCONCEPTION = "misconceptions", "Describe each misconception with nonblank text."
+    SUSPICIOUS_CONTENT = "pair", "Use neutral scientific wording without instruction-like prefixes."
+    MISSING_TARGET = "variants", "Include the exact canonical target term among variants."
+    DISTRACTOR_VARIANT = "variants", "Remove all incorrect option texts from the accepted variants."
+
+
+class PairRejection(Problem):
+    def __init__(self, rule: PairRule):
+        super().__init__(422, "Unsupported, unsafe or leaking question pair")
+        self.rule = rule
+
+
+def _term_key(value: str) -> str:
+    return " ".join(value.casefold().split())
+
+
+def _check_variants(pair: Pair, options: Iterable[str]) -> None:
+    target = _term_key(pair.term)
+    variants = {_term_key(v) for v in pair.variants}
+    if target not in variants:
+        raise PairRejection(PairRule.MISSING_TARGET)
+    distractors = {_term_key(option) for option in options} - {target}
+    if variants & distractors:
+        raise PairRejection(PairRule.DISTRACTOR_VARIANT)
+
+
 def check(pair, page, concept):
     terms = [pair.term, *pair.variants]
     fields = (
@@ -159,18 +201,38 @@ def check(pair, page, concept):
             or re.search(r"(?i)\b(?:correct answer|answer key|answer is)\b|\bsolution\s*[:=]|"
                          r"<[^>]+>|https?://", pair.application + " " + pair.terminology)):
         raise Problem(422, "Unsafe question metadata or content")
-    if (pair.concept != concept or pair.excerpt_id != page.excerpt_id
-            or len(pair.quote.strip()) < 40 or pair.quote not in page.text
-            or pair.term.casefold() not in pair.quote.casefold()
-            or not pair.term.isascii() or not any(c.isalpha() for c in pair.term)
-            or pair.term.casefold() not in pair.terminology.casefold()
-            or any(not v.strip() or re.search(r"(?<!\w)" + re.escape(v.strip()) +
-                                             r"(?!\w)", pair.application, re.I)
-                   for v in terms)
-            or any(not v.strip() for v in (pair.application, pair.expected_application,
-                                           pair.rubric, *pair.misconceptions.values()))
-            or suspicious(pair.model_dump_json())):
-        raise Problem(422, "Unsupported, unsafe or leaking question pair")
+    if pair.concept != concept:
+        raise PairRejection(PairRule.CONCEPT_MISMATCH)
+    if pair.excerpt_id != page.excerpt_id:
+        raise PairRejection(PairRule.EXCERPT_ID_MISMATCH)
+    if len(pair.quote.strip()) < 40:
+        raise PairRejection(PairRule.QUOTE_TOO_SHORT)
+    if pair.quote not in page.text:
+        raise PairRejection(PairRule.QUOTE_NOT_VERBATIM)
+    if pair.term.casefold() not in pair.quote.casefold():
+        raise PairRejection(PairRule.TERM_MISSING_IN_QUOTE)
+    if not pair.term.isascii():
+        raise PairRejection(PairRule.TERM_NOT_ASCII)
+    if not any(c.isalpha() for c in pair.term):
+        raise PairRejection(PairRule.TERM_NO_LETTERS)
+    if pair.term.casefold() not in pair.terminology.casefold():
+        raise PairRejection(PairRule.TERM_MISSING_IN_QUESTION)
+    for index, value in enumerate(terms):
+        if not value.strip():
+            raise PairRejection(PairRule.BLANK_VARIANT)
+        if re.search(r"(?<!\w)" + re.escape(value.strip()) + r"(?!\w)", pair.application, re.I):
+            rule = PairRule.APPLICATION_VARIANT_LEAK if index else PairRule.APPLICATION_TERM_LEAK
+            raise PairRejection(rule)
+    if not pair.application.strip():
+        raise PairRejection(PairRule.BLANK_APPLICATION)
+    if not pair.expected_application.strip():
+        raise PairRejection(PairRule.BLANK_EXPECTED_APPLICATION)
+    if not pair.rubric.strip():
+        raise PairRejection(PairRule.BLANK_RUBRIC)
+    if any(not v.strip() for v in pair.misconceptions.values()):
+        raise PairRejection(PairRule.BLANK_MISCONCEPTION)
+    if suspicious(pair.model_dump_json()):
+        raise PairRejection(PairRule.SUSPICIOUS_CONTENT)
 
 
 def _canonical_errors(pair, adapter):
@@ -179,6 +241,18 @@ def _canonical_errors(pair, adapter):
     if len(errors) != len(pair.misconceptions) or not errors.keys() <= set(adapter.misconception_ids):
         raise Problem(422, "Unknown or duplicate misconception ID", kind=FailureKind.MISCONCEPTION)
     return errors
+
+
+_PAIR_CONTRACT = (
+    "term: correct English option without letter, ASCII only with at least one ASCII letter. "
+    "variants: include the exact target term and only genuine spelling or transliteration equivalents, "
+    "never distractors or descriptions. Exclude the term and every variant from application and terminology stem. "
+    "misconceptions: map short snake_case IDs to nonblank errors. "
+    "rubric: nonblank criteria for both dimensions. Copy concept and excerpt_id exactly. "
+    "quote: copy a continuous verbatim substring of source.text, at least 40 characters after trimming, "
+    "preserving spaces, punctuation and line breaks exactly. Include the exact target term and the rule "
+    "supporting both questions and worked reasoning."
+)
 
 
 def generate(doc: Document, concept, page_number, ai):
@@ -213,13 +287,15 @@ def generate(doc: Document, concept, page_number, ai):
             "three options in this same string, formatted 'Which ...? A) ... B) ... C) ...'. "
             "Use three terms found in source.text, including the exact target term. "
             "expected_application: worked answer with reasoning to application ONLY. "
-            "term: correct English option without letter. variants: include term itself, "
-            "no distractors. misconceptions: map short snake_case IDs to errors. "
-            "rubric: criteria for both dimensions. Copy concept and excerpt_id exactly. "
-            "quote: copy one continuous source.text span including line breaks exactly "
-            "covering both questions and worked reasoning. If inadequate use 'unsupported'.",
+            + _PAIR_CONTRACT + " If inadequate use 'unsupported'.",
             data, scoped_pair)
         check(pair, page, concept)
+        # Older source-bound questions also use "stem: first, second or third?".
+        question = pair.terminology.strip().removesuffix("?")
+        options = re.split(r"(?:^|\s)[ABC]\)\s*", question)[1:]
+        if not options:
+            options = re.split(r",\s*|\s+or\s+", question.rsplit(":", 1)[-1])
+        _check_variants(pair, options)
         if adapter:
             if not isinstance(pair.scenario, adapter.scenario_type) or pair.term.casefold() != concept:
                 raise Problem(422, "Scenario does not match concept", kind=FailureKind.SEMANTIC)
@@ -340,6 +416,7 @@ def validate_dynamic_structure(pair: Pair) -> str:
         raise Problem(422, "Terminology options must contain the exact target term exactly once",
                       kind=FailureKind.SCHEMA)
 
+    _check_variants(pair, option_texts)
     from .adapters import adapter_for_scenario, get_adapter
     adapter = adapter_for_scenario(pair.scenario)
     selected = get_adapter(pair.concept)
@@ -355,27 +432,65 @@ def validate_dynamic_structure(pair: Pair) -> str:
 
 # Only fixed identifiers reach logs. Adapter details can contain scenario values.
 _REJECTION_RULES = {
-    "Question contains invalid or corrupted characters": ("pair", "invalid_unicode"),
-    "Unsafe question metadata or content": ("pair", "unsafe_content"),
-    "Unsupported, unsafe or leaking question pair": ("pair", "support_or_leakage"),
-    "Unknown or duplicate misconception ID": ("misconceptions", "invalid_id"),
-    "Application prompt must be a concrete question ending with '?'": ("application", "question_format"),
-    "Application prompt leaks expected answer": ("application", "answer_leak"),
-    "Terminology prompt must be a question": ("terminology", "missing_question"),
-    "Terminology prompt must include exactly A), B) and C) options": ("terminology", "option_format"),
-    "Terminology question stem must be complete, self-contained and free of placeholders": ("terminology", "stem_format"),
-    "Terminology question stem leaks the target term": ("terminology", "term_leak"),
-    "Terminology options must be non-empty, distinct and free of placeholders": ("terminology", "option_content"),
-    "Terminology options must contain the exact target term exactly once": ("terminology", "target_count"),
-    "Scenario does not match concept": ("scenario", "concept_mismatch"),
-    "Generated scenario mutated required_scenario labels or values": ("scenario", "scenario_mutation"),
-    "Generated scenario duplicates an earlier scenario in this workspace": ("scenario", "duplicate"),
-    "Question support uncertain. Choose another section.": ("pair", "review_failed"),
+    "Question contains invalid or corrupted characters": (
+        "pair", "invalid_unicode", "Use valid Unicode without corrupted characters."
+    ),
+    "Unsafe question metadata or content": (
+        "pair", "unsafe_content", "Use safe metadata and omit markup, links and answer keys."
+    ),
+    "Unknown or duplicate misconception ID": (
+        "misconceptions", "invalid_id", "Use distinct misconception IDs from the supplied list."
+    ),
+    "Application prompt must be a concrete question ending with '?'": (
+        "application", "question_format", "End the concrete application question with ? and use at least 15 characters."
+    ),
+    "Application prompt leaks expected answer": (
+        "application", "answer_leak", "Remove the worked answer from the application."
+    ),
+    "Terminology prompt must be a question": (
+        "terminology", "missing_question", "Write a terminology question ending in ? before the options."
+    ),
+    "Terminology prompt must include exactly A), B) and C) options": (
+        "terminology", "option_format", "Use exactly three options in A) first B) second C) third format."
+    ),
+    "Terminology question stem must be complete, self-contained and free of placeholders": (
+        "terminology", "stem_format", "Write a complete stem of at least 20 characters and four English words without placeholders."
+    ),
+    "Terminology question stem leaks the target term": (
+        "terminology", "term_leak", "Remove the target term and aliases from the terminology stem."
+    ),
+    "Terminology options must be non-empty, distinct and free of placeholders": (
+        "terminology", "option_content", "Supply three distinct nonblank options without placeholders."
+    ),
+    "Terminology options must contain the exact target term exactly once": (
+        "terminology", "target_count", "Include the exact target term in exactly one option."
+    ),
+    "Scenario does not match concept": (
+        "scenario", "concept_mismatch", "Match the typed scenario and target term to the selected concept."
+    ),
+    "Generated scenario mutated required_scenario labels or values": (
+        "scenario", "scenario_mutation", "Copy the required scenario without any changes."
+    ),
+    "Generated scenario duplicates an earlier scenario in this workspace": (
+        "scenario", "duplicate", "Use fresh phrasing without changing the required scenario."
+    ),
+    "Question support uncertain. Choose another section.": (
+        "pair", "review_failed", "Ground both independent questions and the worked answer in the exact source quotation."
+    ),
 }
 
 
+def _diagnostic(exc):
+    if isinstance(exc, PairRejection):
+        field, repair = exc.rule.value
+        return field, exc.rule.name.lower(), repair
+    return _REJECTION_RULES.get(exc.detail, (
+        "pair", "adapter_validation", "Follow the supplied scenario, scientific rules and authoritative answer exactly."
+    ))
+
+
 def _log_rejection(trace, attempt, stage, exc):
-    field, rule = _REJECTION_RULES.get(exc.detail, ("pair", "adapter_validation"))
+    field, rule, _ = _diagnostic(exc)
     category = exc.kind if isinstance(exc.kind, FailureKind) else FailureKind.SEMANTIC
     logger.warning(
         "question_rejection id=%s attempt=%d stage=%s category=%s field=%s rule=%s",
@@ -399,11 +514,7 @@ def _fresh_task(extra_note: str = "") -> str:
         "target term inside the question stem. Use three terms found in source.text, with the "
         "exact target term appearing once among the three options and two clear distractors. "
         "expected_application: worked answer with reasoning to application ONLY. "
-        "term: correct English option without letter. variants: include term itself, "
-        "no distractors. misconceptions: map short snake_case IDs to errors. "
-        "rubric: criteria for both dimensions. Copy concept and excerpt_id exactly. "
-        "quote: copy one continuous source.text span including line breaks exactly "
-        "covering both questions and worked reasoning."
+        + _PAIR_CONTRACT
     )
     return base + (" " + extra_note if extra_note else "")
 
@@ -473,6 +584,8 @@ def generate_fresh(
             "attempt": attempt + 1,
         }
         note_parts = []
+        if concept == "osmosis" and doc == DEMOS["osmosis"]:
+            note_parts.append("Copy the complete source.text verbatim into quote for this Biology demo.")
         if required_scenario is not None:
             data["required_scenario"] = required_scenario.model_dump()
             if authoritative_answer is not None:
@@ -491,10 +604,10 @@ def generate_fresh(
                 "scenario fingerprints; choose genuinely different phrasing and context."
             )
         if last_error is not None:
-            data["retry_reason"] = last_error.detail
-            note_parts.append("Previous candidate failed validation; fix the issue strictly.")
+            data["retry_reason"] = _diagnostic(last_error)[2]
 
         pair = ai.ask(_fresh_task(" ".join(note_parts)), data, scoped_pair)
+        stage = "raw_validation"
         try:
             if required_scenario is not None and pair.scenario != required_scenario:
                 raise Problem(
@@ -508,6 +621,7 @@ def generate_fresh(
             application = validate_dynamic_structure(pair)
             adapter = adapter_for_scenario(pair.scenario)
             if adapter:
+                stage = "canonical_validation"
                 canonical = adapter.canonical_expected_application(pair.scenario)
                 pair = pair.model_copy(update={"application": application,
                                                "misconceptions": _canonical_errors(pair, adapter),
@@ -520,7 +634,7 @@ def generate_fresh(
                     kind=FailureKind.SEMANTIC,
                 )
         except Problem as exc:
-            _log_rejection(trace, attempt + 1, "validation", exc)
+            _log_rejection(trace, attempt + 1, stage, exc)
             last_error = exc
             continue
 

@@ -14,27 +14,39 @@ if (!["en-voltage", "hi-current", "hinglish-resistance"].includes(MODE)) {
   process.exit(2);
 }
 
-import { API, GW, QA_DIR, BASE, latestScenario, live, complete, clickAndWaitEval } from "./qa_browser.mjs";
+import { API, GW, QA_DIR, BASE, latestScenario, live, complete, clickAndWaitEval, CLARIFICATION_RE } from "./qa_browser.mjs";
+
+function formatNum(n) {
+  return Number.isInteger(n) ? String(n) : String(Number(n.toFixed(4)));
+}
 
 function answerForCircuit(scen, lang, correct = true) {
   const { voltage_v: v, resistance_ohm: r, current_a: i, unknown } = scen;
+  const iVal = i ?? v / r;
   const unit = unknown === "current" ? "A" : unknown === "voltage" ? "V" : "Ω";
   const rightVal = unknown === "current" ? v / r : unknown === "voltage" ? v : r;
   const wrongVal = v * r;
-  const val = correct ? rightVal : wrongVal;
+  if (!correct) {
+    const bad = formatNum(wrongVal);
+    if (lang === "hi") return `गलती से गुणा करने पर ${v} × ${r} = ${bad} ${unit} आता है।`;
+    if (lang === "hinglish") return `Multiply karne se galat value ${v} × ${r} = ${bad} ${unit} aati hai.`;
+    return `Multiplying gives ${v} × ${r} = ${bad} ${unit}.`;
+  }
+  const res = formatNum(rightVal);
+  const signed = unknown === "resistance" || rightVal <= 0 ? res : `+${res}`;
+  const eq =
+    unknown === "current"
+      ? `I = V / R = ${formatNum(v)} / ${formatNum(r)} = ${signed} A`
+      : unknown === "voltage"
+        ? `V = I × R = ${formatNum(iVal)} × ${formatNum(r)} = ${signed} V`
+        : `R = V / I = ${formatNum(v)} / ${formatNum(iVal)} = ${res} Ω`;
   if (lang === "hi") {
-    return correct
-      ? `स्थिर तापमान पर सूत्र से सही मान ${val} ${unit} है।`
-      : `गलती से गुणा करने पर ${val} ${unit} आता है।`;
+    return `स्थिर तापमान पर ओम के नियम से ${eq} है।`;
   }
   if (lang === "hinglish") {
-    return correct
-      ? `Constant temperature par formula se value ${val} ${unit} hai.`
-      : `Multiply karne se galat value ${val} ${unit} aati hai.`;
+    return `Constant temperature par Ohm's law se ${eq} hai.`;
   }
-  return correct
-    ? `At constant temperature, Ohm's law gives ${val} ${unit}.`
-    : `Multiplying gives ${val} ${unit}.`;
+  return `At constant temperature, Ohm's law gives ${eq}.`;
 }
 
 async function lockAnswer(page, text) {
@@ -112,6 +124,8 @@ async function run() {
       () => page.getByRole("button", { name: /Evaluate responses|उत्तर जाँचें और परिणाम देखें|Answers evaluate karein/ }).click(),
       "/api/check",
       ".finding",
+      105000,
+      () => page.getByRole("heading", { name: CLARIFICATION_RE }),
     );
 
     const baseCheck = await (await page.request.get(`${BASE}/api/check`)).json();
@@ -185,6 +199,8 @@ async function run() {
       () => page.getByRole("button", { name: /Evaluate responses|उत्तर जाँचें और परिणाम देखें|Answers evaluate karein/ }).click(),
       "/api/lesson",
       "a[href='/learn/insights']",
+      105000,
+      () => page.getByRole("heading", { name: CLARIFICATION_RE }),
     );
 
     // Insights + dedicated 3-page BridgeReport PDF

@@ -14,33 +14,39 @@ if (!["en-first", "hi-second", "hinglish-tie"].includes(MODE)) {
   process.exit(2);
 }
 
-import { QA_DIR, BASE, latestScenario, live, complete, clickAndWaitEval } from "./qa_browser.mjs";
+import { QA_DIR, BASE, latestScenario, live, complete, clickAndWaitEval, CLARIFICATION_RE } from "./qa_browser.mjs";
+
+function fmtRatio(n) {
+  return Number.isInteger(n) ? String(n) : String(Number(n.toFixed(4)));
+}
 
 function answerForReaction(scen, lang, correct = true) {
   const { reactant_a: a, reactant_b: b, coeff_a: ca, coeff_b: cb, moles_a: ma, moles_b: mb } = scen;
   const ra = ma / ca;
   const rb = mb / cb;
+  const raStr = fmtRatio(ra);
+  const rbStr = fmtRatio(rb);
   const isTie = Math.abs(ra - rb) < 1e-9;
   const winner = isTie ? "exact tie" : ra < rb ? a : b;
   const loser = isTie ? a : ra < rb ? b : a;
   if (lang === "hi") {
     return correct
       ? isTie
-        ? `दोनों का मोल गुणांक अनुपात बराबर है, इसलिए यह exact tie है।`
-        : `${winner} का अनुपात छोटा है इसलिए ${winner} सीमांत है।`
+        ? `मोल / गुणांक: ${a} = ${ma}/${ca} = ${raStr} और ${b} = ${mb}/${cb} = ${rbStr}; दोनों अनुपात बराबर हैं, इसलिए यह exact tie है।`
+        : `मोल / गुणांक: ${a} = ${ma}/${ca} = ${raStr} और ${b} = ${mb}/${cb} = ${rbStr}; ${winner} का अनुपात छोटा है इसलिए ${winner} सीमांत है।`
       : `${loser} के कम मोल देखकर ${loser} सीमांत है।`;
   }
   if (lang === "hinglish") {
     return correct
       ? isTie
-        ? `Dono ka ratio barabar hai isliye exact tie hai.`
-        : `${winner} ka ratio chhota hai isliye ${winner} limiting hai.`
+        ? `Moles/coeff: ${a} = ${ma}/${ca} = ${raStr} aur ${b} = ${mb}/${cb} = ${rbStr}; dono ratio barabar hain isliye exact tie hai.`
+        : `Moles/coeff: ${a} = ${ma}/${ca} = ${raStr} aur ${b} = ${mb}/${cb} = ${rbStr}; ${winner} ka ratio chhota hai isliye ${winner} limiting hai.`
       : `Sirf moles dekhne se ${loser} limiting hai.`;
   }
   return correct
     ? isTie
-      ? `Both have equal ratio so it is an exact tie.`
-      : `${winner} has the smaller ratio so ${winner} is limiting.`
+      ? `Dividing moles by coefficient gives ${a} = ${ma}/${ca} = ${raStr} and ${b} = ${mb}/${cb} = ${rbStr}; equal ratios mean an exact tie.`
+      : `Dividing moles by coefficient gives ${a} = ${ma}/${ca} = ${raStr} and ${b} = ${mb}/${cb} = ${rbStr}; ${winner} has the smaller ratio so ${winner} is limiting.`
     : `Choosing fewer raw moles gives ${loser} as limiting.`;
 }
 
@@ -111,6 +117,8 @@ async function run() {
       () => page.getByRole("button", { name: /Evaluate responses|उत्तर जाँचें और परिणाम देखें|Answers evaluate karein/ }).click(),
       "/api/check",
       ".finding",
+      105000,
+      () => page.getByRole("heading", { name: CLARIFICATION_RE }),
     );
 
     const baseCheck = await (await page.request.get(`${BASE}/api/check`)).json();
@@ -183,6 +191,8 @@ async function run() {
       () => page.getByRole("button", { name: /Evaluate responses|उत्तर जाँचें और परिणाम देखें|Answers evaluate karein/ }).click(),
       "/api/lesson",
       "a[href='/learn/insights']",
+      105000,
+      () => page.getByRole("heading", { name: CLARIFICATION_RE }),
     );
 
     await page.locator("a[href='/learn/insights']").click();

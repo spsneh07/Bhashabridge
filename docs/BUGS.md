@@ -526,6 +526,15 @@ Independent acceptance recorded at **`92e685f55c96f0454b8a9e4dc34dcee7ac68bf08`*
 - **Cleanup verified:** Ports `18001`/`13000` closed, temporary secrets and Physics candidate flags cleared, zero restarts/manual retries.
 - **Gate status:** **`A1` — `PASS`**; **`B1` — `PASS`**; **`C1` backend deterministic pipeline — confirmed live (`3/3 HTTP 200`)**, **`C1` full browser — `FAIL`** (`.finding` timeout); **`C4` — `GO`** pending separate owner authorization; **`BUG-004` — `OPEN`**.
 
+## Phase 5F.7D.1 / 5F.7D.2 — `C1` Clarification Root Cause & QA Script Fix
+
+- **5F.7D.1 Audit (`physics-en-voltage-error.png`):** Actual state was legitimate **`CLARIFICATION_PENDING`** (*"State your answer with units and show how you connected V, I, and R."*). `physics_browser_journey.mjs` previously sent `"At constant temperature, Ohm's law gives 10 V."` without formula, substitution, or `+` sign. **Zero product defect.**
+- **5F.7D.2 Fix (QA scripts only — zero product/rubric/scoring changes):**
+  - `scripts/physics_browser_journey.mjs`: `answerForCircuit()` now dynamically derives formula, substitution, units, and requested `+` sign (`V = I × R = ... = +10 V`, `I = V / R = ...`, `R = V / I = ...`) across EN/HI/Hinglish while preserving intentionally incorrect answers.
+  - `scripts/chemistry_browser_journey.mjs`: `answerForReaction()` now dynamically shows both `moles / coeff` ratios for `first`/`second`/`tie` across EN/HI/Hinglish while preserving misconception answers.
+  - `scripts/qa_browser.mjs`: Added `CLARIFICATION_RE` and optional `abortLocator` on `clickAndWaitEval()` so unexpected `CLARIFICATION_PENDING` fails fast in `<1 s` with listener cleanup instead of hanging `105 s`.
+- **Verified offline:** `node --check` exit `0` across all 3 scripts; `12/12` Physics answer checks, `12/12` Chemistry answer checks, `4/4` localized clarification regex checks, and clarification fail-fast (`listeners_left=0`). **`C1` / `C4` — `GO`** for individually authorized live runs.
+
 ## Phase 5G.4 disposition and 5G.5A gates
 
 **Closed for the empty private host.** Owner verified inbound denial, persistent bridge filtering, policy integrity and guard-before-Docker ordering. Synthetic IPv4 denials passed 72/72 before and 72/72 after reboot. Script 03 cleanup diagnostics were redundant deletion attempts. Final checks passed. See [progress](PROGRESS.md). The timer was canceled after persistence. Recovery and paired release rollback still need rehearsal.

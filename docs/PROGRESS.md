@@ -723,6 +723,12 @@ Independent acceptance recorded at **`92e685f55c96f0454b8a9e4dc34dcee7ac68bf08`*
   - **`2,686` in / `202` out tokens**, **`3,936 ms` provider latency**, **`$0.01536` reserved** (under `$0.0512` ceiling). Likely clarification requested instead of `.finding`. Ports closed, secrets and Physics flags cleared.
 - **Status:** **`A1` — `PASS`**; **`B1` — `PASS`**; **`C1` — backend confirmed live, browser `FAIL`**; **`C4` — `GO`** pending individual owner authorization; **`BUG-004` — `OPEN`**.
 
+## Dec 28 — Phase 5F.7D.1 / 5F.7D.2: QA Answer Reasoning & Clarification Fail-Fast
+
+- Confirmed `C1` `7b15dc37` rendered legitimate `CLARIFICATION_PENDING` (script omitted formula, substitution, and `+` sign — zero product defect).
+- Updated `physics_browser_journey.mjs` (`answerForCircuit`) and `chemistry_browser_journey.mjs` (`answerForReaction`) to derive complete dynamic reasoning/calculations (preserving intentional errors), and added `CLARIFICATION_RE` fail-fast detection to `clickAndWaitEval()` in `scripts/qa_browser.mjs`.
+- **Verified offline:** `node --check` exit `0`, `12/12` Physics, `12/12` Chemistry, and clarification fail-fast (`listeners_left=0`). **`C1` / `C4` — `GO`** for individually authorized live runs.
+
 ## Phase 5G.4 closed | Private Azure host only
 
 Owner-reported Azure results reviewed against 469fa43bff6edd2c693800376f203f4c0ae16538. The private B2ls_v2 VM runs Ubuntu 24.04.5, kernel 7.0.0-1027-azure, Docker 29.10.2 and Compose 5.8.1. No public IP. Effective NSG priority 100 denies all inbound traffic. Outbound connectivity and Azure Agent remained available. Host addresses, account identifiers and credentials are omitted.

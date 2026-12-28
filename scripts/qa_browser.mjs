@@ -35,7 +35,9 @@ export const QA_DIR = resolve(".runtime/qa", live ? start.run_id : randomUUID(),
 mkdirSync(resolve(QA_DIR, ".."), { recursive: true });
 mkdirSync(QA_DIR);
 
-export async function clickAndWaitEval(page, clickFn, urlPart, target, timeout = 105000) {
+export const CLARIFICATION_RE = /Clarify your reasoning|Clarify.*term|अपना तर्क स्पष्ट करें|अंग्रेज़ी शब्द स्पष्ट करें|Apna reason samjhayen|Apna English term batayein/i;
+
+export async function clickAndWaitEval(page, clickFn, urlPart, target, timeout = 105000, abortLocator = null) {
   let resolveFail;
   const failPromise = new Promise((_, reject) => { resolveFail = reject; });
   // Prevent unhandled rejection if clickFn() throws after a >=400 response before Promise.race.
@@ -50,10 +52,14 @@ export async function clickAndWaitEval(page, clickFn, urlPart, target, timeout =
   try {
     await clickFn();
     const waitTarget = typeof target === "function" ? target() : page.locator(target);
-    await Promise.race([
-      waitTarget.waitFor({ timeout }),
-      failPromise,
-    ]);
+    const races = [waitTarget.waitFor({ timeout }), failPromise];
+    if (abortLocator) {
+      const abortTarget = typeof abortLocator === "function" ? abortLocator() : page.locator(abortLocator);
+      races.push(abortTarget.waitFor({ timeout }).then(() => {
+        throw new Error("Unexpected clarification state");
+      }));
+    }
+    await Promise.race(races);
   } finally {
     page.off("response", onResponse);
   }

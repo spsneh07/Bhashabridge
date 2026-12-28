@@ -379,6 +379,18 @@ Independent acceptance recorded at **`92e685f55c96f0454b8a9e4dc34dcee7ac68bf08`*
   - Documented P2 residual risks retained for explicit owner acceptance: unsigned SLSA v1 provenance / `git archive` source linkage, Bookworm `wont-fix`/`not-fixed` native libraries (`glibc` `CVE-2026-5450`, `openssl 3.0.22-1~deb12u2`, `libsqlite3-0` `CVE-2025-7458`, `perl-base` `Module::Load` overmatch), Alpine `curl 8.23.0-r0` (`unknown`), and Next.js compiled `tar` (`UNKNOWN`).
 - **Signing preparation (`5G5B4`, `D:\BhashaBridge\5G5B4`):** Prepared canonical manifest payload, nonsecret `release.env` (using 64-zero `TUNNEL_DIGEST` exclusion sentinel), first-deployment rollback record, host-overlay template with explicit `UNRESOLVED` fields, transfer inventory, and owner signing checklist. Noted `deploy/manifest.py sign` requires `password=None` and provided encrypted-key detached signing compatible with `manifest.py verify` / `check_pair.py`. No production key generated or signed on owner's behalf.
 
+## Phase 5F.5B.8 — Independent QA Acceptance (`8dfac89`)
+
+- **Closed:** `5F.5B.6` **P1** (canonical 8-key `RESERVATION_FIELDS` reconciliation), **P2** (`strict_equal` recursive type-strict B1 transfer history equality), and **P2** (explicit `comparison` allowlist in `scripts/physics_browser_journey.mjs` and `scripts/chemistry_browser_journey.mjs`).
+- **Deferred (P3, non-blocking):** Add a `scalarOrNull()` type guard to the 4 allowlisted `comparison` fields across all three browser summary serializers (`stage2c`, `physics`, `chemistry`).
+- **Gate status:** **`GO`** for individually authorized `A1` / `B1` / `C1–C6` live QA (`196/196` focused pytest, `14/14` independent Python probes). `BUG-004`, educator sign-off, and Phase 5G ingress remain separate open gates.
+
+## Phase 5F.6A — Single Authorized `A1` Run Aborted at Startup (`b66115c4c17943bb99b0a2f71e38f504`)
+
+- **Result:** **`ABORTED / NO_LIVE_CALLS`** — the launcher's 10 s stdout poll timed out while Python finished importing `instrumented_live_api.py`, which wrote its initial snapshot right after the timeout (`count=0`, `events.jsonl` = **0 bytes**, no `browser/`, no `acceptance.json`).
+- **Provider usage:** **0 generations, 0 `countTokens`, 0 tokens, \$0.00 actual cost.** Both ports (`18001`, `13000`) verified closed and temporary secrets cleared.
+- **Per `BOUNDED_LIVE_QA.md` (no silent restarts under one approval):** Stopped without launching a second process. A fresh single-case authorization (with a longer 30 s API startup wait) is required to run `A1`.
+
 ## Phase 5G.4 disposition and 5G.5A gates
 
 **Closed for the empty private host.** Owner verified inbound denial, persistent bridge filtering, policy integrity and guard-before-Docker ordering. Synthetic IPv4 denials passed 72/72 before and 72/72 after reboot. Script 03 cleanup diagnostics were redundant deletion attempts. Final checks passed. See [progress](PROGRESS.md). The timer was canceled after persistence. Recovery and paired release rollback still need rehearsal.

@@ -642,6 +642,12 @@ Independent acceptance recorded at **`92e685f55c96f0454b8a9e4dc34dcee7ac68bf08`*
 - **5G.5B.4 Prep (`D:\BhashaBridge\5G5B4`):** Prepared canonical `release.manifest.payload.json` (`17379320...`), `release.env` (non-approving 64-zero `TUNNEL_DIGEST` sentinel excluding connector), `rollback.first-deploy.env`, `host-overlay.final.json` (unresolved host/secret fields marked `UNRESOLVED`), `transfer.inventory.json`, `SHA256SUMS`, and `OWNER_SIGNING_CHECKLIST.md` (with encrypted Ed25519 signing compatible with `deploy/manifest.py verify` / `check_pair.py`).
 - **Owner-pending:** Residual-risk acceptance, offline encrypted Ed25519 keygen, fingerprint pinning, and detached signing. **Ingress remains `NO-GO`** pending target-host firewall/DNS, Access/edge framing, DB TLS, log/load/rollback, `BUG-004`, educator sign-off, and live Gemini QA.
 
+## Dec 28 — Phase 5F.5B.8 Acceptance & Phase 5F.6A Startup Abort
+
+- **5F.5B.8 Independent QA Acceptance at `8dfac89`:** **`GO`** for individually authorized `A1`/`B1`/`C1–C6` live QA. Closed `5F.5B.6` P1 + both P2 findings (`196` focused pytest passed, `14/14` independent Python probes passed). Deferred P3: scalar-only guard on the 4 allowlisted `comparison` fields across `stage2c`, `physics`, and `chemistry` serializers.
+- **5F.6A `A1` (`bio-hi`, `gemini-3.1-flash-lite`) attempt (`b66115c4c17943bb99b0a2f71e38f504`):** **`ABORTED` before browser launch / first request** (launcher waited 10 s for the API startup snapshot; API finished writing `count=0` right after timeout). **`events.jsonl` is 0 bytes; 0 generations, 0 `countTokens`, 0 tokens, \$0.00 spent.** Ports `18001`/`13000` verified closed, temporary secrets cleared. No restart attempted under single-process rule.
+- **Next:** Re-authorize one fresh `A1` process with a 30 s API startup wait if live evidence is desired for GHCI; otherwise the 4-subject offline demo remains **`GO`**.
+
 ## Phase 5G.4 closed | Private Azure host only
 
 Owner-reported Azure results reviewed against 469fa43bff6edd2c693800376f203f4c0ae16538. The private B2ls_v2 VM runs Ubuntu 24.04.5, kernel 7.0.0-1027-azure, Docker 29.10.2 and Compose 5.8.1. No public IP. Effective NSG priority 100 denies all inbound traffic. Outbound connectivity and Azure Agent remained available. Host addresses, account identifiers and credentials are omitted.

@@ -248,3 +248,10 @@ The three browser runners stop on failed create responses and retain only the HT
 - **Fixed P1 in `scripts/stage2c_browser_journey.mjs`:** Replaced raw `insData.baseline`, `insData.reassessment`, and `insData.comparison` serialization in `summary.steps.insights` with explicit allowlisted fields (`concept`, `terminology`, `outcome`; comparison `concept`, `terminology`, `pattern`, `misconception`; `state`; `sourcePage`). Zero raw nested objects, response excerpts, clarification text, or reasoning evidence reach summary JSON.
 - **Audited sibling serializers:** Confirmed `scripts/physics_browser_journey.mjs` and `scripts/chemistry_browser_journey.mjs` write only `insightsState` and `comparison` (no `baseline`/`reassessment` objects).
 - **Deferred P2:** Exception wording refactor deferred as requested.
+
+
+## Phase 5F.4A.3B — Independent Acceptance at `27b3203`
+
+- **Original Stage 2C P1 (nested assessment evidence in summary JSON):** **CLOSED** at `27b3203` (`allowAttempt` + explicit `comparison` allowlist verified by `test_browser_summary_redacts_nested_evidence_sentinels`).
+- **Retained P2 (non-blocking for `A1`, address before candidate live QA):** Apply the same explicit `comparison` field allowlist in `scripts/physics_browser_journey.mjs` and `scripts/chemistry_browser_journey.mjs`.
+- **Gate status:** **`A1` — `CONDITIONAL GO`** (single authorized process, verified billing, clean loopback); **`BUG-004` — `OPEN`**; **Production expansion — `NO-GO`** (pending educator sign-off, live candidate QA, and upstream reliability).

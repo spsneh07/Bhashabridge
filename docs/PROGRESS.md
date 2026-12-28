@@ -486,3 +486,12 @@ Closed the P1 nested evidence exposure in `scripts/stage2c_browser_journey.mjs` 
 - **Sibling audit:** `scripts/physics_browser_journey.mjs` and `scripts/chemistry_browser_journey.mjs` verified free of raw `baseline`/`reassessment` objects.
 - **Regression:** Added `test_browser_summary_redacts_nested_evidence_sentinels` executing the exact extracted JS serializer via `node` against nested sensitive sentinels (`response`, `excerpt`, `clarification`, `reasoning`, `source`, extra keys).
 - **Deferred:** P2 exception wording refactor.
+
+
+## Dec 28 — Independent Acceptance at `27b3203`: Question Generation QA Safeguards
+
+Independent acceptance recorded at **`27b3203`** (`feat/production-readiness`):
+
+- **Original Stage 2C P1:** **CLOSED** (`stage2c_browser_journey.mjs` summary allowlist verified; `36/36` in `tests/test_qa_budget.py`, `node --check` exit `0`).
+- **Retained P2:** Apply explicit `comparison` field allowlist to `scripts/physics_browser_journey.mjs` and `scripts/chemistry_browser_journey.mjs` before candidate live QA.
+- **Current status:** **`A1` — `CONDITIONAL GO`** (single supervised process, verified billing, clean loopback); **`BUG-004` — `OPEN`**; **Production expansion — `NO-GO`**.

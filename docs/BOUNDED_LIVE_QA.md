@@ -54,9 +54,19 @@ connection failure or HTTP 500/502/503/504 and one terminal success. Two consecu
 failures still close the run. Failed attempts retain their reservation and preflight
 count. Provider usage and version are unavailable for those attempts and must be absent
 or null. Successful input and total tokens must match session usage, including matching
-candidate and thinking counts when supplied. A1/B1 repairs require the corresponding
-initial evidence failure and confirmed repair. Missing identities, extra attempts and
+candidate and thinking counts when supplied. Missing identities, extra attempts and
 inconsistent evidence fail closed. Historical logs cannot substitute for a new run.
+
+### Semantic repair reconciliation (5F.5B.3)
+
+Each BridgeCheck or BridgeBack evaluation uses one request trace across both axes.
+Logical call ordinals include transport attempts. An initial failure must identify
+one or more distinct fields checked by semantic.py (source_key, student_answer_span,
+or application-only reasoning_quote). The next logical call must be a verified
+SpanRepair on that trace, operation and axis. Every repair requires that failure.
+Only one repair is allowed per evaluation. A recovered transport retry remains part
+of its original call. B1 can repair once in each evaluation and must share the full
+Review, Translation, Review transfer history between parent and child sessions.
 
 ## Bounds and prerequisites
 

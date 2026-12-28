@@ -294,3 +294,7 @@ Offline verification passed. Live A1 remains unverified. BUG-004, educator sign-
 - **QA evidence reconciliation P1 (`27f436e`):** **CLOSED**.
 - **Independent verification:** **36/36** independent probes passed; **30/30** inconsistent cases rejected.
 - **Gate status:** **Revised `A1` — `CONDITIONAL GO`** (single authorized process, verified billing, clean loopback); **`BUG-004` — `OPEN`**; **Production expansion — `NO-GO`**.
+
+## Phase 5F.5B.3 - Semantic repair reconciliation
+
+**Repair reconciliation P1 closed offline.** The 5F.5B.2 audit superseded the earlier A1 conditional GO. Both A1 and B1 accepted an unresolved evidence failure or two repairs in one evaluation. All four cases now reject. B1 also rejected a truncated shared transfer history after the fix. Independent acceptance remains pending.

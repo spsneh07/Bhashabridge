@@ -89,8 +89,9 @@ def test_acceptance(tmp_path, defect):
     for op, axis in [("questions", "none")] * 3 + [
             ("bridgecheck", "application"), ("bridgecheck", "terminology")]:
         event = run.reserve(run.case.model, op, axis)
-        event.update(call_id=str(run.count), schema=schemas.pop(0), count_status=200, upstream_status=200, counted=200, input=200, output=20,
-                     version=run.case.model)
+        ordinal = 1 + sum(c["operation"] == op for c in calls)
+        event.update(call_id=f"{int(op == 'questions'):024x}:{ordinal}", schema=schemas.pop(0),
+                     count_status=200, upstream_status=200, counted=200, input=200, output=20, version=run.case.model)
         calls.append(usage(event))
         if defect == "model":
             event["version"] = "offline-mock"
@@ -194,7 +195,10 @@ def test_kill_after_terminate_timeout():
     (key, defect) for key in ("A1", "B1") for defect in (
         "provenance", "fabricated", "unrelated", "attribution", "tokens", "input", "thinking",
         "duplicate", "duplicate_id", "orphan", "failed_usage", "missing_count", "changed_count", "wrong_schema",
-        "wrong_axis", "mock", "recovered", "connection", "repair", "fake_repair", "early_success")])
+        "wrong_axis", "mock", "recovered", "connection", "repair", "fake_repair", "early_success",
+        "missing_repair", "double_repair", "foreign_trace", "late_repair", "wrong_repair_axis",
+        "unverified", "stray_marker", "repair_retry", "invalid_failure", "terminal_failure", "duplicate_repair", "wrong_ordinal")]
+    + [("B1", "independent_repairs"), ("B1", "cross_phase"), ("B1", "partial_history")])
 def test_assessment_gate(launcher, tmp_path, case, defect):
     ns = launcher["accept"].__globals__
     run = ns["Run"](tmp_path, case)
@@ -207,8 +211,15 @@ def test_assessment_gate(launcher, tmp_path, case, defect):
 
     def record(operation, axis="none", schema=None):
         schema = schema or {"application": "Semantics", "terminology": "Recognition"}[axis]
-        identity = str(run.count + 1)
-        retry = run.count == 1 and defect != "clean"
+        trace = ("questions", "bridgecheck", "lesson", "other", "bridgeback").index(operation)
+        ordinal = 1 + sum(e["operation"] == operation for e in run.events)
+        if schema == "SpanRepair" and defect == "foreign_trace":
+            trace = 9
+        if schema == "SpanRepair" and defect == "wrong_ordinal":
+            ordinal += 5
+        identity = f"{trace:024x}:{ordinal}"
+        retry = (schema == "SpanRepair" if defect == "repair_retry" else
+                 run.count == 1 and defect not in ("clean", "missing_repair", "double_repair"))
         if retry and defect == "duplicate_id":
             identity = calls[0]["call_id"]
         if retry:
@@ -264,12 +275,26 @@ def test_assessment_gate(launcher, tmp_path, case, defect):
     for schema in schemas:
         record("questions", schema=schema)
     record("bridgecheck", "application")
-    if defect in ("repair", "fake_repair"):
+    if defect in ("repair", "fake_repair", "missing_repair", "double_repair", "foreign_trace",
+                  "late_repair", "wrong_repair_axis", "unverified", "repair_retry", "invalid_failure",
+                  "independent_repairs", "cross_phase", "duplicate_repair", "wrong_ordinal"):
+        if defect != "fake_repair":
+            calls[-1]["initial_failure"] = ["reason" if defect == "invalid_failure" else "student_answer_span"]
+        if defect not in ("missing_repair", "late_repair", "cross_phase"):
+            record("bridgecheck", "terminology" if defect == "wrong_repair_axis" else "application", "SpanRepair")
+            if defect != "unverified":
+                calls[-1]["repaired"] = True
+    if defect == "duplicate_repair":
         record("bridgecheck", "application", "SpanRepair")
-        if defect == "repair":
-            calls[-2]["initial_failure"] = ["reason"]
-            calls[-1]["repaired"] = True
+        calls[-1]["repaired"] = True
     record("bridgecheck", "terminology")
+    if defect in ("double_repair", "terminal_failure"):
+        calls[-1]["initial_failure"] = ["source_key"]
+    if defect in ("double_repair", "late_repair"):
+        record("bridgecheck", "terminology" if defect == "double_repair" else "application", "SpanRepair")
+        calls[-1]["repaired"] = True
+    if defect == "stray_marker":
+        calls[-1]["repaired"] = True
     scores = [SCORES[0] if case in ("A1", "C1", "C4") else
               (0, 2, "POSSIBLE_CONCEPT_GAP") if case in ("C2", "C5") else
               (0, 0, "POSSIBLE_MIXED_GAP")]
@@ -283,15 +308,22 @@ def test_assessment_gate(launcher, tmp_path, case, defect):
         for schema in schemas:
             record("other", schema=schema)
         session.calls = calls.copy()
-        calls = calls[-generation:]
+        calls = calls[-1:] if defect == "partial_history" else calls[-generation:]
         record("bridgeback", "application")
+        if defect == "cross_phase":
+            record("bridgeback", "application", "SpanRepair")
+            calls[-1]["repaired"] = True
         record("bridgeback", "terminology")
+        if defect == "independent_repairs":
+            calls[-1]["initial_failure"] = ["source_key"]
+            record("bridgeback", "terminology", "SpanRepair")
+            calls[-1]["repaired"] = True
         scores.append((2, 2, "UNDERSTANDING_DEMONSTRATED"))
         session.transfer = attempt(scores[1])
     ns["session"] = lambda: session
     if defect == "provenance":
         session.construction = None
-    if defect not in ("clean", "recovered", "connection", "repair"):
+    if defect not in ("clean", "recovered", "connection", "repair", "repair_retry", "independent_repairs"):
         with pytest.raises(ns["HTTPException"]) as error:
             launcher["accept"](None, run.id, run.count, scores)
         assert error.value.status_code == 409 and run.closed

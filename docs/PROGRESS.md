@@ -538,3 +538,9 @@ Independent acceptance recorded at **`27f436eb7b915495f3a83db1ba52fed8f4034261`*
 - **QA reconciliation P1 (`27f436e`):** **CLOSED**.
 - **Independent probes:** **36/36** passed; **30/30** inconsistent cases rejected.
 - **Current gate status:** **Revised `A1` — `CONDITIONAL GO`** (single supervised process, verified billing, clean loopback); **`BUG-004` — `OPEN`**; **Production expansion — `NO-GO`**.
+
+## Phase 5F.5B.3 - Semantic repair reconciliation
+
+Reproduced all four 5F.5B.2 false acceptances and a partial B1 transfer history before fixing the QA gate. The gate now pairs every initial failure with one verified repair on the same axis and trace, limits repairs to one per evaluation and requires all three shared B1 setup calls. Separate BridgeCheck and BridgeBack repairs and recovered transport retries passed.
+
+Offline QA verification passed 112 tests in test_qa_budget.py and test_qa_counter.py, with one Starlette TestClient deprecation warning. Assessment, scoring and operational budgets are unchanged. No live or hosted requests. A1 remains on hold pending independent acceptance. BUG-004 remains open.

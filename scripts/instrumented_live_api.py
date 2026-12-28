@@ -168,6 +168,8 @@ def accept(request: Request, run_id: str, count: int, scores: list[tuple[int, in
                 e.get("operation") == "bridgeback" and e.get("upstream_status") == 200
                 for e in run.events)
             run.require(overlap > 0 and s.calls[-overlap:] == s.transfer.calls[:overlap])
+            if run.key == "B1":
+                run.require(overlap == 3 and all(c.get("operation") == "other" for c in calls[-overlap:]))
             calls.extend(s.transfer.calls[overlap:])
         return run.accept(run_id, count, scores, calls)
     except StopRun:

@@ -1,5 +1,6 @@
 """One authorized, sequential QA journey per process. No credentials or prompts on disk."""
 import json
+import re
 from dataclasses import asdict, dataclass
 from threading import Lock
 from time import monotonic
@@ -135,6 +136,40 @@ class Run:
                 self.require((e.get("output_tokens") or 0) + (e.get("thinking_tokens") or 0) <= e["output"])
         self.require(n == self.count)
 
+    def reconcile_repairs(self, calls):
+        traces = {}
+        next_attempt = {}
+        repaired = set()
+        pending = None
+        for call in calls:
+            op, axis, schema = call["operation"], call["axis"], call["schema"]
+            if op in ("bridgecheck", "bridgeback"):
+                # Both axes share one evaluation trace and one semantic repair allowance.
+                trace, _, ordinal = call["call_id"].partition(":")
+                self.require(re.fullmatch("[0-9a-f]{24}", trace)
+                             and traces.setdefault(op, trace) == trace
+                             and ordinal == str(next_attempt.get(op, 1)))
+                next_attempt[op] = int(ordinal) + 1 + call["retries"]
+            if pending is not None:
+                self.require((op, axis) == pending and schema == "SpanRepair"
+                             and call.get("repaired") is True and "initial_failure" not in call)
+                repaired.add(op)
+                pending = None
+                continue
+            self.require(schema != "SpanRepair" and "repaired" not in call)
+            if "initial_failure" in call:
+                failures = call["initial_failure"]
+                allowed = ("source_key", "student_answer_span")
+                if schema == "Semantics":
+                    allowed += ("reasoning_quote",)
+                self.require(op in traces and op not in repaired
+                             and (axis, schema) in (("application", "Semantics"), ("terminology", "Recognition"))
+                             and isinstance(failures, list) and failures
+                             and all(field in allowed for field in failures)
+                             and len(set(failures)) == len(failures))
+                pending = (op, axis)
+        self.require(pending is None)
+
     def accept(self, run_id, count, scores, calls):
         with self.lock:
             self.require(run_id == self.id and self.case.expected <= count == self.count
@@ -142,6 +177,7 @@ class Run:
             self.require(self.log.read_text(encoding="utf-8").splitlines()
                          == [json.dumps(e) for e in self.events])
             self.reconcile(calls)
+            self.reconcile_repairs(calls)
             good = [(c["operation"], c["axis"]) for c in calls]
             baseline = ({"A1": (2, 0), "C1": (2, 0), "C4": (2, 0),
                          "C2": (0, 2), "C5": (0, 2)}.get(self.key, (0, 0)))
@@ -168,12 +204,6 @@ class Run:
                                            for schema in ("Review", "Translation", "Review"))
                     expected_stages.extend([(phase, "application", "Semantics"),
                                             (phase, "terminology", "Recognition")])
-                # A span repair must immediately follow the corresponding diagnosis.
-                for i, (op, axis, schema) in enumerate(stages):
-                    if schema == "SpanRepair":
-                        self.require(i > 0 and calls[i].get("repaired") is True
-                                     and calls[i-1].get("initial_failure") and stages[i-1][:2] == (op, axis)
-                                     and stages[i-1][2] in ("Semantics", "Recognition"))
                 self.require([stage for stage in stages if stage[2] != "SpanRepair"] == expected_stages)
             self.require(good[:generation] == [("questions", "none")] * generation
                          and good[-1] == axes[-1])

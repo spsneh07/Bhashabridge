@@ -661,6 +661,13 @@ Independent acceptance recorded at **`92e685f55c96f0454b8a9e4dc34dcee7ac68bf08`*
 - **Fix:** Allow `s.state in (State.DIAGNOSIS_READY, State.INTERVENTION_READY)` for `A1`, emit sanitized `accept_rejected` enum reason codes in `instrumented_live_api.py`, and add 4 targeted regressions reproducing the `503→200` retry sequence and sanitized logging in `apps/api/tests/test_qa_budget.py`.
 - **Fresh `A1` live QA:** **`GO`** (once owner authorizes one fresh process). `BUG-004` remains **OPEN**.
 
+## Dec 28 — Phase 5F.6A.3: Authorized `A1` Live Acceptance **`PASS`** (`70e20a5b353f4612bb3041305f92e2bf`)
+
+- **Result:** **`PASS`** — real `/_qa/accept` `HTTP 200`, valid `acceptance.json`, verified `gemini-3.1-flash-lite` provenance, deterministic construction, full telemetry reconciliation.
+- **Usage:** `6` generations (`5` nominal + `1` auto-recovered `504` on `bridgecheck/Recognition`) + `6` `countTokens` (`HTTP 200`), **`2,735` in / `325` out tokens**, **`27,562 ms` summed provider latency** (`7,937 ms` successful + `19,625 ms` retried `504`), **`$0.03072` reserved** (under `$0.04096` ceiling), `197.6 s` remaining on `240 s` deadline.
+- **Diagnosis & Scores:** **`concept=2` (`2/2`), `terminology=0` (`0/2`), `LIKELY_LANGUAGE_GAP`, `recommended="term_only"`, `available=true`**.
+- **Cleanup & Status:** Ports `18001`/`13000` closed, secrets cleared. **`BUG-004` stays OPEN** (`1× HTTP 504` auto-recovered). **`B1` (`math-hinglish`, `gemini-3.5-flash-lite`) — `GO`** pending explicit single-process owner authorization.
+
 ## Phase 5G.4 closed | Private Azure host only
 
 Owner-reported Azure results reviewed against 469fa43bff6edd2c693800376f203f4c0ae16538. The private B2ls_v2 VM runs Ubuntu 24.04.5, kernel 7.0.0-1027-azure, Docker 29.10.2 and Compose 5.8.1. No public IP. Effective NSG priority 100 denies all inbound traffic. Outbound connectivity and Azure Agent remained available. Host addresses, account identifiers and credentials are omitted.

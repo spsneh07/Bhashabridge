@@ -415,6 +415,22 @@ Independent acceptance recorded at **`92e685f55c96f0454b8a9e4dc34dcee7ac68bf08`*
   - Added sanitized enum `accept_rejected run_id=... case=... reason=...` warning logging (non-enum reasons collapse to `gate_closed`; zero raw answers, prompts, or secrets).
   - Added 4 targeted regressions reproducing the exact `503→200` retry sequence and sanitized reason logging in `apps/api/tests/test_qa_budget.py`.
 
+## Phase 5F.6A.3 — Authorized `A1` Live Acceptance **`PASS`** (`70e20a5b353f4612bb3041305f92e2bf`)
+
+- **Result:** **`PASS`** — real `/_qa/accept` `HTTP 200`, valid `acceptance.json`, `source="live"`, `case="A1"`, `model="gemini-3.1-flash-lite"`, `status="PASS"`.
+- **Runtime:** `API_READY` `2,753 ms`, `WEB_READY` `1,939 ms`, total `~49 s` (`197,578 ms` remaining on `240 s` deadline).
+- **Calls (within `8/8` cap):** **`6` generations** (`5` nominal + `1` auto-recovered `504` retry on `bridgecheck/Recognition`) and **`6` `countTokens`** (`HTTP 200` × 6):
+  1. `questions` `Review` (`02e61972f99e890e38f695b4:1`): `HTTP 200` (`1,890 ms`, `1065 in / 24 out`)
+  2. `questions` `Translation` (`02e61972f99e890e38f695b4:2`): `HTTP 200` (`2,141 ms`, `178 in / 75 out`)
+  3. `questions` `Review` (`02e61972f99e890e38f695b4:3`): `HTTP 200` (`797 ms`, `216 in / 24 out`)
+  4. `bridgecheck` `Semantics` (`33df7253b7ac6b872c5cb724:1`): `HTTP 200` (`1,594 ms`, `834 in / 151 out`)
+  5. `bridgecheck` `Recognition` (`33df7253b7ac6b872c5cb724:2`): `HTTP 504` (`19,625 ms`, `counted=442`, `gateway_timeout`) → auto-retried
+  6. `bridgecheck` `Recognition` (`33df7253b7ac6b872c5cb724:2`): `HTTP 200` (`1,515 ms`, `442 in / 51 out`)
+- **Tokens & Cost:** **`2,735` input / `325` output** (`thinking_tokens=null`). Summed provider latency: **`27,562 ms`** (`7,937 ms` successful + `19,625 ms` retried `504`). Reserved cost: **`30,720,000` nUSD (`$0.03072`)** under `$0.04096` ceiling.
+- **Scores & Diagnosis:** **`concept=2` (`2/2`), `terminology=0` (`0/2`), `LIKELY_LANGUAGE_GAP`, `recommended="term_only"`, `available=true`**.
+- **Cleanup verified:** Ports `18001`/`13000` closed, temporary secrets cleared, zero restarts/manual retries.
+- **Remaining gates:** `A1` **`PASS`**. `BUG-004` remains **OPEN** (`1× HTTP 504` observed and auto-recovered). **`B1` (`math-hinglish`, `gemini-3.5-flash-lite`)** is **`GO`** pending explicit owner authorization; `C1–C6`, educator sign-off, and Phase 5G ingress remain separate gates.
+
 ## Phase 5G.4 disposition and 5G.5A gates
 
 **Closed for the empty private host.** Owner verified inbound denial, persistent bridge filtering, policy integrity and guard-before-Docker ordering. Synthetic IPv4 denials passed 72/72 before and 72/72 after reboot. Script 03 cleanup diagnostics were redundant deletion attempts. Final checks passed. See [progress](PROGRESS.md). The timer was canceled after persistence. Recovery and paired release rollback still need rehearsal.

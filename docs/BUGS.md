@@ -391,6 +391,22 @@ Independent acceptance recorded at **`92e685f55c96f0454b8a9e4dc34dcee7ac68bf08`*
 - **Provider usage:** **0 generations, 0 `countTokens`, 0 tokens, \$0.00 actual cost.** Both ports (`18001`, `13000`) verified closed and temporary secrets cleared.
 - **Per `BOUNDED_LIVE_QA.md` (no silent restarts under one approval):** Stopped without launching a second process. A fresh single-case authorization (with a longer 30 s API startup wait) is required to run `A1`.
 
+## Phase 5F.6A.1 — Fresh Authorized `A1` Live Run (`435a422e09a64d7385ca2828cfe481ac`)
+
+- **Result:** **`FAIL` (reconciliation gate `HTTP 409` — live pipeline itself succeeded)**
+- **Runtime:** `API_READY` in `2,725 ms`, `WEB_READY` in `5,196 ms`, total run `~43 s` (`202,670 ms` remaining on `240 s` deadline).
+- **Calls (within `8/8` cap):** **`6` generations** (`5` nominal + `1` automatic `503` retry on `questions/Review`) and **`6` `countTokens`** (`HTTP 200` × 6):
+  1. `questions` `Review` (`1c6a1541b8b543629f694fe5:1`): `HTTP 503` (`3,969 ms`, `counted=1065`) → auto-retried
+  2. `questions` `Review` (`1c6a1541b8b543629f694fe5:1`): `HTTP 200` (`3,437 ms`, `1065 in / 24 out`)
+  3. `questions` `Translation` (`1c6a1541b8b543629f694fe5:3`): `HTTP 200` (`3,219 ms`, `178 in / 75 out`)
+  4. `questions` `Review` (`1c6a1541b8b543629f694fe5:4`): `HTTP 200` (`3,562 ms`, `216 in / 24 out`)
+  5. `bridgecheck` `Semantics` (`2cef784aaa770e3ab1a47635:1`): `HTTP 200` (`1,500 ms`, `834 in / 151 out`)
+  6. `bridgecheck` `Recognition` (`2cef784aaa770e3ab1a47635:2`): `HTTP 200` (`2,031 ms`, `442 in / 51 out`)
+- **Tokens & Cost:** **`2,735` input / `325` output** (`thinking_tokens=null`) across the 5 successful calls (`17,718 ms` summed provider latency). Reserved cost: **`30,720,000` nUSD (`$0.03072`)** under `$0.04096` ceiling.
+- **Actual Diagnosis & Scores (matched expected):** **`concept=2` (`2/2`), `terminology=0` (`0/2`), `outcome="LIKELY_LANGUAGE_GAP"`, `recommended="term_only"`, `available=true`**.
+- **Failure Taxonomy:** `/_qa/accept` returned `HTTP 409` (`run.closed=true`, no `acceptance.json`), masked as `"Browser journey failed"` by `safeFailure(err)`. Exact failing `run.require(...)` predicate was not logged before process exit; **separate follow-up needed** to emit a sanitized `accept_rejected` reason code in `instrumented_live_api.py` before re-running `A1`.
+- **Cleanup verified:** Ports `18001`/`13000` closed, temporary secrets cleared, zero restarts/retries. `BUG-004` remains **OPEN** (`1× HTTP 503` observed and recovered automatically).
+
 ## Phase 5G.4 disposition and 5G.5A gates
 
 **Closed for the empty private host.** Owner verified inbound denial, persistent bridge filtering, policy integrity and guard-before-Docker ordering. Synthetic IPv4 denials passed 72/72 before and 72/72 after reboot. Script 03 cleanup diagnostics were redundant deletion attempts. Final checks passed. See [progress](PROGRESS.md). The timer was canceled after persistence. Recovery and paired release rollback still need rehearsal.

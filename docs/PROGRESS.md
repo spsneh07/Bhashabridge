@@ -648,6 +648,13 @@ Independent acceptance recorded at **`92e685f55c96f0454b8a9e4dc34dcee7ac68bf08`*
 - **5F.6A `A1` (`bio-hi`, `gemini-3.1-flash-lite`) attempt (`b66115c4c17943bb99b0a2f71e38f504`):** **`ABORTED` before browser launch / first request** (launcher waited 10 s for the API startup snapshot; API finished writing `count=0` right after timeout). **`events.jsonl` is 0 bytes; 0 generations, 0 `countTokens`, 0 tokens, \$0.00 spent.** Ports `18001`/`13000` verified closed, temporary secrets cleared. No restart attempted under single-process rule.
 - **Next:** Re-authorize one fresh `A1` process with a 30 s API startup wait if live evidence is desired for GHCI; otherwise the 4-subject offline demo remains **`GO`**.
 
+## Dec 28 — Phase 5F.6A.1: Fresh Authorized `A1` Live Run (`435a422e09a64d7385ca2828cfe481ac`)
+
+- **Result:** **`FAIL` on `/_qa/accept` (`HTTP 409`)**, though the **entire live `bio-hi` Gemini pipeline succeeded**: **`concept=2` (`2/2`), `terminology=0` (`0/2`), `LIKELY_LANGUAGE_GAP`, `recommended="term_only"`, `available=true`**.
+- **Usage:** `6` generations (`5` nominal + `1` auto-recovered `503` on `questions/Review`) + `6` `countTokens` (`HTTP 200`), **`2,735` in / `325` out tokens**, **`17,718 ms` provider latency**, **`$0.03072` reserved** (under `$0.04096` ceiling), `202.7 s` remaining on `240 s` deadline.
+- **Note:** Exact failing `run.require(...)` predicate inside `/_qa/accept` was not logged before exit (`safeFailure` emits `"Browser journey failed"`). Ports `18001`/`13000` closed, secrets cleared, zero restarts. **`BUG-004` stays OPEN** (`1× HTTP 503` recovered automatically).
+- **Next:** Either (a) add sanitized `accept_rejected` reason logging in `instrumented_live_api.py` before another `A1` attempt, or (b) proceed directly to GHCI PPT + 3–5 min MP4 using the accepted 4-subject `/offline-demo`.
+
 ## Phase 5G.4 closed | Private Azure host only
 
 Owner-reported Azure results reviewed against 469fa43bff6edd2c693800376f203f4c0ae16538. The private B2ls_v2 VM runs Ubuntu 24.04.5, kernel 7.0.0-1027-azure, Docker 29.10.2 and Compose 5.8.1. No public IP. Effective NSG priority 100 denies all inbound traffic. Outbound connectivity and Azure Agent remained available. Host addresses, account identifiers and credentials are omitted.

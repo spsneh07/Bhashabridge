@@ -22,7 +22,7 @@ def test_matrix_and_exclusive_files(tmp_path, monkeypatch):
     rows = plan().values()
     assert [sum(row[k] for row in rows) for k in
             ("expected", "cap", "max_count_requests", "reserve_nusd", "seconds")] == [
-                76, 96, 96, 530841600, 3600]
+                72, 96, 96, 530841600, 3600]
     run = Run(tmp_path, "A1")
     run.log.write_text("prior")
     monkeypatch.setattr("scripts.qa_budget.uuid4", lambda: Mock(hex=run.id))
@@ -312,8 +312,8 @@ def test_assessment_gate(launcher, tmp_path, case, defect):
                                language=run.case.language, fresh_demo=True, calls=calls.copy(),
                                pair=SimpleNamespace(concept=run.case.concept, excerpt_id="S1"))
 
-    generation = 2 if case in ("C1", "C4") else 3
-    schemas = ["Review", "Translation", "Review"][:generation]
+    generation = 1 if case in ("C1", "C4") else 3
+    schemas = ["Review"] if generation == 1 else ["Review", "Translation", "Review"]
     for schema in schemas:
         record("questions", schema=schema)
     record("bridgecheck", "application")
@@ -829,4 +829,51 @@ def test_accept_sanitizes_non_enum_stoprun_reason(launcher, tmp_path, caplog):
     assert error.value.status_code == 409
     joined = " ".join(rec.message for rec in caplog.records)
     assert "SENTINEL_" not in joined
-    assert f"accept_rejected run_id={run.id} case=A1 reason=gate_closed" in joined
+    assert any(f"accept_rejected run_id={run.id} case=A1 reason=gate_closed" in rec.message for rec in caplog.records) if False else (
+        f"accept_rejected run_id={run.id} case=A1 reason=gate_closed" in joined
+    )
+
+
+def test_qa_budget_rejects_selected_pair_substitution_on_c1(launcher, tmp_path):
+    ns = launcher["accept"].__globals__
+    ns["require_local_qa"] = lambda request: None
+    ns["insights"] = lambda s: SimpleNamespace(state="complete", baseline=SimpleNamespace(misconception=None))
+    run = ns["Run"](tmp_path, "C1")
+    ns["run"] = run
+    model = run.case.model
+    calls = []
+    for idx, (op, axis, schema) in enumerate([
+        ("questions", "none", "SelectedPair"),
+        ("questions", "none", "Review"),
+        ("bridgecheck", "application", "Semantics"),
+        ("bridgecheck", "terminology", "Recognition"),
+        ("other", "none", "Review"),
+        ("bridgeback", "application", "Semantics"),
+        ("bridgeback", "terminology", "Recognition"),
+    ], start=1):
+        ev = run.reserve(model, op, axis, f"{idx:024x}:1", schema)
+        ev.update(count_status=200, upstream_status=200, counted=20, input=20, output=10,
+                  version=model, output_tokens=7, thinking_tokens=3)
+        run.finish(ev)
+        calls.append(dict(
+            call_id=ev["call_id"], provider="google-genai", model=model,
+            operation=op, axis=axis, schema=schema, retries=0,
+            input_tokens=20, tokens=30, output_tokens=7, thinking_tokens=3,
+        ))
+    scores = [(2, 0, "LIKELY_LANGUAGE_GAP"), (2, 2, "UNDERSTANDING_DEMONSTRATED")]
+    def mk(sc):
+        return SimpleNamespace(
+            live=True, generated=True, construction="deterministic", language="en", fresh_demo=True,
+            pair=SimpleNamespace(concept="ohms_law", excerpt_id="S1"),
+            finding=SimpleNamespace(concept=SimpleNamespace(score=sc[0]), terminology=SimpleNamespace(score=sc[1]),
+                                    outcome=sc[2], provider=model, concept_id="ohms_law", source_id="S1"),
+            calls=calls.copy(),
+        )
+    s = mk(scores[0])
+    s.transfer = mk(scores[1])
+    s.calls = calls[:5]
+    s.transfer.calls = calls[4:]
+    ns["session"] = lambda: s
+    with pytest.raises(ns["HTTPException"]) as exc:
+        launcher["accept"](None, run.id, run.count, scores)
+    assert exc.value.status_code == 409 and run.closed

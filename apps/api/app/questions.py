@@ -521,7 +521,15 @@ def _fresh_task(extra_note: str = "") -> str:
 
 
 def supported_demo(doc: Document, concept: str) -> bool:
-    return concept in ("osmosis", "derivative") and doc == DEMOS[concept]
+    if concept in ("osmosis", "derivative"):
+        return doc == DEMOS[concept]
+    from .adapters import get_adapter
+    from .content import CANDIDATE_DEMOS
+    return (
+        concept in CANDIDATE_DEMOS
+        and get_adapter(concept) is not None
+        and doc == CANDIDATE_DEMOS[concept]
+    )
 
 
 def generate_fresh(

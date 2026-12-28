@@ -709,6 +709,12 @@ Independent acceptance recorded at **`92e685f55c96f0454b8a9e4dc34dcee7ac68bf08`*
 - **Scores & Insights:** **`0/0` `POSSIBLE_MIXED_GAP` (`distance_as_speed`)** → grounded `PersonaClass` + `TermBridge` → fresh **`2/2` `UNDERSTANDING_DEMONSTRATED`** → complete Insights (`both_improved`, `no_longer_evidenced`) → `BridgeReport` PDF (`4870` chars, cleaned up).
 - **Updated status:** **`A1` — `PASS`**; **`B1` — `PASS`**; **`C1` — `FAIL`** (`schema_validation`); **`C4` — `NO-GO`**; **`BUG-004` — `OPEN`**. Both primary subjects (Biology Hindi + Math Hinglish) now have verified live acceptance!
 
+## Dec 28 — Phase 5F.7B: Unified Deterministic Construction (Physics & Chemistry)
+
+- Extended `supported_demo()` (`questions.py`) and `build_supported_pair()` (`adapters.py`) to predefined Physics (`Circuit`) and Chemistry (`Reaction`) strictly behind existing dev/test opt-in gates, preserving mandatory Gemini `Review`, localization, semantic evaluation, `Plan`, provenance, leak guards, and unchanged Bio/Math/upload paths.
+- Updated `C1–C6` QA gates (`qa_budget.py`, `instrumented_live_api.py`): `C1`/`C4` nominal **`6`** (cap `10`), `C2`/`C3`/`C5`/`C6` nominal **`11`** (cap `13`), total nominal `76` → **`72`**, rejecting `SelectedPair` substitution across all cases.
+- **Verified offline:** `296/296` targeted pytest passes across 6 suites (`test_phase5f7b_deterministic.py`, `test_qa_budget.py`, `test_qa_counter.py`, `test_grounding_contract.py`, `test_ohms_law.py`, `test_limiting_reactant.py`). Ready for independent review before fresh `C1`/`C4` live QA.
+
 ## Phase 5G.4 closed | Private Azure host only
 
 Owner-reported Azure results reviewed against 469fa43bff6edd2c693800376f203f4c0ae16538. The private B2ls_v2 VM runs Ubuntu 24.04.5, kernel 7.0.0-1027-azure, Docker 29.10.2 and Compose 5.8.1. No public IP. Effective NSG priority 100 denies all inbound traffic. Outbound connectivity and Azure Agent remained available. Host addresses, account identifiers and credentials are omitted.

@@ -167,12 +167,11 @@ def accept(request: Request, run_id: str, count: int, scores: list[tuple[int, in
             if run.key == "B1":
                 run.require(insights(s).baseline.misconception == "distance_as_speed",
                             "b1_misconception")
-        if run.key in ("A1", "B1"):
-            run.require(all(a.construction == "deterministic" and a.finding is not None
-                            and a.finding.concept_id == a.pair.concept == run.case.concept
-                            and a.finding.source_id and a.finding.source_id == a.pair.excerpt_id == s.pair.excerpt_id
-                            and a.language == run.case.language for a in attempts),
-                        "provenance")
+        run.require(all(a.construction == "deterministic" and a.finding is not None
+                        and a.finding.concept_id == a.pair.concept == run.case.concept
+                        and a.finding.source_id and a.finding.source_id == a.pair.excerpt_id == s.pair.excerpt_id
+                        and a.language == run.case.language for a in attempts),
+                    "provenance")
         run.require(all(a.finding.provider == run.case.model for a in attempts), "finding_model")
         run.require(scores == [(a.finding.concept.score, a.finding.terminology.score,
                                 a.finding.outcome) for a in attempts], "scores_mismatch")
@@ -184,10 +183,11 @@ def accept(request: Request, run_id: str, count: int, scores: list[tuple[int, in
                 for e in run.events)
             run.require(overlap > 0 and strict_equal(s.calls[-overlap:], s.transfer.calls[:overlap]),
                         "transfer_history_mismatch")
-            if run.key == "B1":
-                run.require(overlap == 3 and all(c.get("operation") == "other" for c in calls[-overlap:])
-                            and all(c.get("operation") == "bridgeback" for c in s.transfer.calls[overlap:]),
-                            "b1_transfer_overlap")
+            expected_overlap = 1 if run.case.language == "en" else 3
+            run.require(overlap == expected_overlap
+                        and all(c.get("operation") == "other" for c in calls[-overlap:])
+                        and all(c.get("operation") == "bridgeback" for c in s.transfer.calls[overlap:]),
+                        "transfer_overlap")
             calls.extend(s.transfer.calls[overlap:])
         return run.accept(run_id, count, scores, calls)
     except StopRun as exc:

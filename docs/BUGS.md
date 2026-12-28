@@ -506,6 +506,13 @@ Independent acceptance recorded at **`92e685f55c96f0454b8a9e4dc34dcee7ac68bf08`*
 - **Cleanup verified:** Ports `18001`/`13000` closed, temporary secrets cleared, zero restarts/manual retries.
 - **Updated gate status:** **`A1` (`bio-hi`) — `PASS`**; **`B1` (`math-hinglish`) — `PASS`**; **`C1` (`ohms_law`) — `FAIL`** (`schema_validation`); **`C4` (`limiting_reactant`) — `NO-GO`**; **`BUG-004` — `OPEN`** (`1× HTTP 503` auto-recovered).
 
+## Phase 5F.7B — Unified Deterministic Construction for Physics & Chemistry
+
+- **Backend (`apps/api/app/questions.py`, `apps/api/app/adapters.py`):** Extended `supported_demo()` to exact predefined `CANDIDATE_DEMOS` strictly when `get_adapter(concept) is not None` (disabled candidates and uploaded/pasted paths remain unchanged). Extended `build_supported_pair()` for `Circuit` (`voltage`/`current`/`resistance`) and `Reaction` (`first`/`second`/`tie`) reusing existing canonical prompts, distinct baseline/transfer MCQ stems, deterministic `scenario_fingerprint` placement, and exact source provenance. Mandatory Gemini `Review`, `Translation`, localization `Review`, `Semantics`, `Recognition`, `Plan`, and all strict validators remain intact.
+- **QA acceptance (`scripts/qa_budget.py`, `scripts/instrumented_live_api.py`):** Updated `C1`/`C4` nominal calls `8` → **`6`** (retaining `cap=10`), kept `C2`/`C3`/`C5`/`C6` at `11`/`13` (matrix nominal total `76` → **`72`**, caps/costs/deadlines unchanged). Enforced deterministic provenance, exact ordered call sequences, and `SelectedPair` rejection across **all** cases (`A1`, `B1`, `C1–C6`).
+- **Verification:** `296/296` targeted tests passed across `test_phase5f7b_deterministic.py`, `test_qa_budget.py`, `test_qa_counter.py`, `test_grounding_contract.py`, `test_ohms_law.py`, and `test_limiting_reactant.py`.
+- **Gate status:** **`A1` — `PASS`**; **`B1` — `PASS`**; **`C1`/`C4` — ready for independent review** before fresh live QA; Physics/Chemistry remain dev/test-only pending educator sign-off; **`BUG-004` — `OPEN`**.
+
 ## Phase 5G.4 disposition and 5G.5A gates
 
 **Closed for the empty private host.** Owner verified inbound denial, persistent bridge filtering, policy integrity and guard-before-Docker ordering. Synthetic IPv4 denials passed 72/72 before and 72/72 after reboot. Script 03 cleanup diagnostics were redundant deletion attempts. Final checks passed. See [progress](PROGRESS.md). The timer was canceled after persistence. Recovery and paired release rollback still need rehearsal.

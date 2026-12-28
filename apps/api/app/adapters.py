@@ -1335,7 +1335,7 @@ def _motion_prompt(s: Motion) -> str:
             f"At {t} seconds, what velocity should its sensor show at that instant, and why?")
 
 
-def build_supported_pair(adapter: ConceptAdapter, scenario: Gradient | Motion, answer: str,
+def build_supported_pair(adapter: ConceptAdapter, scenario: Any, answer: str,
                          *, transfer: bool) -> Pair:
     base = adapter.build_predefined_pair()
     if isinstance(scenario, Gradient):
@@ -1344,12 +1344,34 @@ def build_supported_pair(adapter: ConceptAdapter, scenario: Gradient | Motion, a
                 if transfer else
                 "Which term describes net water movement across a selectively permeable membrane due to a solute gradient?")
         options = ["evaporation", "filtration"]
-    else:
+    elif isinstance(scenario, Motion):
         application = _motion_prompt(scenario)
         stem = ("Which term describes the slope of the tangent to a position-time graph at a given instant?"
                 if transfer else
                 "Which term names the instantaneous rate of change of position with respect to time?")
         options = ["integral", "mean"]
+    elif adapter.concept_id == "ohms_law":
+        from .ohms_law import _ohm_canonical_prompt
+
+        application = _ohm_canonical_prompt(scenario)
+        stem = (
+            "Which law relates voltage, current, and resistance in an ohmic resistor at constant temperature?"
+            if transfer else
+            "Which law states that at constant temperature, current through an ohmic resistor is directly proportional to voltage?"
+        )
+        options = ["Hooke's law", "conservation of energy"]
+    elif adapter.concept_id == "limiting_reactant":
+        from .limiting_reactant import _reaction_canonical_prompt
+
+        application = _reaction_canonical_prompt(scenario)
+        stem = (
+            "Which term names the reactant that runs out first and controls the amount of product?"
+            if transfer else
+            "Which term describes the reactant that is completely consumed first and limits product formed?"
+        )
+        options = ["excess reactant", "catalyst"]
+    else:
+        raise ValueError(f"Unsupported deterministic scenario for {adapter.concept_id}")
     options.insert(int(scenario_fingerprint(scenario), 16) % 3, base.term)
     choices = " ".join(f"{label}) {option}" for label, option in zip("ABC", options))
     return Pair.model_validate(dict(base.model_dump(), scenario=scenario, application=application,

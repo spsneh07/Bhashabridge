@@ -47,10 +47,10 @@ class Case:
 CASES = {
     "A1": Case("bio-hi", "osmosis", "hi", 5, 8),
     "B1": Case("math-hinglish", "derivative", "hinglish", 11, 16, CANDIDATE),
-    "C1": Case("en-voltage", "ohms_law", "en", 8, 10),
+    "C1": Case("en-voltage", "ohms_law", "en", 6, 10),
     "C2": Case("hi-current", "ohms_law", "hi", 11, 13),
     "C3": Case("hinglish-resistance", "ohms_law", "hinglish", 11, 13),
-    "C4": Case("en-first", "limiting_reactant", "en", 8, 10),
+    "C4": Case("en-first", "limiting_reactant", "en", 6, 10),
     "C5": Case("hi-second", "limiting_reactant", "hi", 11, 13),
     "C6": Case("hinglish-tie", "limiting_reactant", "hinglish", 11, 13),
 }
@@ -228,19 +228,18 @@ class Run:
             axes = [(op, axis) for op, axis in good if axis != "none"]
             self.require([pair for i, pair in enumerate(axes) if i == 0 or pair != axes[i-1]] ==
                          [(op, axis) for op in phases for axis in ("application", "terminology")])
-            generation = 2 if self.case.language == "en" else 3
-            if self.key in ("A1", "B1"):
-                stages = [(e["operation"], e["axis"], e.get("schema")) for e in calls]
-                expected_stages = []
-                for phase in phases:
-                    if phase == "bridgeback":
-                        expected_stages.append(("lesson", "none", "Plan"))
-                    operation = "questions" if phase == "bridgecheck" else "other"
-                    expected_stages.extend((operation, "none", schema)
-                                           for schema in ("Review", "Translation", "Review"))
-                    expected_stages.extend([(phase, "application", "Semantics"),
-                                            (phase, "terminology", "Recognition")])
-                self.require([stage for stage in stages if stage[2] != "SpanRepair"] == expected_stages)
+            generation = 1 if self.case.language == "en" else 3
+            gen_schemas = ("Review",) if self.case.language == "en" else ("Review", "Translation", "Review")
+            stages = [(e["operation"], e["axis"], e.get("schema")) for e in calls]
+            expected_stages = []
+            for phase in phases:
+                if phase == "bridgeback" and baseline[0] == 0:
+                    expected_stages.append(("lesson", "none", "Plan"))
+                operation = "questions" if phase == "bridgecheck" else "other"
+                expected_stages.extend((operation, "none", schema) for schema in gen_schemas)
+                expected_stages.extend([(phase, "application", "Semantics"),
+                                        (phase, "terminology", "Recognition")])
+            self.require([stage for stage in stages if stage[2] != "SpanRepair"] == expected_stages)
             self.require(good[:generation] == [("questions", "none")] * generation
                          and good[-1] == axes[-1])
             if self.key != "A1":

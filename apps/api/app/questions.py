@@ -1,6 +1,7 @@
 import json
 import logging
 import re
+import unicodedata
 from enum import Enum
 from fractions import Fraction
 from hashlib import sha256
@@ -168,7 +169,7 @@ class PairRejection(Problem):
 
 
 def _term_key(value: str) -> str:
-    return " ".join(value.casefold().split())
+    return " ".join(unicodedata.normalize("NFKC", value).casefold().split())
 
 
 def _check_variants(pair: Pair, options: Iterable[str]) -> None:

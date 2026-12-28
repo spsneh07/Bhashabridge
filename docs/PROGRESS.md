@@ -501,3 +501,8 @@ Independent acceptance recorded at **`27b3203`** (`feat/production-readiness`):
 Kept the exact quotation, suspicious-content, application leakage and independent review gates. Generation instructions now require a verbatim span of at least 40 trimmed characters containing the target and supporting rule, preserved line breaks, an ASCII target with letters, nonblank rubric and genuine variants. Only the predefined osmosis demo requests the whole source. Pasted and uploaded documents retain the supporting-span contract. The existing two-candidate limit, provider routing, localization and scoring are unchanged.
 
 202 affected backend tests passed offline, including 16 grouped predicates, ordered raw/canonical rejections, static retry feedback, sensitive sentinels, alias preservation, distractor rejection, recovery, terminal 422, SDK 502 and all 16 Biology concentration configurations reaching mocked review. One Starlette TestClient deprecation warning. No live generation, token counting, hosted writes or full regression. Historical A1 causes remain unresolved. BUG-004, multilingual live acceptance and educator sign-off remain pending.
+
+
+## Dec 28 — Phase 5F.4A.7A: Unicode-Equivalent Distractor Fix
+
+Closed the Unicode distractor P1 against `3e0daed`: applied `unicodedata.normalize("NFKC", value)` before `.casefold().split()` in `apps/api/app/questions.py` `_term_key()` without altering global scoring, localization, or retry contracts. Added focused NFKC regression cases (`ｆiltration`, `filtratiｏn`) in `apps/api/tests/test_grounding_contract.py` confirming rejection before `Review` or scoring. Zero live calls, hosted writes, or pushes.

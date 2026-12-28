@@ -64,6 +64,8 @@ def test_ordered_raw_then_canonical_failure(caplog):
     (["osmozis"], "missing_target"),
     (["osmosis", " FILTRATION "], "distractor_variant"),
     (["osmosis", "evaporation"], "distractor_variant"),
+    (["osmosis", "\uff46iltration"], "distractor_variant"),
+    (["osmosis", "filtrati\uff4fn"], "distractor_variant"),
 ])
 def test_variant_integrity_before_review(variants, rule):
     ai = ScenarioAwareAI(mutator=lambda p, n: dict(p, variants=variants))

@@ -263,3 +263,9 @@ P1 live acceptance remains open. The earlier two support_or_leakage events ident
 The grouped 422 now has typed field/rule diagnostics for each predicate. Candidate events distinguish raw_validation, canonical_validation and review. The second candidate receives only fixed repair guidance for the rejection. Unmapped adapter details use static scientific guidance. No rejected values or exception messages enter retry_reason. Generated variants must include the canonical target and exclude incorrect options after case folding and whitespace normalization. Missing targets and distractors fail closed without editing answers.
 
 Verified offline. A separately authorized, billing-verified, isolated A1 run is still needed to establish live compatibility. Production expansion remains NO-GO.
+
+
+## Phase 5F.4A.7A — Unicode Distractor P1 Closed
+
+- Applied `unicodedata.normalize("NFKC", value)` before `.casefold().split()` in `apps/api/app/questions.py` `_term_key()` only (no global scoring normalization).
+- Added regressions rejecting `["osmosis", "\uff46iltration"]` (`ｆiltration`) and `["osmosis", "filtrati\uff4fn"]` (`filtratiｏn`) before `Review` or scoring in `apps/api/tests/test_grounding_contract.py`. Ordinary distractor rejection and Hindi alias preservation remain verified.

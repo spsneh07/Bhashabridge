@@ -332,3 +332,12 @@ acceptances now reject. Independent acceptance remains pending. BUG-004 stays op
 
 - **P1 closed locally (G1-01)**. Previously either mixed-mode pair served the demo and a normal web process could expose learning pages. Web now verifies fresh authenticated API mode evidence before dynamic access, including readiness. Both mismatches return 503 for readiness and demo requests. Staging rejects unset mode and explicit normal mode.
 - G1-03 and G1-10 remain closed for restricted requests. Direct origin isolation, ingress, egress and other hosting controls remain unverified. A matching normal pair cannot certify restricted staging. Keep ingress closed.
+
+
+## Phase 5G.2D — Independent Restricted Staging Acceptance (`d12c36c`)
+
+Independent Phase 5G.2D review accepted **`d12c36c`** (`feat/production-readiness`):
+
+- **Closed locally:** `G1-01`, `G1-03`, and `G1-10` (4/4 mode matrix, HMAC/freshness/route isolation passed, 25 distinct readiness challenges).
+- **Deferred (non-blocking):** `P3` challenge reuse hardening.
+- **Gate status:** **Infrastructure preparation — `GO`**; **Ingress / public access — `NO-GO`** (retaining hosting blockers, coordinated web/API upgrade & rollback requirements, and existing live QA / educator sign-off / `BUG-004` gates).

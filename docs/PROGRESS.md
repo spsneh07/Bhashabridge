@@ -595,3 +595,13 @@ Focused local evidence with memory storage and production web build:
 - Chrome restricted 8/8 including all 12 synthetic combinations. Normal offline 6/6 plus 2/2 disabled candidate checks after setting QA_CANDIDATES=disabled for the initially skipped cases.
 
 No hosted verification, live generation, migrations, deployment or assessment changes. Restricted staging ingress and production expansion remain NO-GO.
+
+
+## Dec 28 — Phase 5G.2D Closeout: Restricted Staging Application Controls Accepted
+
+Independent Phase 5G.2D acceptance recorded at **`d12c36c`** (`feat/production-readiness`, preceded by `4d6b5f6`):
+
+- **Closed locally:** `G1-01`, `G1-03`, and `G1-10`.
+- **Verified evidence:** **4/4** web/API mode matrix; **HMAC / freshness / route isolation** passed; **25 distinct challenges** verified.
+- **Deferred:** `P3` challenge reuse hardening.
+- **Gate status:** **Infrastructure preparation — `GO`**; **Ingress — `NO-GO`**; hosting blockers, coordinated web/API upgrade & rollback requirements, `BUG-004`, educator sign-off, and existing live QA gates remain open. See [RESTRICTED_STAGING.md](RESTRICTED_STAGING.md).

@@ -41,3 +41,12 @@ The API still requires hosted storage at startup. Follow [Phase 4H.1](PHASE4H1.m
 Run pytest for test_restricted_demo.py, test_offline_demo.py and test_storage_configuration.py from apps/api. For local browser checks only, use BRIDGE_ENV=test, no DB URL, a temporary matching token, loopback API origin and restricted mode on both servers. Build the web app, then run `python scripts/check_demo_modes.py` from the repository root with API dependencies installed and Node on PATH. This starts temporary loopback services with memory storage. Run Playwright offline-demo.spec.ts and restricted-demo.spec.ts with the same mode and loopback PLAYWRIGHT_BASE_URL. Never point mutation tests at hosted services.
 
 On failure close ingress first, drain both services and restore a previously verified restricted pair. If the previous version lacks these guards, leave ingress closed. Never roll back by switching to normal mode. Preserve schema, original expiries and purge jobs. Recheck both allowlists and clear stale caches before reopening. Follow [Phase 4G](PHASE4G.md) for storage recovery.
+
+
+## Phase 5G.2D — Independent Acceptance (`d12c36c`)
+
+Independent review accepted **`d12c36c`** (`feat/production-readiness`) for application-level restricted staging controls:
+
+- **Closed locally:** `G1-01`, `G1-03`, and `G1-10` — **4/4** web/API mode matrix, **HMAC / freshness / route isolation** passed, and **25 distinct readiness challenges** verified.
+- **Deferred (non-blocking):** `P3` challenge reuse hardening.
+- **Gate status:** **Infrastructure preparation — `GO`**; **Ingress — `NO-GO`**. Hosting controls above, coordinated web/API upgrade & rollback requirements, `BUG-004`, educator sign-off, and existing live QA gates remain mandatory before opening ingress or expanding subjects.

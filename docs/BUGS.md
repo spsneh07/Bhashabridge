@@ -321,3 +321,9 @@ acceptances now reject. Independent acceptance remains pending. BUG-004 stays op
 - **Root cause:** Confirmed **provider-free configuration** (`scripts/start-local.ps1` without `-Live`, `key_present=False`).
 - **Failing call:** `POST /api/check` → `POST /v2/sessions/evaluate` (`bridgecheck`), **HTTP `503`**, `code="provider_configuration"`, `category=configuration`, **0 provider calls** (`attempts=0`, `retries=0`).
 - **Note:** Processes were also stale relative to `bce64c9` (`3562f27` / `bce64c9` touched QA scripts/tests/docs only, not app runtime code). No edits, restarts, or live requests performed.
+
+## Phase 5G.2A — Restricted staging findings
+
+- G1-01 application isolation and G1-03 unavailable navigation closed locally for restricted mode only. Normal mode still reports missing generation credentials. The demo is never an automatic fallback.
+- G1-10 addressed for restricted requests by bypassing Supabase session refresh. Omit Supabase public settings for this build.
+- G1-02 and G1-04 remain open pending platform evidence. G1-05, BUG-004, A1/B1 and educator gates remain open. G1-06 through G1-09 still need operational verification. See the [restricted runbook](RESTRICTED_STAGING.md).

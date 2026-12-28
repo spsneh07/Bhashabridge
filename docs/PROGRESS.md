@@ -570,3 +570,15 @@ Audit recorded at **`bce64c9b74c6fd3cacec42bf5368d43124996339`** (`feat/producti
 ## Dec 28 — Phase 5F.6: Application Runtime Diagnosis (Read-Only)
 
 Confirmed UI error (`"Generation is unavailable. Contact the operator before trying again."`) is **provider-free configuration**: `POST /api/check` → `POST /v2/sessions/evaluate` returned **HTTP `503`** (`provider_configuration`, `category=configuration`) with **zero provider calls** (`attempts=0`, `retries=0`, `key_present=False`). Running local processes predated `bce64c9` (QA script/test/doc commits only). No app edits, restarts, live calls, or hosted writes.
+
+## Dec 28 — Phase 5G.2A restricted provider-free staging
+
+Added independent server allowlists on Next.js and FastAPI, strict mode and credential checks, localized demo-only navigation and a [deployment checklist](RESTRICTED_STAGING.md). Staging requires explicit mode on each service. No migration or assessment changes. Hosted startup still requires verified storage.
+
+Local evidence on the production web build with loopback test API and memory storage:
+
+- 74 focused pytest passes (test_restricted_demo, test_offline_demo, test_storage_configuration). All 12 combinations passed with Gemini construction and store put/get/edit/delete forbidden.
+- Web build, typecheck and lint passed. Restricted Chrome 8/8 passed (offline-demo and restricted-demo). Normal Chrome 8/8 passed (offline-demo and disabled candidate-capabilities). Eight separate invalid web configurations returned 503 across health, learning and demo pages.
+- Initial concurrent normal browser and configuration probes timed out. Separate reruns passed with longer test deadlines. No application timeout changes.
+
+No live requests, token counting, hosted writes, deployment or feature activation. Platform enforcement and current hosted readiness remain unverified. Keep ingress closed. A1/B1 and production expansion remain NO-GO.

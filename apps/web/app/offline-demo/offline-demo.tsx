@@ -751,7 +751,7 @@ function OfflineLesson({
   );
 }
 
-export default function OfflineDemo() {
+export default function OfflineDemo({ restricted }: { restricted: boolean }) {
   const [topic, setTopic] = useState<Topic>("osmosis");
   const [lang, setLang] = useState<Language>("en");
   const [data, setData] = useState<OfflineDemoData>();
@@ -882,13 +882,19 @@ export default function OfflineDemo() {
             )}
           </p>
         </div>
-        <Link className="offline-live-link" href="/learn">
+        {restricted ? (
+          <p>{t(
+            "Live AI, uploads and saved sessions are unavailable in this demo.",
+            "इस डेमो में लाइव एआई, अपलोड और सत्र सहेजने की सुविधा उपलब्ध नहीं है।",
+            "Is demo mein live AI, uploads aur session save karna available nahi hai.",
+          )}</p>
+        ) : <Link className="offline-live-link" href="/learn">
           {t(
             "Leave demo · open live learning",
             "डेमो छोड़ें · मुख्य कार्यस्थल खोलें",
             "Demo chhodein · workspace kholein",
           )}
-        </Link>
+        </Link>}
       </aside>
 
       <details className="offline-controls panel" open aria-label="Demo subject and language selectors">

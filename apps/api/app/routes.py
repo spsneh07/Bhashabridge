@@ -33,6 +33,23 @@ from .workflow import Store, Session, State, transition, view
 
 router = APIRouter(prefix="/v2")
 
+
+def restricted_demo():
+    mode = os.getenv("BRIDGE_RESTRICTED_DEMO")
+    staging = os.getenv("BRIDGE_ENV", "").strip().lower() == "staging"
+    if mode == "0" or (mode is None and not staging):
+        return False
+    token = os.getenv("BRIDGE_GATEWAY_TOKEN", "")
+    if (mode != "1" or len(token) < 32 or not token.isascii() or not token.isprintable()
+            or " " in token or any(os.getenv(name) for name in (
+                "GEMINI_API_KEY", "GOOGLE_API_KEY", "BRIDGE_ENABLE_OHMS_LAW",
+                "BRIDGE_ENABLE_LIMITING_REACTANT", "NEXT_PUBLIC_BRIDGE_ENABLE_OHMS_LAW",
+                "NEXT_PUBLIC_BRIDGE_ENABLE_LIMITING_REACTANT"))):
+        raise RuntimeError("Invalid restricted demo configuration")
+    return True
+
+
+RESTRICTED_DEMO = restricted_demo()
 store: Store = configured_store()
 expected_revision = ContextVar("expected_revision", default=None)
 
@@ -69,12 +86,16 @@ async def handle_problem(request, exc):
 
 
 async def limit_body(request, call_next):
+    path = request.scope["path"]
+    if RESTRICTED_DEMO and (request.method != "GET" or path not in {"/health", "/offline-demo"}):
+        return JSONResponse({"detail": "Not found"}, status_code=404,
+                            headers={"Cache-Control": "no-store"})
     gateway = os.getenv("BRIDGE_GATEWAY_TOKEN")
     if not gateway and (request.url.path.startswith("/v2/workspaces") or
                         request.headers.get("x-session-key", "").startswith("ws.")):
         return JSONResponse({"detail": "Private API"}, status_code=403)
-    if gateway and request.url.path != "/health" and not secrets.compare_digest(
-            request.headers.get("x-bridge-gateway", "").encode(), gateway.encode()):
+    if (gateway or RESTRICTED_DEMO) and path != "/health" and (not gateway or not secrets.compare_digest(
+            request.headers.get("x-bridge-gateway", "").encode(), gateway.encode())):
         return JSONResponse({"detail": "Private API"}, status_code=403,
                             headers={"Cache-Control": "no-store"})
     if request.method == "POST" and request.url.path.startswith("/v2"):

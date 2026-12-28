@@ -5,16 +5,20 @@ import "./globals.css";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { Button, Help } from "./ui";
+import { connection } from "next/server";
+import { restrictedDemo } from "../demo-mode";
 
 export const metadata = { title: "BhashaBridge | Learn in your language" };
-export default function Layout({ children }: { children: React.ReactNode }) {
+export default async function Layout({ children }: { children: React.ReactNode }) {
+  await connection();
+  const restricted = restrictedDemo();
   return (
     <html lang="en">
       <body>
         <a className="sr-only focus:not-sr-only" href="#main">
           Skip to content
         </a>
-        <header>
+        {!restricted && <header>
           <nav className="wrap flex items-center justify-between">
             <Link href="/" className="brand">
               <svg
@@ -45,16 +49,16 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               </Link>
             </Button>
           </nav>
-        </header>
+        </header>}
         <main id="main">{children}</main>
-        <footer>
+        {!restricted && <footer>
           <div className="wrap flex flex-wrap justify-between gap-4">
             <b>BhashaBridge</b>
             <Link href="/#how">How it works</Link>
             <Link href="/#support">Learning tools</Link>
             <Help />
           </div>
-        </footer>
+        </footer>}
       </body>
     </html>
   );

@@ -701,6 +701,14 @@ Independent acceptance recorded at **`92e685f55c96f0454b8a9e4dc34dcee7ac68bf08`*
 - **5F.6C.1 `C1` (Physics `en-voltage`, `gemini-3.1-flash-lite`, `0a276213d4ec4c39a5e79db6cbd28658`):** **`FAIL`** at **`stage=attach`** (`HTTP 502`, **`schema_validation`** on LLM `SelectedPair`). `1` generation (`932 in / 493 out`, `2,172 ms`) + `1` `countTokens`, **`$0.00512` reserved** (under `$0.0512` ceiling). Ports closed, secrets and candidate flags cleared.
 - **Status:** **`A1` — `PASS`**; **`B1` — `GO`** (after `5F.6B.6`); **`C1` — `FAIL`**; **`C4` — `NO-GO`** (shares LLM `SelectedPair` path); **`BUG-004` — `OPEN`**.
 
+## Dec 28 — Phase 5F.6B.8: Authorized `B1` Live Acceptance **`PASS`** (`dfca44f823de46ca8e161b57c6e0a66e`)
+
+- **Result:** **`PASS`** — real `/_qa/accept` `HTTP 200`, valid `acceptance.json`, verified `gemini-3.5-flash-lite` provenance, strict parent/transfer history, complete telemetry reconciliation (`~1m16s`).
+- **Both fixes confirmed live:** `5F.6B.2` (`S1` merge) and `5F.6B.6` (`plan_for()` general-rule clarification) passed end-to-end (with `1× HTTP 503` auto-recovered on `bridgecheck/Semantics`).
+- **Usage:** `12` generations (`11` nominal + `1` retry) + `12` `countTokens` (`HTTP 200`), **`6,496` in / `664` out tokens**, **`49,795 ms` summed provider latency**, **`$0.0909312` reserved** (under `$0.1212416` ceiling), `411.2 s` remaining on `480 s` deadline.
+- **Scores & Insights:** **`0/0` `POSSIBLE_MIXED_GAP` (`distance_as_speed`)** → grounded `PersonaClass` + `TermBridge` → fresh **`2/2` `UNDERSTANDING_DEMONSTRATED`** → complete Insights (`both_improved`, `no_longer_evidenced`) → `BridgeReport` PDF (`4870` chars, cleaned up).
+- **Updated status:** **`A1` — `PASS`**; **`B1` — `PASS`**; **`C1` — `FAIL`** (`schema_validation`); **`C4` — `NO-GO`**; **`BUG-004` — `OPEN`**. Both primary subjects (Biology Hindi + Math Hinglish) now have verified live acceptance!
+
 ## Phase 5G.4 closed | Private Azure host only
 
 Owner-reported Azure results reviewed against 469fa43bff6edd2c693800376f203f4c0ae16538. The private B2ls_v2 VM runs Ubuntu 24.04.5, kernel 7.0.0-1027-azure, Docker 29.10.2 and Compose 5.8.1. No public IP. Effective NSG priority 100 denies all inbound traffic. Outbound connectivity and Azure Agent remained available. Host addresses, account identifiers and credentials are omitted.

@@ -491,6 +491,21 @@ Independent acceptance recorded at **`92e685f55c96f0454b8a9e4dc34dcee7ac68bf08`*
 - **Cleanup verified:** Ports `18001`/`13000` closed, temporary secrets and Physics candidate flags cleared, zero restarts/manual retries.
 - **Gate status:** **`A1` — `PASS`**; **`B1` — `GO`** (after `5F.6B.6`); **`C1` — `FAIL`**; **`C4` — `NO-GO`** (shares LLM `SelectedPair` path); **`BUG-004` — `OPEN`** (0 transport errors on this run).
 
+## Phase 5F.6B.8 — Authorized `B1` Live Acceptance **`PASS`** (`dfca44f823de46ca8e161b57c6e0a66e`)
+
+- **Result:** **`PASS`** — real `/_qa/accept` `HTTP 200`, valid `acceptance.json`, `source="live"`, `case="B1"`, `model="gemini-3.5-flash-lite"`, `status="PASS"`.
+- **Both `5F.6B.2` (`S1` merge) and `5F.6B.6` (`plan_for()` clarification) confirmed live** (including automatic recovery from `1× HTTP 503` on `bridgecheck/Semantics`).
+- **Runtime:** `API_READY` `2,689 ms`, `WEB_READY` `1,666 ms`, total `~1m16s` (`411,219 ms` remaining on `480 s` deadline).
+- **Calls (within `16/16` cap):** **`12` generations** (`11` nominal + `1` auto-recovered `503` retry) + **`12` `countTokens`** (`HTTP 200` × 12).
+- **Tokens & Cost:** **`6,496` input / `664` output** (`thinking_tokens=null`). Summed provider latency: **`49,795 ms`** (`48,733 ms` successful + `1,062 ms` retried `503`). Reserved cost: **`90,931,200` nUSD (`$0.0909312`)** under `$0.1212416` ceiling.
+- **Scores, Diagnosis, Insights & Report:**
+  - **Baseline:** **`0/0` `POSSIBLE_MIXED_GAP` (`distance_as_speed`, `recommended="both"`, `available=true`)**
+  - **Reassessment (fresh independent `BridgeBack`):** **`2/2` `UNDERSTANDING_DEMONSTRATED`**
+  - **Insights (`state="complete"`):** `concept="improved"`, `terminology="improved"`, `pattern="both_improved"`, `misconception="no_longer_evidenced"`
+  - **BridgeReport PDF:** `hasReportRoot=true`, `printCalls=1`, `textLength=4870`, `cleanedUp=true`
+- **Cleanup verified:** Ports `18001`/`13000` closed, temporary secrets cleared, zero restarts/manual retries.
+- **Updated gate status:** **`A1` (`bio-hi`) — `PASS`**; **`B1` (`math-hinglish`) — `PASS`**; **`C1` (`ohms_law`) — `FAIL`** (`schema_validation`); **`C4` (`limiting_reactant`) — `NO-GO`**; **`BUG-004` — `OPEN`** (`1× HTTP 503` auto-recovered).
+
 ## Phase 5G.4 disposition and 5G.5A gates
 
 **Closed for the empty private host.** Owner verified inbound denial, persistent bridge filtering, policy integrity and guard-before-Docker ordering. Synthetic IPv4 denials passed 72/72 before and 72/72 after reboot. Script 03 cleanup diagnostics were redundant deletion attempts. Final checks passed. See [progress](PROGRESS.md). The timer was canceled after persistence. Recovery and paired release rollback still need rehearsal.

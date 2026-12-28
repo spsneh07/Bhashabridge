@@ -360,3 +360,14 @@ Ingress NO-GO. Missing local image cache prevented container build and actual Ng
 - G3-05 closed for local tooling. Digest-pinned replay and signed release verification are available. The earlier image pair is rehearsal evidence only. No production signing key or approved release was created.
 
 Ingress NO-GO pending host firewall and DNS isolation, Access identity and edge framing, DB TLS, log inspection, load and paired rollback on the target. BUG-004, educator review and live QA remain separate gates.
+
+## Phase 5G.3B.6 — Formal Local Deployment Closeout (`92e685f`)
+
+Independent acceptance recorded at **`92e685f55c96f0454b8a9e4dc34dcee7ac68bf08`** (`feat/production-readiness`):
+
+- **Closed locally:** `G3-02`, `G3-04`, and `G3-05`.
+- **Reused verified evidence:** **155/155** network probes, **17/17** cancellations, and **1,316** backend passes.
+- **Required before ingress (P2):** Trusted-path readiness verification.
+- **Deferred (P3):** Rehearsal readiness barrier.
+- **Gate status:** **Private provisioning — `GO`**; **Startup — conditional**; **Ingress — `NO-GO`**.
+- **Retained blockers:** Linux-host-only verification (`egress.nft`/DNS isolation, Cloudflare Access identity & edge framing, hosted PostgreSQL `verify-full` TLS from target VM, log inspection, load, and paired rollback), `BUG-004`, qualified educator sign-off, and live Gemini QA gates.

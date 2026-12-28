@@ -102,3 +102,14 @@ python deploy/check_pair.py
 ```
 
 Export RELEASE_PUBLIC_KEY and RELEASE_MANIFEST for check_pair. It requires a valid signature and compares the current environment and six config hashes before inspecting both image revision labels. Repeat on rollback. Never source an unverified manifest. The signed hashes cover the Compose file, relay, Nginx, identity module, firewall and tunnel templates. Separately attest rendered host files and secret version references. Local rehearsal images do not establish base provenance or supply a cloudflared digest. Require approved build provenance, the connector digest and a separately signed release before host use. Run `python deploy/test_manifest.py` for disposable signing, tamper and drift checks.
+
+## Phase 5G.3B.6 — Formal Local Deployment Closeout (`92e685f`)
+
+Independent acceptance recorded at **`92e685f55c96f0454b8a9e4dc34dcee7ac68bf08`** (`feat/production-readiness`):
+
+- **Closed locally:** `G3-02`, `G3-04`, and `G3-05`.
+- **Reused verified evidence:** **155/155** probes, **17/17** cancellations, and **1,316** backend passes (see [G3_REHEARSAL.txt](G3_REHEARSAL.txt)).
+- **P2 (required before ingress):** Trusted-path readiness verification.
+- **P3 (deferred):** Rehearsal readiness barrier.
+- **Gate status:** **Private provisioning — `GO`**; **Startup — conditional**; **Ingress — `NO-GO`**.
+- **Retained blockers:** Host-only enforcement (`egress.nft`/DNS isolation, Cloudflare Access identity & edge framing, hosted PostgreSQL `verify-full` TLS from target VM, log inspection, load, and paired rollback), approved build provenance/signed release, `BUG-004`, qualified educator sign-off, and live Gemini QA gates.

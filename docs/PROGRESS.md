@@ -624,3 +624,14 @@ Fixed the P0 `njs` syntax incompatibility caught during Phase 5G.3B.1 local Dock
 Closed G3-02/04/05 locally. Final deploy/rehearse.py run passed 155/155 network probes on cached images with Nginx 1.31.11 and njs 1.0.2. Two outsider connections were blocked. The 153 requests included nine raw cases, 16 held streams, two concurrency denials after allowing reviewer refill, one recovery, 62 requests per rate axis and one slow stream. Each axis admitted 32 and rejected 30 over 61 seconds. The deadline ended 48 continuing reads at 9.701 s. The synthetic upstream saw all 17 disconnects. See G3_REHEARSAL.txt for sanitized digests, labels and output.
 
 Passed nginx -t, Compose ingress config --quiet with placeholders, node deploy/check.mjs and python deploy/test_manifest.py (temporary Ed25519 round trip, changed digest, config drift and tampering). Reused 1,316 backend passes and 30 prior container probes. No assessment changes or live operations. The relay and web fixture exercised transport cancellation only. Require independently signed host artifacts and the remaining gates in BUGS.md before ingress.
+
+## Dec 28 — Phase 5G.3B.6 Closeout: Formal Local Deployment Acceptance
+
+Independent acceptance recorded at **`92e685f55c96f0454b8a9e4dc34dcee7ac68bf08`** (`feat/production-readiness`):
+
+- **Closed locally:** `G3-02`, `G3-04`, and `G3-05`.
+- **Reused evidence:** **155/155** network probes, **17/17** cancellations, and **1,316** backend passes.
+- **P2 (required before ingress):** Trusted-path readiness.
+- **P3 (deferred):** Rehearsal readiness barrier.
+- **Gate status:** **Private provisioning — `GO`**; **Startup — conditional**; **Ingress — `NO-GO`**.
+- **Retained blockers:** Host-only checks (`egress.nft`, DNS isolation, Cloudflare Access identity & edge framing, hosted PostgreSQL `verify-full` TLS, log inspection, load, and paired rollback), `BUG-004`, qualified educator sign-off, and live Gemini QA gates. See [BUGS.md](BUGS.md) and [RESTRICTED_STAGING.md](RESTRICTED_STAGING.md).

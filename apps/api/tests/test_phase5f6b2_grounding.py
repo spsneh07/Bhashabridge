@@ -1,0 +1,152 @@
+"""Phase 5F.6B.2: Semantic S1 verbatim grounding & browser fail-fast regressions."""
+import subprocess
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from app import semantic
+from app.adapters import MATH, _derivative_passage, _derivative_rule_context, get_adapter
+from app.content import CANDIDATE_DEMOS
+from app.limiting_reactant import _reaction_rule_context
+from app.materials import FailureKind, Problem
+from app.ohms_law import _ohm_rule_context
+
+
+class _CaptureAI:
+    def __init__(self, obs):
+        self.obs = obs
+        self.seen_data = None
+        self.seen_task = None
+        self.calls = []
+        self.repair_used = False
+
+    def ask(self, task, data, schema):
+        self.seen_task = task
+        self.seen_data = data
+        return self.obs
+
+
+def _make_pair(concept, quote, term, excerpt_id="demo:1"):
+    return SimpleNamespace(
+        concept=concept,
+        term=term,
+        quote=quote,
+        excerpt_id=excerpt_id,
+        application="Q?",
+        terminology="Term?",
+        scenario=None,
+        expected_application="expected",
+        misconceptions={},
+        variants=[],
+    )
+
+
+def _valid_semantics(relevant=True, supports_rule=True):
+    return semantic.Semantics(
+        source_key="S1",
+        relevant=relevant,
+        supports_rule=supports_rule,
+        student_answer_span="12 m/s",
+        prediction="12",
+        prediction_correct=False,
+        reasoning_present=True,
+        reasoning_quote="Position hi velocity hai",
+        reasoning="wrong",
+        misconception="distance_as_speed",
+        contradictory=False,
+        unsupported_guess=False,
+    )
+
+
+def test_math_merges_verbatim_rule_context_into_s1_and_preserves_source_quote():
+    ctx = _derivative_rule_context(MATH)
+    base = _derivative_passage(MATH, True)
+    assert ctx in MATH and ctx not in base
+    pair = _make_pair("derivative", MATH, "derivative")
+    pair.misconceptions = {"distance_as_speed": "Treats position as instantaneous velocity."}
+    ai = _CaptureAI(_valid_semantics(relevant=True, supports_rule=True))
+
+    ev = semantic.observe(pair, "Position hi velocity hai isliye 12 m/s", None, ai, applied=True)
+    # Complete verbatim rule appears inside S1 with no split sibling field
+    assert "rule_context" not in ai.seen_data
+    assert base in ai.seen_data["sources"]["S1"]
+    assert ctx in ai.seen_data["sources"]["S1"]
+    # Provenance source_quote remains a strict substring of pair.quote (insights.py contract)
+    assert ev.source_quote == base
+    assert ev.source_quote in pair.quote
+    assert ev.source_id == pair.excerpt_id
+
+
+@pytest.mark.parametrize("relevant,supports_rule,expected_kind", [
+    (True, False, FailureKind.UNSUPPORTED),
+    (False, True, FailureKind.IRRELEVANT),
+    (False, False, FailureKind.IRRELEVANT),
+])
+def test_math_still_fails_closed_on_unsupported_or_irrelevant(relevant, supports_rule, expected_kind):
+    pair = _make_pair("derivative", MATH, "derivative")
+    pair.misconceptions = {"distance_as_speed": "Treats position as instantaneous velocity."}
+    ai = _CaptureAI(_valid_semantics(relevant=relevant, supports_rule=supports_rule))
+    with pytest.raises(Problem) as exc:
+        semantic.observe(pair, "Position hi velocity hai isliye 12 m/s", None, ai, applied=True)
+    assert exc.value.status == 502 and exc.value.kind == expected_kind
+
+
+def test_non_verbatim_physics_and_chemistry_rule_context_stays_separate():
+    for concept, ctx_fn in [
+        ("ohms_law", _ohm_rule_context),
+        ("limiting_reactant", _reaction_rule_context),
+    ]:
+        doc_text = CANDIDATE_DEMOS[concept].pages[0].text
+        ctx = ctx_fn(doc_text)
+        assert ctx is not None and ctx not in doc_text
+        if get_adapter(concept) is None:
+            continue
+        pair = _make_pair(concept, doc_text, concept)
+        ai = _CaptureAI(_valid_semantics(relevant=True, supports_rule=True))
+        semantic.observe(pair, "Position hi velocity hai isliye 12 m/s", None, ai, applied=True)
+        assert ai.seen_data.get("rule_context") == ctx
+        assert ctx not in ai.seen_data["sources"]["S1"]
+
+
+def test_click_and_wait_eval_fails_fast_on_terminal_502():
+    root = Path(__file__).resolve().parents[3]
+    qa_browser = (root / "scripts" / "qa_browser.mjs").read_text(encoding="utf-8")
+    start = qa_browser.index("export async function clickAndWaitEval(")
+    end = qa_browser.index("export async function complete(", start)
+    fn = qa_browser[start:end].replace("export ", "")
+    js = f"""
+    const EventEmitter = require('node:events');
+    {fn}
+    (async () => {{
+      const page = new EventEmitter();
+      page.locator = () => ({{ waitFor: ({'{'}timeout{'}'}) => new Promise(() => {{}}) }});
+      const t0 = Date.now();
+      let errMsg = null;
+      try {{
+        await clickAndWaitEval(
+          page,
+          async () => {{
+            page.emit('response', {{
+              url: () => 'http://127.0.0.1:13000/api/check',
+              status: () => 502,
+              request: () => ({{ method: () => 'POST' }}),
+              text: () => Promise.resolve('SENTINEL_RAW_BODY'),
+            }});
+          }},
+          '/api/check',
+          '.finding',
+          105000,
+        );
+      }} catch (e) {{
+        errMsg = e.message;
+      }}
+      console.log(JSON.stringify({{ elapsed: Date.now() - t0, errMsg }}));
+    }})();
+    """
+    proc = subprocess.run(["node", "-e", js], check=True, capture_output=True, text=True)
+    assert "SENTINEL_" not in proc.stdout
+    import json
+    result = json.loads(proc.stdout)
+    assert result["errMsg"] == "Evaluate failed: HTTP 502"
+    assert result["elapsed"] < 2000

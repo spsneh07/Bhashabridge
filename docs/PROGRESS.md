@@ -674,6 +674,12 @@ Independent acceptance recorded at **`92e685f55c96f0454b8a9e4dc34dcee7ac68bf08`*
 - **Usage:** `5` generations (`4` `HTTP 200` + `1` auto-recovered `503`) + `5` `countTokens` (`HTTP 200`), **`2,580` in / `229` out tokens**, **`14,327 ms` summed provider latency**, **`$0.037888` reserved** (under `$0.1212416` ceiling), `356.0 s` remaining on `480 s` deadline.
 - **Cleanup & Status:** Ports `18001`/`13000` closed, secrets cleared, zero restarts. **`A1` — `PASS`**; **`B1` — `FAIL`**; **`BUG-004` — `OPEN`** (`1× HTTP 503` auto-recovered); **`C1`/`C4` — `NO-GO`** pending separate authorization.
 
+## Dec 28 — Phase 5F.6B.2: Semantic `S1` Grounding & Browser Fail-Fast
+
+- Merged verified verbatim `derivative` `rule_context` into `data["sources"]["S1"]` in `apps/api/app/semantic.py` (preserving `AppliedEvidence.source_quote` verbatim inside `pair.quote` and keeping non-verbatim `ohms_law`/`limiting_reactant` summaries separate). All fail-closed predicates, rubric, and `SpanRepair` scope unchanged.
+- Added `clickAndWaitEval()` fail-fast response handler in `scripts/qa_browser.mjs` across `stage2c`, `physics`, and `chemistry` browser runners (aborts immediately on terminal `>=400` without logging raw bodies).
+- **Verified offline:** `248/248` targeted pytest passes + `node --check` `0,0,0,0`. **`B1` / `C1` / `C4` — `GO`** for individually authorized single-process live QA; **`BUG-004` remains OPEN**.
+
 ## Phase 5G.4 closed | Private Azure host only
 
 Owner-reported Azure results reviewed against 469fa43bff6edd2c693800376f203f4c0ae16538. The private B2ls_v2 VM runs Ubuntu 24.04.5, kernel 7.0.0-1027-azure, Docker 29.10.2 and Compose 5.8.1. No public IP. Effective NSG priority 100 denies all inbound traffic. Outbound connectivity and Azure Agent remained available. Host addresses, account identifiers and credentials are omitted.

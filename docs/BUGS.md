@@ -446,6 +446,13 @@ Independent acceptance recorded at **`92e685f55c96f0454b8a9e4dc34dcee7ac68bf08`*
 - **Cleanup verified:** Ports `18001`/`13000` closed, temporary secrets cleared, zero restarts/manual retries.
 - **Gate status:** **`A1` — `PASS`**; **`B1` — `FAIL`** (`semantic_rejection.unsupported_rule` on `gemini-3.5-flash-lite`); **`BUG-004` — `OPEN`** (`1× HTTP 503` auto-recovered); **`C1`/`C4` — `NO-GO`** pending separate owner authorization.
 
+## Phase 5F.6B.2 — Semantic `S1` Verbatim Grounding & Fail-Fast QA Waits
+
+- **Math `S1` grounding (`apps/api/app/semantic.py`):** Verified `derivative` `rule_context` is a verbatim substring of `MATH` (`pair.quote`), merged it directly into `data["sources"]["S1"]` when `ctx in pair.quote` (eliminating sibling-field ambiguity for `supports_rule`), kept `AppliedEvidence.source_quote` unchanged (`insights.py` provenance contract), and left non-verbatim helper summaries (`ohms_law`, `limiting_reactant`) separate from `S1`. Aligned `APPLICATION` prompt accordingly. Relevance/support predicates, rubric, `SpanRepair` scope, and fail-closed `502` behavior unchanged.
+- **Browser fail-fast (`scripts/qa_browser.mjs` + `stage2c`/`physics`/`chemistry`):** Added `clickAndWaitEval()` registering a `POST` response listener before clicking Evaluate so terminal `>=400` responses abort immediately with `Evaluate failed: HTTP <status>` (no raw body logged, no 105 s hang).
+- **Verification:** `248/248` targeted tests passed (`test_phase5f6b2_grounding.py`, `test_qa_budget.py`, `test_qa_counter.py`, `test_grounding_contract.py`), `node --check` exit `0` on all 4 JS scripts.
+- **Remaining uncertainty:** Exact raw JSON returned by `gemini-3.5-flash-lite` on `0372ca82` was never stored; live `B1` confirmation is still required. `BUG-004` remains **OPEN**.
+
 ## Phase 5G.4 disposition and 5G.5A gates
 
 **Closed for the empty private host.** Owner verified inbound denial, persistent bridge filtering, policy integrity and guard-before-Docker ordering. Synthetic IPv4 denials passed 72/72 before and 72/72 after reboot. Script 03 cleanup diagnostics were redundant deletion attempts. Final checks passed. See [progress](PROGRESS.md). The timer was canceled after persistence. Recovery and paired release rollback still need rehearsal.

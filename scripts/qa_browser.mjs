@@ -35,6 +35,27 @@ export const QA_DIR = resolve(".runtime/qa", live ? start.run_id : randomUUID(),
 mkdirSync(resolve(QA_DIR, ".."), { recursive: true });
 mkdirSync(QA_DIR);
 
+export async function clickAndWaitEval(page, clickFn, urlPart, selector, timeout = 105000) {
+  let resolveFail;
+  const failPromise = new Promise((_, reject) => { resolveFail = reject; });
+  const onResponse = (res) => {
+    const req = res.request();
+    if (req.method() === "POST" && res.url().includes(urlPart) && res.status() >= 400) {
+      resolveFail(new Error(`Evaluate failed: HTTP ${res.status()}`));
+    }
+  };
+  page.on("response", onResponse);
+  try {
+    await clickFn();
+    await Promise.race([
+      page.locator(selector).waitFor({ timeout }),
+      failPromise,
+    ]);
+  } finally {
+    page.off("response", onResponse);
+  }
+}
+
 export async function complete(summary, diagnosis, insights) {
   if (!live) {
     summary.source = "mock";

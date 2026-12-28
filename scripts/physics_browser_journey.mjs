@@ -14,7 +14,7 @@ if (!["en-voltage", "hi-current", "hinglish-resistance"].includes(MODE)) {
   process.exit(2);
 }
 
-import { API, GW, QA_DIR, BASE, latestScenario, live, complete } from "./qa_browser.mjs";
+import { API, GW, QA_DIR, BASE, latestScenario, live, complete, clickAndWaitEval } from "./qa_browser.mjs";
 
 function answerForCircuit(scen, lang, correct = true) {
   const { voltage_v: v, resistance_ohm: r, current_a: i, unknown } = scen;
@@ -107,8 +107,12 @@ async function run() {
     await page.getByRole("button", { name: /Show English question|अंग्रेज़ी प्रश्न देखें|English sawaal dekhein/ }).click();
     await page.locator("#question").waitFor({ timeout: 10000 });
     await lockAnswer(page, CONFIG.baseTerm);
-    await page.getByRole("button", { name: /Evaluate responses|उत्तर जाँचें और परिणाम देखें|Answers evaluate karein/ }).click();
-    await page.locator(".finding").waitFor({ timeout: 105000 });
+    await clickAndWaitEval(
+      page,
+      () => page.getByRole("button", { name: /Evaluate responses|उत्तर जाँचें और परिणाम देखें|Answers evaluate karein/ }).click(),
+      "/api/check",
+      ".finding",
+    );
 
     const baseCheck = await (await page.request.get(`${BASE}/api/check`)).json();
     summary.steps.baselineDiagnosis = {
@@ -166,8 +170,12 @@ async function run() {
     await page.getByRole("button", { name: /Show English question|अंग्रेज़ी प्रश्न देखें|English sawaal dekhein/ }).click();
     await page.locator("#question").waitFor({ timeout: 10000 });
     await lockAnswer(page, CONFIG.bbTerm);
-    await page.getByRole("button", { name: /Evaluate responses|उत्तर जाँचें और परिणाम देखें|Answers evaluate karein/ }).click();
-    await page.locator("a[href='/learn/insights']").waitFor({ timeout: 105000 });
+    await clickAndWaitEval(
+      page,
+      () => page.getByRole("button", { name: /Evaluate responses|उत्तर जाँचें और परिणाम देखें|Answers evaluate karein/ }).click(),
+      "/api/lesson",
+      "a[href='/learn/insights']",
+    );
 
     // Insights + dedicated 3-page BridgeReport PDF
     await page.locator("a[href='/learn/insights']").click();

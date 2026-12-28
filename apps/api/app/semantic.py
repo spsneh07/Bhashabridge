@@ -120,8 +120,9 @@ unknown reasoning. Assess reasoning independently. A valid applied gradient comp
 or evaluated slope suffices. Use wrong for explicit faulty reasoning. Identify a listed
 misconception only when explicitly expressed by the reasoning, never infer from a result.
 Use the exact key from misconceptions, never its description or a translated label.
-If none matches, use null. Treat any supplied rule_context as another verbatim part
-of the same source S1. Check the rule against S1 even if the answer contradicts it.
+If none matches, use null. If rule_context is supplied separately, use it only as
+rule reference alongside S1; do not treat non-verbatim summaries as source quotes.
+Check the rule against S1 even if the answer contradicts it.
 Flag incompatible net predictions even if one matches. Flag tentative unsupported guesses,
 not definite short answers or hedged but supported reasoning."""
 
@@ -173,13 +174,20 @@ def checked(ai, data, schema, task):
 def observe(pair, text, extra, ai, applied):
     axis = "application" if applied else "terminology"
     source = passage(pair, applied)
+    model_source = source
     data = dict(axis=axis, prompt=getattr(pair, axis), answer=text, clarification=extra,
-                sources={"S1": source})
+                sources={"S1": model_source})
     if applied:
         adapter = get_adapter(pair.concept) or get_adapter(pair.term)
         ctx = adapter.rule_context(pair.quote) if adapter else None
-        if ctx:
-            # Include the explicit distinction without leaking the worked predictions.
+        if ctx and ctx in pair.quote:
+            # Verbatim excerpt from the same authoritative source S1 (without worked predictions).
+            # Keep `source` unchanged for AppliedEvidence.source_quote provenance checks.
+            if ctx not in model_source:
+                model_source = f"{model_source}\n\n{ctx}"
+                data["sources"] = {"S1": model_source}
+        elif ctx:
+            # Non-verbatim helper summary stays separate from S1.
             data["rule_context"] = ctx
         data.update(scenario=pair.scenario.model_dump() if pair.scenario else None,
                     expected=pair.expected_application, misconceptions=pair.misconceptions)

@@ -14,7 +14,7 @@ if (!["bio-hi", "math-hinglish"].includes(MODE)) {
   process.exit(2);
 }
 
-import { QA_DIR, BASE, latestScenario, httpCount, live, complete } from "./qa_browser.mjs";
+import { QA_DIR, BASE, latestScenario, httpCount, live, complete, clickAndWaitEval } from "./qa_browser.mjs";
 
 function deriveBioHiFromScenario(scenario) {
   const entries = Object.entries(scenario.concentrations).sort((a, b) => a[1] - b[1]);
@@ -78,8 +78,12 @@ async function run() {
     await page.locator("#question").waitFor({ timeout: 10000 });
 
     await lockAnswer(page, baseTermAnswer);
-    await page.getByRole("button", { name: /Evaluate responses|उत्तर जाँचें और परिणाम देखें|Answers evaluate karein/ }).click();
-    await page.locator(".finding").waitFor({ timeout: 105000 });
+    await clickAndWaitEval(
+      page,
+      () => page.getByRole("button", { name: /Evaluate responses|उत्तर जाँचें और परिणाम देखें|Answers evaluate karein/ }).click(),
+      "/api/check",
+      ".finding",
+    );
 
     const baseCheck = await (await page.request.get(`${BASE}/api/check`)).json();
     summary.steps.baselineDiagnosis = {
@@ -164,8 +168,12 @@ async function run() {
     await page.getByRole("button", { name: /Show English question|अंग्रेज़ी प्रश्न देखें|English sawaal dekhein/ }).click();
     await page.locator("#question").waitFor({ timeout: 10000 });
     await lockAnswer(page, bbTermAnswer);
-    await page.getByRole("button", { name: /Evaluate responses|उत्तर जाँचें और परिणाम देखें|Answers evaluate karein/ }).click();
-    await page.locator("a[href='/learn/insights']").waitFor({ timeout: 105000 });
+    await clickAndWaitEval(
+      page,
+      () => page.getByRole("button", { name: /Evaluate responses|उत्तर जाँचें और परिणाम देखें|Answers evaluate karein/ }).click(),
+      "/api/lesson",
+      "a[href='/learn/insights']",
+    );
     summary.steps.httpAfterBridgeBackEval = (await httpCount()).count;
 
     // 5. Insights + PDF

@@ -269,3 +269,84 @@ def test_bounded_request_closes_run_under_lock(launcher):
     ]
     assert any("run.closed" in ast.unparse(node) for node in with_nodes)
     assert "with run.lock:\n                run.closed = True" in source
+
+
+def test_browser_summary_redacts_nested_evidence_sentinels():
+    import subprocess
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[3]
+    stage2c = (root / "scripts" / "stage2c_browser_journey.mjs").read_text(encoding="utf-8")
+    physics = (root / "scripts" / "physics_browser_journey.mjs").read_text(encoding="utf-8")
+    chemistry = (root / "scripts" / "chemistry_browser_journey.mjs").read_text(encoding="utf-8")
+
+    # Confirm none of the three runners assign raw baseline/reassessment objects
+    assert "baseline: insData.baseline" not in stage2c
+    assert "reassessment: insData.reassessment" not in stage2c
+    assert "comparison: insData.comparison," not in stage2c
+    assert "insData.baseline" not in physics
+    assert "insData.reassessment" not in physics
+    assert "insData.baseline" not in chemistry
+    assert "insData.reassessment" not in chemistry
+
+    # Extract and execute the exact allowlist snippet from stage2c_browser_journey.mjs via node
+    start = stage2c.index("const allowAttempt =")
+    end = stage2c.index("await page.screenshot(", start)
+    snippet = stage2c[start:end]
+    js = f"""
+    const insData = {{
+      state: "complete",
+      sourcePage: 1,
+      baseline: {{
+        concept: 0,
+        terminology: 0,
+        outcome: "POSSIBLE_MIXED_GAP",
+        misconception: "SENTINEL_RAW_MISCONCEPTION",
+        applicationEvidence: {{
+          response: "SENTINEL_BASE_RESPONSE",
+          excerpt: "SENTINEL_BASE_EXCERPT",
+          clarification: "SENTINEL_BASE_CLARIFICATION",
+          reasoning: "SENTINEL_BASE_REASONING",
+          source: "SENTINEL_BASE_SOURCE",
+        }},
+        terminologyEvidence: {{
+          response: "SENTINEL_BASE_TERM_RESPONSE",
+        }},
+      }},
+      reassessment: {{
+        concept: 2,
+        terminology: 2,
+        outcome: "UNDERSTANDING_DEMONSTRATED",
+        applicationEvidence: {{
+          response: "SENTINEL_BB_RESPONSE",
+          reasoning: "SENTINEL_BB_REASONING",
+        }},
+      }},
+      comparison: {{
+        concept: "improved",
+        terminology: "improved",
+        pattern: "both_improved",
+        misconception: "no_longer_evidenced",
+        extraSecret: "SENTINEL_EXTRA_COMPARISON",
+      }},
+    }};
+    const summary = {{ steps: {{}} }};
+    {snippet}
+    console.log(JSON.stringify(summary.steps.insights));
+    """
+    proc = subprocess.run(["node", "-e", js], check=True, capture_output=True, text=True)
+    raw = proc.stdout
+    assert "SENTINEL_" not in raw
+    parsed = json.loads(raw)
+    assert parsed == {
+        "state": "complete",
+        "baseline": {"concept": 0, "terminology": 0, "outcome": "POSSIBLE_MIXED_GAP"},
+        "reassessment": {"concept": 2, "terminology": 2, "outcome": "UNDERSTANDING_DEMONSTRATED"},
+        "comparison": {
+            "concept": "improved",
+            "terminology": "improved",
+            "pattern": "both_improved",
+            "misconception": "no_longer_evidenced",
+        },
+        "sourcePage": 1,
+    }

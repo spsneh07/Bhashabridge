@@ -173,11 +173,26 @@ async function run() {
     await page.waitForURL(/\/learn\/insights/, { timeout: 15000 });
     await page.locator(".insights-page").waitFor({ timeout: 15000 });
     const insData = await (await page.request.get(`${BASE}/api/insights`)).json();
+    const allowAttempt = (a) =>
+      a
+        ? {
+            concept: a.concept,
+            terminology: a.terminology,
+            outcome: a.outcome,
+          }
+        : null;
     summary.steps.insights = {
       state: insData.state,
-      baseline: insData.baseline,
-      reassessment: insData.reassessment,
-      comparison: insData.comparison,
+      baseline: allowAttempt(insData.baseline),
+      reassessment: allowAttempt(insData.reassessment),
+      comparison: insData.comparison
+        ? {
+            concept: insData.comparison.concept,
+            terminology: insData.comparison.terminology,
+            pattern: insData.comparison.pattern,
+            misconception: insData.comparison.misconception,
+          }
+        : null,
       sourcePage: insData.sourcePage,
     };
     await page.screenshot({ path: resolve(QA_DIR, `stage2c-${MODE}-insights.png`), fullPage: true });

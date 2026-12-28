@@ -476,3 +476,13 @@ Independent targeted review of `543ee84..d2ac05d` accepted Phase 5F.2/5F.3A boun
 Aligned the fresh prompt with existing application and English stem lengths, punctuation, word count and option format. Kept the two-candidate cap, independent review, grounding, scoring, localization and provider routing. Browser create and navigation share the existing 105-second budget. Removed raw prompt, scenario, answer, console and arbitrary error text from journey summaries.
 
 Offline verification passed 44 focused backend cases (test_bug010, test_bug012, test_bug013 and test_integrity::test_failure_category) and 3 browser harness checks (intercepted Chromium 422 and 200 navigation, plus error redaction). All three journey scripts passed node --check. Synthetic ordered failures and recovery establish the mechanism only. No live calls or hosted writes. A1 requires separately authorized supervised verification. Math Hinglish Stage 2C, Physics/Chemistry live acceptance, educator review and BUG-004 remain open. Production expansion remains NO-GO.
+
+
+## Dec 28 — Phase 5F.4A.3A: QA Summary Privacy Redaction
+
+Closed the P1 nested evidence exposure in `scripts/stage2c_browser_journey.mjs` against `a5bed7a` with zero production changes, zero live Gemini/countTokens calls, zero hosted writes, and zero new dependencies.
+
+- **Retained allowlisted fields (`summary.steps.insights`):** `state`, `sourcePage`, `baseline.{concept, terminology, outcome}`, `reassessment.{concept, terminology, outcome}`, `comparison.{concept, terminology, pattern, misconception}`. Acceptance reconciliation (`complete()`) preserved unchanged.
+- **Sibling audit:** `scripts/physics_browser_journey.mjs` and `scripts/chemistry_browser_journey.mjs` verified free of raw `baseline`/`reassessment` objects.
+- **Regression:** Added `test_browser_summary_redacts_nested_evidence_sentinels` executing the exact extracted JS serializer via `node` against nested sensitive sentinels (`response`, `excerpt`, `clarification`, `reasoning`, `source`, extra keys).
+- **Deferred:** P2 exception wording refactor.

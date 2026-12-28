@@ -241,3 +241,10 @@ Independent review of `543ee84..d2ac05d` issued **`CONDITIONAL GO`** for supervi
 A1 returned attach 422 after two upstream HTTP 200 responses. The original rejected fields are unknown. API warnings now emit one question_rejection per rejected fresh candidate with trace ID, candidate attempt, stage, category and allowlisted field/rule. Unmapped details collapse to pair/adapter_validation. Review failures use pair/review_failed. Inspect both warnings for the same trace in order. The SDK 502 path remains separate.
 
 The three browser runners stop on failed create responses and retain only the HTTP status in the creation error. Synthetic regression coverage reproduces two rejected candidates without localization or attachment. Live acceptance remains pending. BUG-004 remains separately open.
+
+
+## Phase 5F.4A.3A — QA Summary Privacy Exposure Closed
+
+- **Fixed P1 in `scripts/stage2c_browser_journey.mjs`:** Replaced raw `insData.baseline`, `insData.reassessment`, and `insData.comparison` serialization in `summary.steps.insights` with explicit allowlisted fields (`concept`, `terminology`, `outcome`; comparison `concept`, `terminology`, `pattern`, `misconception`; `state`; `sourcePage`). Zero raw nested objects, response excerpts, clarification text, or reasoning evidence reach summary JSON.
+- **Audited sibling serializers:** Confirmed `scripts/physics_browser_journey.mjs` and `scripts/chemistry_browser_journey.mjs` write only `insightsState` and `comparison` (no `baseline`/`reassessment` objects).
+- **Deferred P2:** Exception wording refactor deferred as requested.

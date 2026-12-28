@@ -750,3 +750,83 @@ def test_candidate_browser_summary_allowlists_comparison(script_name):
         },
         "empty": None,
     }
+
+
+def _make_a1_retry_session(run, ns, state):
+    """Reproduce the exact 5F.6A.1 A1 retry sequence (503->200 on Review)."""
+    model = run.case.model
+    q_trace = f"{1:024x}"
+    b_trace = f"{2:024x}"
+    # Attempt 1: questions/Review 503
+    f1 = run.reserve(model, "questions", "none", f"{q_trace}:1", "Review")
+    f1.update(count_status=200, upstream_status=503, counted=1065, duration_ms=3969)
+    run.finish(f1, transient=True)
+    # Attempt 2: questions/Review 200 (retry of :1)
+    calls = []
+    for cid, op, axis, schema, inp, out, retries in [
+        (f"{q_trace}:1", "questions", "none", "Review", 1065, 24, 1),
+        (f"{q_trace}:3", "questions", "none", "Translation", 178, 75, 0),
+        (f"{q_trace}:4", "questions", "none", "Review", 216, 24, 0),
+        (f"{b_trace}:1", "bridgecheck", "application", "Semantics", 834, 151, 0),
+        (f"{b_trace}:2", "bridgecheck", "terminology", "Recognition", 442, 51, 0),
+    ]:
+        ev = run.reserve(model, op, axis, cid, schema)
+        ev.update(count_status=200, upstream_status=200, counted=inp, input=inp, output=out,
+                  version=model, output_tokens=out, thinking_tokens=None, duration_ms=1500)
+        run.finish(ev)
+        c = usage(ev, retries)
+        c.update(output_tokens=out, thinking_tokens=None)
+        calls.append(c)
+    finding = SimpleNamespace(concept=SimpleNamespace(score=2), terminology=SimpleNamespace(score=0),
+                              outcome="LIKELY_LANGUAGE_GAP", provider=model, concept_id=run.case.concept, source_id="S1")
+    return SimpleNamespace(live=True, generated=True, construction="deterministic", finding=finding,
+                           language=run.case.language, fresh_demo=True, calls=calls, state=state,
+                           transfer=None, pair=SimpleNamespace(concept=run.case.concept, excerpt_id="S1"))
+
+
+def test_a1_accepts_intervention_ready_after_503_retry(launcher, tmp_path):
+    ns = launcher["accept"].__globals__
+    ns["require_local_qa"] = lambda request: None
+    run = ns["Run"](tmp_path, "A1")
+    ns["run"] = run
+    session = _make_a1_retry_session(run, ns, ns["State"].INTERVENTION_READY)
+    ns["session"] = lambda: session
+    res = launcher["accept"](None, run.id, run.count, [(2, 0, "LIKELY_LANGUAGE_GAP")])
+    assert res["status"] == "PASS" and res["count"] == 6 and res["case"] == "A1"
+
+
+@pytest.mark.parametrize("bad_state", ["CLARIFICATION_PENDING", "TERMINOLOGY_SUBMITTED"])
+def test_a1_rejects_invalid_state_with_sanitized_reason(launcher, tmp_path, caplog, bad_state):
+    ns = launcher["accept"].__globals__
+    ns["require_local_qa"] = lambda request: None
+    run = ns["Run"](tmp_path, "A1")
+    ns["run"] = run
+    session = _make_a1_retry_session(run, ns, getattr(ns["State"], bad_state))
+    ns["session"] = lambda: session
+    with caplog.at_level("WARNING", logger="bridge.qa"):
+        with pytest.raises(ns["HTTPException"]) as error:
+            launcher["accept"](None, run.id, run.count, [(2, 0, "LIKELY_LANGUAGE_GAP")])
+    assert error.value.status_code == 409 and run.closed
+    assert any(f"accept_rejected run_id={run.id} case=A1 reason=a1_state" in rec.message for rec in caplog.records)
+
+
+def test_accept_sanitizes_non_enum_stoprun_reason(launcher, tmp_path, caplog):
+    ns = launcher["accept"].__globals__
+    ns["require_local_qa"] = lambda request: None
+    run = ns["Run"](tmp_path, "A1")
+    ns["run"] = run
+    session = _make_a1_retry_session(run, ns, ns["State"].INTERVENTION_READY)
+    session.application = "SENTINEL_RAW_LEARNER_TEXT"
+    ns["session"] = lambda: session
+
+    def boom(*args, **kwargs):
+        raise ns["StopRun"]("SENTINEL_RAW_LEARNER_TEXT")
+
+    run.accept = boom
+    with caplog.at_level("WARNING", logger="bridge.qa"):
+        with pytest.raises(ns["HTTPException"]) as error:
+            launcher["accept"](None, run.id, run.count, [(2, 0, "LIKELY_LANGUAGE_GAP")])
+    assert error.value.status_code == 409
+    joined = " ".join(rec.message for rec in caplog.records)
+    assert "SENTINEL_" not in joined
+    assert f"accept_rejected run_id={run.id} case=A1 reason=gate_closed" in joined

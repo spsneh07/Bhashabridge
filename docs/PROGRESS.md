@@ -655,6 +655,12 @@ Independent acceptance recorded at **`92e685f55c96f0454b8a9e4dc34dcee7ac68bf08`*
 - **Note:** Exact failing `run.require(...)` predicate inside `/_qa/accept` was not logged before exit (`safeFailure` emits `"Browser journey failed"`). Ports `18001`/`13000` closed, secrets cleared, zero restarts. **`BUG-004` stays OPEN** (`1× HTTP 503` recovered automatically).
 - **Next:** Either (a) add sanitized `accept_rejected` reason logging in `instrumented_live_api.py` before another `A1` attempt, or (b) proceed directly to GHCI PPT + 3–5 min MP4 using the accepted 4-subject `/offline-demo`.
 
+## Dec 28 — Phase 5F.6A.2: Offline `A1` `409` Root Cause Closed
+
+- **Exact root cause:** QA-harness defect — Next.js `/api/check` (`route.ts:108`) auto-calls `/v2/sessions/continue` after `evaluate`, transitioning clean no-clarification `A1` sessions from `State.DIAGNOSIS_READY` to **`State.INTERVENTION_READY`**, while `instrumented_live_api.py` checked only `s.state == State.DIAGNOSIS_READY`. Offline replay of `435a422e09a64d7385ca2828cfe481ac/events.jsonl` passed `Run.accept()` cleanly (`count=6`, `[(2, 0, "LIKELY_LANGUAGE_GAP")]`). Original evidence left untouched; no fabricated `acceptance.json`.
+- **Fix:** Allow `s.state in (State.DIAGNOSIS_READY, State.INTERVENTION_READY)` for `A1`, emit sanitized `accept_rejected` enum reason codes in `instrumented_live_api.py`, and add 4 targeted regressions reproducing the `503→200` retry sequence and sanitized logging in `apps/api/tests/test_qa_budget.py`.
+- **Fresh `A1` live QA:** **`GO`** (once owner authorizes one fresh process). `BUG-004` remains **OPEN**.
+
 ## Phase 5G.4 closed | Private Azure host only
 
 Owner-reported Azure results reviewed against 469fa43bff6edd2c693800376f203f4c0ae16538. The private B2ls_v2 VM runs Ubuntu 24.04.5, kernel 7.0.0-1027-azure, Docker 29.10.2 and Compose 5.8.1. No public IP. Effective NSG priority 100 denies all inbound traffic. Outbound connectivity and Azure Agent remained available. Host addresses, account identifiers and credentials are omitted.

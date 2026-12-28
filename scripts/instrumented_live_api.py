@@ -2,7 +2,9 @@
 import argparse
 import asyncio
 import json
+import logging
 import os
+import re
 import sys
 from pathlib import Path
 from time import monotonic
@@ -24,6 +26,7 @@ from app.insights import insights
 from app.main import app
 from app.workflow import Memory, State
 
+log = logging.getLogger("bridge.qa")
 run = None
 
 
@@ -142,40 +145,54 @@ def accept(request: Request, run_id: str, count: int, scores: list[tuple[int, in
     require_local_qa(request)
     s = session()
     if run is None or not s:
-        raise HTTPException(409)
+        log.warning("accept_rejected run_id=%s case=%s reason=%s",
+                    run.id if run else "none", run.key if run else "none",
+                    "run_missing" if run is None else "session_missing")
+        raise HTTPException(409, "QA evidence rejected")
     try:
         run.require(s.pair.concept == run.case.concept and s.language == run.case.language
-                    and s.live and s.generated and s.fresh_demo and s.finding is not None)
+                    and s.live and s.generated and s.fresh_demo and s.finding is not None,
+                    "session_eligibility")
         if run.key == "A1":
-            run.require(s.state == State.DIAGNOSIS_READY and not s.transfer)
+            # Web /api/check automatically calls /sessions/continue after evaluate;
+            # a diagnosis without clarification therefore rests at INTERVENTION_READY.
+            run.require(s.state in (State.DIAGNOSIS_READY, State.INTERVENTION_READY) and not s.transfer,
+                        "a1_state")
             attempts = [s]
         else:
             run.require(s.transfer and s.transfer.live and s.transfer.generated
-                        and insights(s).state == "complete")
+                        and insights(s).state == "complete",
+                        "transfer_incomplete")
             attempts = [s, s.transfer]
             if run.key == "B1":
-                run.require(insights(s).baseline.misconception == "distance_as_speed")
+                run.require(insights(s).baseline.misconception == "distance_as_speed",
+                            "b1_misconception")
         if run.key in ("A1", "B1"):
             run.require(all(a.construction == "deterministic" and a.finding is not None
                             and a.finding.concept_id == a.pair.concept == run.case.concept
                             and a.finding.source_id and a.finding.source_id == a.pair.excerpt_id == s.pair.excerpt_id
-                            and a.language == run.case.language for a in attempts))
-        run.require(all(a.finding.provider == run.case.model for a in attempts))
+                            and a.language == run.case.language for a in attempts),
+                        "provenance")
+        run.require(all(a.finding.provider == run.case.model for a in attempts), "finding_model")
         run.require(scores == [(a.finding.concept.score, a.finding.terminology.score,
-                                a.finding.outcome) for a in attempts])
+                                a.finding.outcome) for a in attempts], "scores_mismatch")
         # The transfer session also carries its generation calls in the parent history.
         calls = s.calls.copy()
         if s.transfer:
             overlap = len(s.transfer.calls) - sum(
                 e.get("operation") == "bridgeback" and e.get("upstream_status") == 200
                 for e in run.events)
-            run.require(overlap > 0 and strict_equal(s.calls[-overlap:], s.transfer.calls[:overlap]))
+            run.require(overlap > 0 and strict_equal(s.calls[-overlap:], s.transfer.calls[:overlap]),
+                        "transfer_history_mismatch")
             if run.key == "B1":
                 run.require(overlap == 3 and all(c.get("operation") == "other" for c in calls[-overlap:])
-                            and all(c.get("operation") == "bridgeback" for c in s.transfer.calls[overlap:]))
+                            and all(c.get("operation") == "bridgeback" for c in s.transfer.calls[overlap:]),
+                            "b1_transfer_overlap")
             calls.extend(s.transfer.calls[overlap:])
         return run.accept(run_id, count, scores, calls)
-    except StopRun:
+    except StopRun as exc:
+        reason = str(exc) if re.fullmatch(r"[a-z0-9_]{1,48}", str(exc)) else "gate_closed"
+        log.warning("accept_rejected run_id=%s case=%s reason=%s", run.id, run.key, reason)
         raise HTTPException(409, "QA evidence rejected") from None
 
 

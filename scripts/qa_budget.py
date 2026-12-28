@@ -83,10 +83,10 @@ class Run:
         self.count = self.streak = 0
         self.closed = False
 
-    def require(self, condition):
+    def require(self, condition, reason="gate_closed"):
         if not condition or self.closed or monotonic() >= self.deadline:
             self.closed = True
-            raise StopRun("QA gate closed")
+            raise StopRun(reason)
 
     def reserve(self, model, operation, axis, call_id=None, schema=None):
         with self.lock:

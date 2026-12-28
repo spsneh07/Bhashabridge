@@ -404,8 +404,16 @@ Independent acceptance recorded at **`92e685f55c96f0454b8a9e4dc34dcee7ac68bf08`*
   6. `bridgecheck` `Recognition` (`2cef784aaa770e3ab1a47635:2`): `HTTP 200` (`2,031 ms`, `442 in / 51 out`)
 - **Tokens & Cost:** **`2,735` input / `325` output** (`thinking_tokens=null`) across the 5 successful calls (`17,718 ms` summed provider latency). Reserved cost: **`30,720,000` nUSD (`$0.03072`)** under `$0.04096` ceiling.
 - **Actual Diagnosis & Scores (matched expected):** **`concept=2` (`2/2`), `terminology=0` (`0/2`), `outcome="LIKELY_LANGUAGE_GAP"`, `recommended="term_only"`, `available=true`**.
-- **Failure Taxonomy:** `/_qa/accept` returned `HTTP 409` (`run.closed=true`, no `acceptance.json`), masked as `"Browser journey failed"` by `safeFailure(err)`. Exact failing `run.require(...)` predicate was not logged before process exit; **separate follow-up needed** to emit a sanitized `accept_rejected` reason code in `instrumented_live_api.py` before re-running `A1`.
+- **Failure Taxonomy:** `/_qa/accept` returned `HTTP 409` (run closed, no `acceptance.json`). Exact failing predicate was later **proven offline in Phase 5F.6A.2** below.
 - **Cleanup verified:** Ports `18001`/`13000` closed, temporary secrets cleared, zero restarts/retries. `BUG-004` remains **OPEN** (`1× HTTP 503` observed and recovered automatically).
+
+## Phase 5F.6A.2 — Offline `A1` `409` Root Cause & Harness Fix
+
+- **Root cause (QA-harness defect, NOT an evidence failure):** Next.js [apps/web/app/api/check/route.ts](file:///d:/BhashaBridge/BhashaBridge-release/apps/web/app/api/check/route.ts#L108) always calls `POST /v2/sessions/continue` immediately after `POST /v2/sessions/evaluate`. When `evaluate` finishes without clarification (`2/0 LIKELY_LANGUAGE_GAP`), `s.state` transitions from `State.DIAGNOSIS_READY` → **`State.INTERVENTION_READY`**. `scripts/instrumented_live_api.py` previously required `s.state == State.DIAGNOSIS_READY`, rejecting every clean browser `A1` run. Replaying `435a422e09a64d7385ca2828cfe481ac/events.jsonl` offline through `Run.accept()` returned `status="PASS"` (`count=6`, `scores=[(2, 0, "LIKELY_LANGUAGE_GAP")]`). Original evidence directory was left completely untouched (no fabricated `acceptance.json`).
+- **Fix (without weakening acceptance):**
+  - Updated `A1` state guard in `scripts/instrumented_live_api.py` to accept `State.DIAGNOSIS_READY` or `State.INTERVENTION_READY` (strictly rejecting `CLARIFICATION_PENDING`, `TERMINOLOGY_SUBMITTED`, and all earlier states).
+  - Added sanitized enum `accept_rejected run_id=... case=... reason=...` warning logging (non-enum reasons collapse to `gate_closed`; zero raw answers, prompts, or secrets).
+  - Added 4 targeted regressions reproducing the exact `503→200` retry sequence and sanitized reason logging in `apps/api/tests/test_qa_budget.py`.
 
 ## Phase 5G.4 disposition and 5G.5A gates
 

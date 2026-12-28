@@ -715,6 +715,14 @@ Independent acceptance recorded at **`92e685f55c96f0454b8a9e4dc34dcee7ac68bf08`*
 - Updated `C1–C6` QA gates (`qa_budget.py`, `instrumented_live_api.py`): `C1`/`C4` nominal **`6`** (cap `10`), `C2`/`C3`/`C5`/`C6` nominal **`11`** (cap `13`), total nominal `76` → **`72`**, rejecting `SelectedPair` substitution across all cases.
 - **Verified offline:** `296/296` targeted pytest passes across 6 suites (`test_phase5f7b_deterministic.py`, `test_qa_budget.py`, `test_qa_counter.py`, `test_grounding_contract.py`, `test_ohms_law.py`, `test_limiting_reactant.py`). Ready for independent review before fresh `C1`/`C4` live QA.
 
+## Dec 28 — Phase 5F.7C Acceptance & Phase 5F.7D `C1` Live Run (`7b15dc37`)
+
+- **5F.7C Independent Acceptance (`2202dfb`):** **`GO`** for individually authorized `C1`/`C4` (`10/10` adversarial probes passed; `296` tests collected).
+- **5F.7D `C1` (Physics `en-voltage`, `gemini-3.1-flash-lite`, `7b15dc379bc748899b6fc5d79bb9f6c3`):** **`FAIL`** on browser `.finding` timeout — **deterministic backend passed 3/3 `HTTP 200` with 0 retries!**
+  - `questions` `Review` (`1,312 ms`, **NO `SelectedPair`**) + `bridgecheck` `Semantics` (`1,515 ms`) + `Recognition` (`1,109 ms`) all `HTTP 200` (`outcome=success status=200`).
+  - **`2,686` in / `202` out tokens**, **`3,936 ms` provider latency**, **`$0.01536` reserved** (under `$0.0512` ceiling). Likely clarification requested instead of `.finding`. Ports closed, secrets and Physics flags cleared.
+- **Status:** **`A1` — `PASS`**; **`B1` — `PASS`**; **`C1` — backend confirmed live, browser `FAIL`**; **`C4` — `GO`** pending individual owner authorization; **`BUG-004` — `OPEN`**.
+
 ## Phase 5G.4 closed | Private Azure host only
 
 Owner-reported Azure results reviewed against 469fa43bff6edd2c693800376f203f4c0ae16538. The private B2ls_v2 VM runs Ubuntu 24.04.5, kernel 7.0.0-1027-azure, Docker 29.10.2 and Compose 5.8.1. No public IP. Effective NSG priority 100 denies all inbound traffic. Outbound connectivity and Azure Agent remained available. Host addresses, account identifiers and credentials are omitted.

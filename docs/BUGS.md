@@ -513,6 +513,19 @@ Independent acceptance recorded at **`92e685f55c96f0454b8a9e4dc34dcee7ac68bf08`*
 - **Verification:** `296/296` targeted tests passed across `test_phase5f7b_deterministic.py`, `test_qa_budget.py`, `test_qa_counter.py`, `test_grounding_contract.py`, `test_ohms_law.py`, and `test_limiting_reactant.py`.
 - **Gate status:** **`A1` — `PASS`**; **`B1` — `PASS`**; **`C1`/`C4` — ready for independent review** before fresh live QA; Physics/Chemistry remain dev/test-only pending educator sign-off; **`BUG-004` — `OPEN`**.
 
+## Phase 5F.7C — Independent Deterministic Construction Acceptance (`2202dfb`)
+
+- **Verdict:** **`GO`** for individually authorized `C1` / `C4` live QA (0 defects; `10/10` independent adversarial probes passed; exact `296` tests collected across 6 targeted suites; staging/disabled gates verified `False`; all 6 configs leak-free with 3 unique NFKC options).
+
+## Phase 5F.7D — Authorized `C1` Physics Live Run (`7b15dc379bc748899b6fc5d79bb9f6c3`)
+
+- **Result:** **`FAIL`** (browser timeout waiting for `.finding` — **ALL 3 backend AI calls succeeded `HTTP 200` with 0 retries!**).
+  - `5F.7B` deterministic construction confirmed live: `questions` ran **`Review`-only** (`1,312 ms`, **NO `SelectedPair`**), `bridgecheck` `Semantics` (`1,515 ms`) + `Recognition` (`1,109 ms`) both returned **`HTTP 200`** (`outcome=success status=200`).
+  - No `>=400` response occurred, so `physics_browser_journey.mjs` timed out waiting for `.finding` (`steps: {}`, likely clarification requested instead of direct `.finding` — no `acceptance.json`).
+- **Calls & Cost (within `10/10` cap):** **`3` generations** (**3/3 `HTTP 200`, 0 retries**) + **`3` `countTokens`** (`HTTP 200`). **`2,686` in / `202` out tokens** (`thinking_tokens=null`), **`3,936 ms` summed provider latency**, **`$0.01536` reserved** (under `$0.0512` ceiling).
+- **Cleanup verified:** Ports `18001`/`13000` closed, temporary secrets and Physics candidate flags cleared, zero restarts/manual retries.
+- **Gate status:** **`A1` — `PASS`**; **`B1` — `PASS`**; **`C1` backend deterministic pipeline — confirmed live (`3/3 HTTP 200`)**, **`C1` full browser — `FAIL`** (`.finding` timeout); **`C4` — `GO`** pending separate owner authorization; **`BUG-004` — `OPEN`**.
+
 ## Phase 5G.4 disposition and 5G.5A gates
 
 **Closed for the empty private host.** Owner verified inbound denial, persistent bridge filtering, policy integrity and guard-before-Docker ordering. Synthetic IPv4 denials passed 72/72 before and 72/72 after reboot. Script 03 cleanup diagnostics were redundant deletion attempts. Final checks passed. See [progress](PROGRESS.md). The timer was canceled after persistence. Recovery and paired release rollback still need rehearsal.

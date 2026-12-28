@@ -79,3 +79,10 @@ Use secrets.example for variable names only. Never commit populated files or pri
 6. After authorization only, inject a short-lived REVIEWER_JWT via secure environment and run `python deploy/accept.py`. It uses verified HTTPS, no redirects, GET/HEAD/OPTIONS only. Check browser navigation and upstream observations separately, including spoofed headers, cookies, direct-origin denial, zero writes and zero provider traffic. Remove the token afterwards.
 
 On failure stop the connector first, drain, restore prior config and paired digests, recheck signatures, pair, private health, TLS, denial probes and fixtures. Keep ingress closed until reaccepted. Never change storage or downgrade guards during rollback.
+
+
+## Phase 5G.3B.2 — Local Container Rehearsal Status
+
+- **`deploy/identity.js`:** Fixed `njs` `for...of` incompatibility using an indexed loop (all framing, duplicate-header, and JWT semantics preserved).
+- **Local Docker Desktop rehearsal:** Verified `nginx.conf` syntax `ok` and **30/30 live container probes passed** across `bridge-api`, `bridge-web`, and `nginx:alpine` (private TLS, egress isolation, direct-origin `403`, JWT rejections, route allowlist, method/override/body/header/URI limits, header stripping, rate limit `429`, mismatched gateway `503`).
+- **Linux-host-only (not verified on Windows Docker Desktop):** `deploy/egress.nft` enforcement, live Cloudflare Access/Tunnel (`cloudflared`) JWT signature verification, and hosted PostgreSQL `verify-full` connectivity from the target VM. Keep ingress closed until those checks pass on the target host.

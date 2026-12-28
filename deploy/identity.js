@@ -15,7 +15,8 @@ function subject(r) {
 
 function framing(r) {
     let size = 2;
-    for (const h of r.rawHeadersIn) {
+    for (let i = 0; i < r.rawHeadersIn.length; i++) {
+        const h = r.rawHeadersIn[i];
         const key = h[0], value = h[1];
         size += key.length + value.length + 4;
         if (/^(transfer-encoding|expect|upgrade|trailer)$/i.test(key)

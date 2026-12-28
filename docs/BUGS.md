@@ -345,3 +345,10 @@ Independent Phase 5G.2D review accepted **`d12c36c`** (`feat/production-readines
 ## 5G.3B platform acceptance remains open
 
 Ingress NO-GO. Missing local image cache prevented container build and actual Nginx/njs, tunnel and Linux firewall rehearsal. Require verified identity and IP replacement, raw framing and header rejection, absolute deadline, concurrency/load, egress counters, log redaction and paired rollback evidence per RESTRICTED_STAGING.md. BUG-004 remains open.
+
+
+## Phase 5G.3B.2 — Nginx/njs Compatibility Closure (`deploy/identity.js`)
+
+- **Fixed P0 (`deploy/identity.js:18`):** Replaced ES6 `for (const h of r.rawHeadersIn)` with standard `for (let i = 0; i < r.rawHeadersIn.length; i++)` for `nginx:alpine`'s embedded `njs` runtime. Framing, duplicate-header detection, and all JWT/security semantics are preserved unchanged.
+- **Verified locally (isolated Docker rehearsal, zero cloud writes):** **`nginx.conf syntax is ok`**; **30/30 live container probes passed** (`api` private TLS `200`, `web` `/ready` `200`, `proxy` `/ready` `200`, staging DB fail-closed, `internal: true` egress isolation, direct-origin `403`, missing/malformed/expired/bad-sub JWT `403`, route allowlist `200` vs 8 denied routes `404`, `POST` `405`, method override `400`, body `413`, large headers `400`, long URI `414`, `Cache-Control: private, no-store` with no `Set-Cookie`, rate limit `[200, 200, 429, 429, 429]`, mismatched gateway `503`).
+- **Remaining Linux-host-only / external blockers:** `deploy/egress.nft` host firewall enforcement, live Cloudflare Access/Tunnel (`tunnel` profile) JWT signature verification, hosted PostgreSQL `verify-full` TLS from the Azure VM, capacity/concurrency tuning, `BUG-004`, educator sign-off, and live Gemini QA.

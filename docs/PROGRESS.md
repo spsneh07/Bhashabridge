@@ -609,3 +609,12 @@ Independent Phase 5G.2D acceptance recorded at **`d12c36c`** (`feat/production-r
 ## 2026-12-28 Phase 5G.3B offline implementation
 
 Added single-VM deployment templates, pair and ingress checks. Local production web build and lint passed, mode matrix 4/4, Playwright offline and restricted suites 8/8 including 12 fixtures and route denials. Initial pytest inherited restricted settings and hit temp permissions. Clean test environment with unique workspace basetemp passed 1,316 tests. Disposable TLS API returned web readiness 503 untrusted and 200 trusted. Node route/framing/subject checks, synthetic pair mismatch and Compose config/missing gateway checks passed. Disposable Docker internal network had no default route. Only postgres:17 was cached. No image builds, real proxy/Access, VM firewall, load, hosted operations or rollback rehearsal. Ingress NO-GO. See RESTRICTED_STAGING.md and BUGS.md.
+
+
+## Dec 28 — Phase 5G.3B.2: Nginx/njs Compatibility Closure
+
+Fixed the P0 `njs` syntax incompatibility caught during Phase 5G.3B.1 local Docker rehearsal (`deploy/identity.js`: replaced `for...of` with indexed loop while preserving exact framing, duplicate-header, and JWT checks). Re-ran the isolated multi-container rehearsal against `nginx:alpine` + `bridge-api:rehearsal` + `bridge-web:rehearsal` (`RELEASE=d41f4c24d40a1e15a7c93bf8949b0027f65441fe`):
+
+- **`nginx.conf` syntax:** `ok` (the standalone one-shot `-t` exited non-zero only on `bind() to 172.29.1.3:8443` without that network interface; the running proxy container mounted the exact config cleanly and returned `{"status":"ok"}` on `/ready`).
+- **All 30/30 live container probes passed:** image revision labels, staging DB fail-closed, private TLS health, web `/ready`, proxy `/ready`, egress isolation (`BLOCKED OSError`), direct-origin `403`, 4 JWT rejection checks (`403`), `/offline-demo` & `/api/offline-demo` `200`, `Cache-Control: private, no-store` / no `Set-Cookie`, 8 denied routes (`404`), `POST` `405`, override `400`, body `413`, large headers `400`, long URI `414`, rate limit `[200, 200, 429, 429, 429]`, and mismatched gateway `503`.
+- **Linux-host-only checks pending:** `egress.nft` nftables rules, live Cloudflare Access/Tunnel, hosted PostgreSQL TLS from the VM, and coordinated upgrade/rollback rehearsal on target host. **Ingress remains `NO-GO`** pending those host checks plus `BUG-004`, educator sign-off, and live QA gates.

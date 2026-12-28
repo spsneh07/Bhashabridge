@@ -695,6 +695,12 @@ Independent acceptance recorded at **`92e685f55c96f0454b8a9e4dc34dcee7ac68bf08`*
 - Closed deferred `5F.6B.3` P3 (`failPromise.catch(() => {})`) in `scripts/qa_browser.mjs` and extended `clickAndWaitEval()` to `Start ·` (`POST /api/lesson`) across `stage2c`, `physics`, and `chemistry` runners.
 - **Verified offline:** `247` targeted pytest passes + `node --check` `0,0,0,0`. **`B1` / `C1` / `C4` — `GO`** for individually authorized single-process live QA; **`BUG-004` remains OPEN**.
 
+## Dec 28 — Phase 5F.6B.7 Acceptance & Phase 5F.6C.1 `C1` Live Run (`0a276213`)
+
+- **5F.6B.7 Independent Acceptance (`70a47b8`):** **`GO`** for individually authorized `B1`/`C1`/`C4`. Reconciled exact test count: **`247`** (`5F.6B.2` real total `243` + `4` new = `247`, zero removed coverage). Deferred P3: `term_only` `Start ·` click unwrapped (zero LLM calls).
+- **5F.6C.1 `C1` (Physics `en-voltage`, `gemini-3.1-flash-lite`, `0a276213d4ec4c39a5e79db6cbd28658`):** **`FAIL`** at **`stage=attach`** (`HTTP 502`, **`schema_validation`** on LLM `SelectedPair`). `1` generation (`932 in / 493 out`, `2,172 ms`) + `1` `countTokens`, **`$0.00512` reserved** (under `$0.0512` ceiling). Ports closed, secrets and candidate flags cleared.
+- **Status:** **`A1` — `PASS`**; **`B1` — `GO`** (after `5F.6B.6`); **`C1` — `FAIL`**; **`C4` — `NO-GO`** (shares LLM `SelectedPair` path); **`BUG-004` — `OPEN`**.
+
 ## Phase 5G.4 closed | Private Azure host only
 
 Owner-reported Azure results reviewed against 469fa43bff6edd2c693800376f203f4c0ae16538. The private B2ls_v2 VM runs Ubuntu 24.04.5, kernel 7.0.0-1027-azure, Docker 29.10.2 and Compose 5.8.1. No public IP. Effective NSG priority 100 denies all inbound traffic. Outbound connectivity and Azure Agent remained available. Host addresses, account identifiers and credentials are omitted.

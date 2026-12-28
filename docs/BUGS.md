@@ -475,6 +475,22 @@ Independent acceptance recorded at **`92e685f55c96f0454b8a9e4dc34dcee7ac68bf08`*
 - **Verification:** `247` targeted pytest passes + `node --check` exit `0` across all 4 JS scripts (including general-rule grounding, `plan_unsupported` log, `EVIDENCE` mismatch, function target, listener cleanup, and no-unhandled-rejection checks).
 - **Remaining uncertainty:** Raw `Plan` JSON from `6ce4e56e` was never stored; live `B1` confirmation is still required. `BUG-004` remains **OPEN**.
 
+## Phase 5F.6B.7 — Focused Independent Acceptance (`70a47b8`)
+
+- **Verdict:** **`GO`** for individually authorized `B1` / `C1` / `C4` live QA (no P0/P1/P2 defects; `plan_for()` clarification, sanitized `plan_unsupported` logging, `clickAndWaitEval()` P3 fix, and `PersonaClass` fail-fast verified).
+- **Test count reconciliation:** Confirmed **`247`** tests via `pytest --collect-only` (`5F.6B.2` had `243` total — `1` fixed test had been double-counted as `248`; plus `4` new tests in `5F.6B.6` = **`247`**, zero removed coverage).
+- **Deferred (P3, non-blocking):** `term_only` `Start ·` click is unwrapped (safe — zero LLM calls).
+
+## Phase 5F.6C.1 — Authorized `C1` Physics Live Run **`FAIL`** (`0a276213d4ec4c39a5e79db6cbd28658`)
+
+- **Result:** **`FAIL`** at **`stage=attach`** (`BridgeCheck creation failed HTTP 502`, **`category=schema_validation`** on `SelectedPair`). No `acceptance.json`.
+- **Calls (within `10/10` cap):** **`1` generation** (`questions` `SelectedPair`, `gemini-3.1-flash-lite`, `HTTP 200`, `2,172 ms`, `932 in / 493 out`, `thinking_tokens=null`) + **`1` `countTokens`** (`HTTP 200`).
+- **Cost & Runtime:** Reserved **`5,120,000` nUSD (`$0.00512`)** under `$0.0512` ceiling (`~20 s` total wall time).
+- **Scores / Diagnosis / Insights:** None (halted immediately by `createCheck()`).
+- **Note:** Unlike Bio/Math (which use deterministic question construction), Physics `ohms_law` (and Chemistry `limiting_reactant`) still call LLM `SelectedPair` generation — first live Physics run hit `schema_validation`.
+- **Cleanup verified:** Ports `18001`/`13000` closed, temporary secrets and Physics candidate flags cleared, zero restarts/manual retries.
+- **Gate status:** **`A1` — `PASS`**; **`B1` — `GO`** (after `5F.6B.6`); **`C1` — `FAIL`**; **`C4` — `NO-GO`** (shares LLM `SelectedPair` path); **`BUG-004` — `OPEN`** (0 transport errors on this run).
+
 ## Phase 5G.4 disposition and 5G.5A gates
 
 **Closed for the empty private host.** Owner verified inbound denial, persistent bridge filtering, policy integrity and guard-before-Docker ordering. Synthetic IPv4 denials passed 72/72 before and 72/72 after reboot. Script 03 cleanup diagnostics were redundant deletion attempts. Final checks passed. See [progress](PROGRESS.md). The timer was canceled after persistence. Recovery and paired release rollback still need rehearsal.

@@ -736,6 +736,13 @@ Independent acceptance recorded at **`92e685f55c96f0454b8a9e4dc34dcee7ac68bf08`*
   - `questions` `Review` (`200`, `891 ms`) + `bridgecheck` `Semantics` (`200`, `2,969 ms`) + `2× 503` on `Recognition` (`1,938 ms`, `6,625 ms`). **`2,123` in / `153` out tokens**, **`12,423 ms` provider latency**, **`$0.02048` reserved** (under `$0.0512` ceiling). Ports closed, secrets and Physics flags cleared.
 - **Status:** **`A1` — `PASS`**; **`B1` — `PASS`**; **`C1` — `FAIL` (`BUG-004` `2× 503`)**; **`C4` — `GO`** pending individual owner authorization; **`BUG-004` — `OPEN`**.
 
+## Dec 28 — Phase 5F.7E: Authorized `C4` Chemistry Live Acceptance **`PASS`** (`bd97ba2e8e974626a44375eb91ffb2df`)
+
+- **Result:** **`PASS`** — real `/_qa/accept` `HTTP 200`, valid `acceptance.json`, verified `gemini-3.1-flash-lite` provenance, deterministic `Review`-only construction (**NO `SelectedPair`**, `overlap=1`), recovering live from **`1× HTTP 503`** (`questions/Review`) and **`1× HTTP 504`** (`bridgeback/Recognition`) in `~1m12s`.
+- **Usage:** `8` generations (`6` nominal + `2` auto-retries) + `8` `countTokens` (`HTTP 200`), **`6,186` in / `460` out tokens**, **`51,516 ms` summed provider latency**, **`$0.04096` reserved** (under `$0.0512` ceiling).
+- **Scores & Insights:** **`2/0` `LIKELY_LANGUAGE_GAP`** (`term_only`) → **`2/2` `UNDERSTANDING_DEMONSTRATED`** → complete Insights (`terminology_improved`, `misconception="insufficient"`). Ports closed, secrets and Chemistry flags cleared.
+- **Updated status:** **`A1` (Bio HI) — `PASS`**; **`B1` (Math Hinglish) — `PASS`**; **`C4` (Chem EN) — `PASS`**; **`C1` (Physics EN) — `GO`** for one fresh authorized retry; **`BUG-004` — `OPEN`**.
+
 ## Phase 5G.4 closed | Private Azure host only
 
 Owner-reported Azure results reviewed against 469fa43bff6edd2c693800376f203f4c0ae16538. The private B2ls_v2 VM runs Ubuntu 24.04.5, kernel 7.0.0-1027-azure, Docker 29.10.2 and Compose 5.8.1. No public IP. Effective NSG priority 100 denies all inbound traffic. Outbound connectivity and Azure Agent remained available. Host addresses, account identifiers and credentials are omitted.

@@ -552,6 +552,17 @@ Independent acceptance recorded at **`92e685f55c96f0454b8a9e4dc34dcee7ac68bf08`*
 - **Cleanup verified:** Ports `18001`/`13000` closed, temporary secrets and Physics candidate flags cleared, zero restarts/manual retries.
 - **Gate status:** **`A1` — `PASS`**; **`B1` — `PASS`**; **`C1` — `FAIL` (`BUG-004` `2× 503`)**; **`C4` — `GO`** pending separate owner authorization; **`BUG-004` — `OPEN`**.
 
+## Phase 5F.7E — Authorized `C4` Chemistry Live Acceptance **`PASS`** (`bd97ba2e8e974626a44375eb91ffb2df`)
+
+- **Result:** **`PASS`** — real `/_qa/accept` `HTTP 200`, valid `acceptance.json`, `source="live"`, `case="C4"`, `model="gemini-3.1-flash-lite"`, `status="PASS"`.
+- **Deterministic construction & resilience confirmed live:** `Review`-only generation (**NO `SelectedPair`**, `overlap=1`), recovering automatically from **`1× HTTP 503`** (`questions/Review`) and **`1× HTTP 504`** (`bridgeback/Recognition`).
+- **Runtime:** `API_READY` `1,625 ms`, `WEB_READY` `1,259 ms`, total `~1m12s`.
+- **Calls (within `10/10` cap):** **`8` generations** (`6` nominal + `2` auto-recovered retries) + **`8` `countTokens`** (`HTTP 200` × 8).
+- **Tokens & Cost:** **`6,186` input / `460` output** (`thinking_tokens=null`). Summed provider latency: **`51,516 ms`** (`27,922 ms` successful + `23,594 ms` retried). Reserved cost: **`40,960,000` nUSD (`$0.04096`)** under `$0.0512` ceiling.
+- **Scores & Insights:** Baseline **`2/0` `LIKELY_LANGUAGE_GAP`** (`term_only`) → grounded `TermBridge` → fresh **`2/2` `UNDERSTANDING_DEMONSTRATED`** → Insights (`state="complete"`, `concept="unchanged"`, `terminology="improved"`, `pattern="terminology_improved"`, `misconception="insufficient"`).
+- **Cleanup verified:** Ports `18001`/`13000` closed, temporary secrets and Chemistry candidate flags cleared, zero restarts/manual retries.
+- **Updated gate status:** **`A1` — `PASS`**; **`B1` — `PASS`**; **`C4` — `PASS`**; **`C1` — `GO`** for one fresh authorized retry (`BUG-004` `2× 503` on prior attempt); **`BUG-004` — `OPEN`**; educator sign-off & Phase 5G ingress remain separate gates.
+
 ## Phase 5G.4 disposition and 5G.5A gates
 
 **Closed for the empty private host.** Owner verified inbound denial, persistent bridge filtering, policy integrity and guard-before-Docker ordering. Synthetic IPv4 denials passed 72/72 before and 72/72 after reboot. Script 03 cleanup diagnostics were redundant deletion attempts. Final checks passed. See [progress](PROGRESS.md). The timer was canceled after persistence. Recovery and paired release rollback still need rehearsal.

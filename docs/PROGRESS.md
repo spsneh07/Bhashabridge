@@ -544,3 +544,15 @@ Independent acceptance recorded at **`27f436eb7b915495f3a83db1ba52fed8f4034261`*
 Reproduced all four 5F.5B.2 false acceptances and a partial B1 transfer history before fixing the QA gate. The gate now pairs every initial failure with one verified repair on the same axis and trace, limits repairs to one per evaluation and requires all three shared B1 setup calls. Separate BridgeCheck and BridgeBack repairs and recovered transport retries passed.
 
 Offline QA verification passed 112 tests in test_qa_budget.py and test_qa_counter.py, with one Starlette TestClient deprecation warning. Assessment, scoring and operational budgets are unchanged. No live or hosted requests. A1 remains on hold pending independent acceptance. BUG-004 remains open.
+
+## Phase 5F.5B.5 - Consolidated QA evidence closure
+
+Extended the existing QA fixtures to cover the reconstructed 119 probes and
+additional lifecycle checks. A1/B1 now reconcile request traces, shared transfer
+history, finding provenance, per-instance retries and the preflight reservation
+ledger. Valid independent retries and repairs pass. No scoring or budget changes.
+
+Offline verification from apps/api with python -m pytest -q tests/test_qa_budget.py
+tests/test_qa_counter.py passed 173 tests with one Starlette deprecation warning.
+No live provider requests, token counting or hosted writes. A1 remains on hold
+pending independent acceptance. Production expansion remains NO-GO.

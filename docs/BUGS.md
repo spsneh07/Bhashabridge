@@ -298,3 +298,10 @@ Offline verification passed. Live A1 remains unverified. BUG-004, educator sign-
 ## Phase 5F.5B.3 - Semantic repair reconciliation
 
 **Repair reconciliation P1 closed offline.** The 5F.5B.2 audit superseded the earlier A1 conditional GO. Both A1 and B1 accepted an unresolved evidence failure or two repairs in one evaluation. All four cases now reject. B1 also rejected a truncated shared transfer history after the fix. Independent acceptance remains pending.
+
+## Phase 5F.5B.5 - Consolidated QA evidence closure
+
+Both 5F.5B.4 P1 findings and both P2 findings closed offline. The prior gate accepted
+malformed generation IDs, swapped or foreign transfer calls, unrelated finding
+provenance, excess retries and altered reservation amounts. All eight false
+acceptances now reject. Independent acceptance remains pending. BUG-004 stays open.

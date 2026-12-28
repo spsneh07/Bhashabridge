@@ -68,6 +68,33 @@ Only one repair is allowed per evaluation. A recovered transport retry remains p
 of its original call. B1 can repair once in each evaluation and must share the full
 Review, Translation, Review transfer history between parent and child sessions.
 
+### Runtime evidence closure (5F.5B.5)
+
+For A1/B1, workspace setup (routes.py), each evaluation (workflow.py), lesson
+and transfer setup (learning.py) each create one Gemini instance per request.
+Each operation owns a distinct 24-character lowercase hexadecimal trace. Its
+first call starts at ordinal 1. Advance by one plus the recovered retry count
+after every logical call, including repairs. live.py allows two transport retries
+per instance across all its calls. Separate instances have independent allowances.
+The consecutive failure stop and overall case cap still apply.
+
+The B1 parent ends with the three transfer setup calls. The child starts with
+the identical ordered calls and contains only BridgeBack evaluation calls after
+them. Count the setup once. Each finding must match its assessed concept and
+nonempty excerpt ID. Both attempts use the case language, concept and same source.
+
+Before preflight the run retains a separate in-memory reservation for each attempt,
+including run, ordinal, model, operation, axis, logical ID, schema and reserved_nusd.
+Require exact agreement with the ordered events and the case rate, including
+failed transports. Remaining funds must equal unused slots times the reservation.
+
+From apps/api run `python -m pytest -q tests/test_qa_budget.py tests/test_qa_counter.py`.
+The reconstructed 119 probes share fixtures in test_qa_budget.py. The original
+60 and 43 extended cases use test_assessment_gate, with source and concept
+checked independently. The 16 operational checks use test_limits,
+test_concurrent_requests_fail_closed, test_acceptance and the B1 log and replay
+checks in test_assessment_gate. The suites also exercise additional cases.
+
 ## Bounds and prerequisites
 
 - Get explicit owner authorization for the named case, model, synthetic inputs,

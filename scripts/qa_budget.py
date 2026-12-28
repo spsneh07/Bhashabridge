@@ -64,6 +64,7 @@ class Run:
         self.deadline = monotonic() + plan()[key]["seconds"]
         self.remaining = self.case.cap * self.case.reservation
         self.events = []
+        self.reservations = []
         self.count = self.streak = 0
         self.closed = False
 
@@ -72,15 +73,17 @@ class Run:
             self.closed = True
             raise StopRun("QA gate closed")
 
-    def reserve(self, model, operation, axis):
+    def reserve(self, model, operation, axis, call_id=None, schema=None):
         with self.lock:
             self.require(model == self.case.model and self.count < self.case.cap
                          and self.remaining >= self.case.reservation
                          and self.count == len(self.events))
             self.count += 1
             self.remaining -= self.case.reservation
-            return dict(run_id=self.id, attempt=self.count, model=model, operation=operation,
-                        axis=axis, reserved_nusd=self.case.reservation)
+            record = dict(run_id=self.id, attempt=self.count, model=model, operation=operation,
+                          axis=axis, reserved_nusd=self.case.reservation, call_id=call_id, schema=schema)
+            self.reservations.append(record)
+            return record.copy()
 
     def finish(self, event, transient=False):
         with self.lock:
@@ -98,6 +101,11 @@ class Run:
                         closed=self.closed or monotonic() >= self.deadline, events=self.events.copy())
 
     def reconcile(self, calls):
+        self.require(len(self.reservations) == self.count == len(self.events)
+                     and self.remaining == (self.case.cap - self.count) * self.case.reservation)
+        for record, event in zip(self.reservations, self.events):
+            self.require(record["reserved_nusd"] == self.case.reservation
+                         and all(type(event.get(k)) is type(v) and event.get(k) == v for k, v in record.items()))
         seen = set()
         n = 0
         for call in calls:
@@ -136,17 +144,20 @@ class Run:
                 self.require((e.get("output_tokens") or 0) + (e.get("thinking_tokens") or 0) <= e["output"])
         self.require(n == self.count)
 
-    def reconcile_repairs(self, calls):
+    def reconcile_lifecycle(self, calls):
         traces = {}
         next_attempt = {}
+        retries = {}
         repaired = set()
         pending = None
         for call in calls:
             op, axis, schema = call["operation"], call["axis"], call["schema"]
-            if op in ("bridgecheck", "bridgeback"):
-                # Both axes share one evaluation trace and one semantic repair allowance.
+            if self.key in ("A1", "B1") or op in ("bridgecheck", "bridgeback"):
+                # Each supported stage uses one Gemini instance for the entire request trace.
                 trace, _, ordinal = call["call_id"].partition(":")
-                self.require(re.fullmatch("[0-9a-f]{24}", trace)
+                retries[op] = retries.get(op, 0) + call["retries"]
+                self.require(retries[op] <= 2 and re.fullmatch("[0-9a-f]{24}", trace)
+                             and (op in traces or trace not in traces.values())
                              and traces.setdefault(op, trace) == trace
                              and ordinal == str(next_attempt.get(op, 1)))
                 next_attempt[op] = int(ordinal) + 1 + call["retries"]
@@ -162,7 +173,7 @@ class Run:
                 allowed = ("source_key", "student_answer_span")
                 if schema == "Semantics":
                     allowed += ("reasoning_quote",)
-                self.require(op in traces and op not in repaired
+                self.require(op in ("bridgecheck", "bridgeback") and op not in repaired
                              and (axis, schema) in (("application", "Semantics"), ("terminology", "Recognition"))
                              and isinstance(failures, list) and failures
                              and all(field in allowed for field in failures)
@@ -177,7 +188,7 @@ class Run:
             self.require(self.log.read_text(encoding="utf-8").splitlines()
                          == [json.dumps(e) for e in self.events])
             self.reconcile(calls)
-            self.reconcile_repairs(calls)
+            self.reconcile_lifecycle(calls)
             good = [(c["operation"], c["axis"]) for c in calls]
             baseline = ({"A1": (2, 0), "C1": (2, 0), "C4": (2, 0),
                          "C2": (0, 2), "C5": (0, 2)}.get(self.key, (0, 0)))

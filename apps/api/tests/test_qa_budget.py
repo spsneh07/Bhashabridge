@@ -41,8 +41,9 @@ def reserve(run):
     return run.reserve(run.case.model, "questions", "none")
 
 
-def test_concurrent_requests_fail_closed(tmp_path):
-    run = Run(tmp_path, "A1")
+@pytest.mark.parametrize("case", ["A1", "B1"])
+def test_concurrent_requests_fail_closed(tmp_path, case):
+    run = Run(tmp_path, case)
 
     def race(_):
         try:
@@ -53,12 +54,13 @@ def test_concurrent_requests_fail_closed(tmp_path):
     with ThreadPoolExecutor(8) as pool:
         assert sum(bool(r) for r in pool.map(race, range(16))) == 1
     assert run.count == 1 and run.closed
-    assert run.remaining == 7 * run.case.reservation
+    assert run.remaining == (run.case.cap - 1) * run.case.reservation
 
 
 @pytest.mark.parametrize("limit", ["requests", "cost", "time", "model", "transient"])
-def test_limits(tmp_path, limit):
-    run = Run(tmp_path, "A1")
+@pytest.mark.parametrize("case", ["A1", "B1"])
+def test_limits(tmp_path, limit, case):
+    run = Run(tmp_path, case)
     model = run.case.model
     if limit == "requests":
         for _ in range(run.case.cap):
@@ -88,10 +90,9 @@ def test_acceptance(tmp_path, defect):
             schemas[i] = "SelectedPair"
     for op, axis in [("questions", "none")] * 3 + [
             ("bridgecheck", "application"), ("bridgecheck", "terminology")]:
-        event = run.reserve(run.case.model, op, axis)
         ordinal = 1 + sum(c["operation"] == op for c in calls)
-        event.update(call_id=f"{int(op == 'questions'):024x}:{ordinal}", schema=schemas.pop(0),
-                     count_status=200, upstream_status=200, counted=200, input=200, output=20, version=run.case.model)
+        event = run.reserve(run.case.model, op, axis, f"{int(op == 'questions'):024x}:{ordinal}", schemas.pop(0))
+        event.update(count_status=200, upstream_status=200, counted=200, input=200, output=20, version=run.case.model)
         calls.append(usage(event))
         if defect == "model":
             event["version"] = "offline-mock"
@@ -197,7 +198,14 @@ def test_kill_after_terminate_timeout():
         "duplicate", "duplicate_id", "orphan", "failed_usage", "missing_count", "changed_count", "wrong_schema",
         "wrong_axis", "mock", "recovered", "connection", "repair", "fake_repair", "early_success",
         "missing_repair", "double_repair", "foreign_trace", "late_repair", "wrong_repair_axis",
-        "unverified", "stray_marker", "repair_retry", "invalid_failure", "terminal_failure", "duplicate_repair", "wrong_ordinal")]
+        "unverified", "stray_marker", "repair_retry", "invalid_failure", "terminal_failure", "duplicate_repair", "wrong_ordinal",
+        "version", "event_model", "finding_model", "generated", "fresh", "over_input", "over_output",
+        "bad_identity", "reservation", "deadline", "source", "concept", "trace_reuse", "two_retries",
+        "three_retries", "balance", "split_trace", "failed_reservation")]
+    + [("B1", defect) for defect in (
+        "missing_first", "missing_middle", "missing_last", "missing_all", "reordered", "misattributed",
+        "parent_missing", "child_construction", "child_model", "child_live", "foreign_setup", "swap_reviews",
+        "child_source", "child_concept", "ledger_identity", "transfer_retry", "log", "independent_retries", "evaluation_retries")]
     + [("B1", "independent_repairs"), ("B1", "cross_phase"), ("B1", "partial_history")])
 def test_assessment_gate(launcher, tmp_path, case, defect):
     ns = launcher["accept"].__globals__
@@ -217,14 +225,31 @@ def test_assessment_gate(launcher, tmp_path, case, defect):
             trace = 9
         if schema == "SpanRepair" and defect == "wrong_ordinal":
             ordinal += 5
+        if operation == "other" and defect == "swap_reviews":
+            ordinal = 4 - ordinal
+        if operation == "other" and defect == "foreign_setup" and ordinal == 1:
+            trace, ordinal = 9, 9
+        if operation == "questions" and defect == "split_trace" and ordinal == 2:
+            trace = 9
+        if operation == "questions" and defect == "trace_reuse":
+            trace = 1
         identity = f"{trace:024x}:{ordinal}"
+        if defect == "bad_identity" and not calls:
+            identity = "invalid"
         retry = (schema == "SpanRepair" if defect == "repair_retry" else
                  run.count == 1 and defect not in ("clean", "missing_repair", "double_repair"))
+        if defect in ("two_retries", "three_retries", "independent_retries"):
+            retry = (operation == "questions" and (schema == "Review" or defect == "three_retries")
+                     or defect == "independent_retries" and operation == "bridgecheck")
+        if defect == "evaluation_retries":
+            retry = operation == "bridgecheck"
+        if defect == "transfer_retry":
+            retry = operation == "other" and schema == "Translation"
         if retry and defect == "duplicate_id":
             identity = calls[0]["call_id"]
         if retry:
-            failed = run.reserve(model, operation, axis)
-            failed.update(call_id=identity, schema=schema, counted=20, count_status=200,
+            failed = run.reserve(model, operation, axis, identity, schema)
+            failed.update(counted=20, count_status=200,
                           upstream_status=None if defect == "connection" else 503)
             if defect in ("unrelated", "fabricated"):
                 failed.update(operation="extension", schema="SelectedPair")
@@ -242,13 +267,28 @@ def test_assessment_gate(launcher, tmp_path, case, defect):
                 del failed["counted"]
             if defect == "duplicate":
                 failed.update(attempt=1)
+            if defect == "failed_reservation":
+                failed["reserved_nusd"] = 0
             run.finish(failed, transient=True)
-        event = run.reserve(model, operation, axis)
-        event.update(call_id=identity, schema=schema, count_status=200, upstream_status=200,
+        event = run.reserve(model, operation, axis, identity, schema)
+        event.update(count_status=200, upstream_status=200,
                      counted=20, input=20, output=10, version=model, output_tokens=7, thinking_tokens=3)
+        if not calls and operation == "questions":
+            if defect == "version":
+                event["version"] = "wrong"
+            if defect == "event_model":
+                event["model"] = "wrong"
+            if defect == "reservation":
+                event["reserved_nusd"] = 0
+            if defect == "over_input":
+                event["counted"] = INPUT + 1
+            if defect == "over_output":
+                event["output_tokens"] = 9
+        if defect == "ledger_identity" and operation == "lesson":
+            event["call_id"] = f"{8:024x}:1"
         run.finish(event)
         call = usage(event, int(retry))
-        call.update(output_tokens=7, thinking_tokens=3)
+        call.update(output_tokens=event["output_tokens"], thinking_tokens=3)
         if retry:
             if defect == "attribution":
                 calls[0]["retries"], call["retries"] = 1, 0
@@ -267,8 +307,10 @@ def test_assessment_gate(launcher, tmp_path, case, defect):
     def attempt(score):
         c, t, outcome = score
         finding = SimpleNamespace(concept=SimpleNamespace(score=c), terminology=SimpleNamespace(score=t),
-                                  outcome=outcome, provider=model)
-        return SimpleNamespace(live=True, generated=True, construction="deterministic", finding=finding, calls=calls.copy())
+                                  outcome=outcome, provider=model, concept_id=run.case.concept, source_id="S1")
+        return SimpleNamespace(live=True, generated=True, construction="deterministic", finding=finding,
+                               language=run.case.language, fresh_demo=True, calls=calls.copy(),
+                               pair=SimpleNamespace(concept=run.case.concept, excerpt_id="S1"))
 
     generation = 2 if case in ("C1", "C4") else 3
     schemas = ["Review", "Translation", "Review"][:generation]
@@ -277,7 +319,7 @@ def test_assessment_gate(launcher, tmp_path, case, defect):
     record("bridgecheck", "application")
     if defect in ("repair", "fake_repair", "missing_repair", "double_repair", "foreign_trace",
                   "late_repair", "wrong_repair_axis", "unverified", "repair_retry", "invalid_failure",
-                  "independent_repairs", "cross_phase", "duplicate_repair", "wrong_ordinal"):
+                  "independent_repairs", "cross_phase", "duplicate_repair", "wrong_ordinal", "evaluation_retries"):
         if defect != "fake_repair":
             calls[-1]["initial_failure"] = ["reason" if defect == "invalid_failure" else "student_answer_span"]
         if defect not in ("missing_repair", "late_repair", "cross_phase"):
@@ -299,8 +341,6 @@ def test_assessment_gate(launcher, tmp_path, case, defect):
               (0, 2, "POSSIBLE_CONCEPT_GAP") if case in ("C2", "C5") else
               (0, 0, "POSSIBLE_MIXED_GAP")]
     session = attempt(scores[0])
-    session.language, session.fresh_demo = run.case.language, True
-    session.pair = SimpleNamespace(concept=run.case.concept)
     session.state, session.transfer = ns["State"].DIAGNOSIS_READY, None
     if case != "A1":
         if not scores[0][0]:
@@ -323,12 +363,54 @@ def test_assessment_gate(launcher, tmp_path, case, defect):
     ns["session"] = lambda: session
     if defect == "provenance":
         session.construction = None
-    if defect not in ("clean", "recovered", "connection", "repair", "repair_retry", "independent_repairs"):
+    if defect in ("source", "child_source"):
+        (session if defect == "source" else session.transfer).finding.source_id = "wrong"
+    if defect in ("concept", "child_concept"):
+        (session if defect == "concept" else session.transfer).finding.concept_id = "wrong"
+    if defect == "finding_model":
+        session.finding.provider = "mock"
+    if defect == "generated":
+        session.generated = False
+    if defect == "fresh":
+        session.fresh_demo = False
+    if defect == "deadline":
+        run.deadline = 0
+    if defect == "balance":
+        run.remaining += 1
+    if defect == "log":
+        run.log.write_text("")
+    if case == "B1":
+        child = session.transfer
+        history = child.calls
+        missing = ("missing_first", "missing_middle", "missing_last")
+        if defect in missing:
+            history.pop(missing.index(defect))
+        if defect == "missing_all":
+            del history[:3]
+        if defect == "reordered":
+            history[0], history[2] = history[2], history[0]
+        if defect == "misattributed":
+            history[0] = dict(history[0], operation="questions")
+        if defect == "parent_missing":
+            session.calls.pop()
+        if defect == "child_construction":
+            child.construction = None
+        if defect == "child_model":
+            child.finding.provider = "mock"
+        if defect == "child_live":
+            child.live = False
+    if defect not in ("clean", "recovered", "connection", "repair", "repair_retry", "independent_repairs",
+                      "two_retries", "independent_retries", "transfer_retry"):
         with pytest.raises(ns["HTTPException"]) as error:
             launcher["accept"](None, run.id, run.count, scores)
         assert error.value.status_code == 409 and run.closed
+        assert not (run.folder / "acceptance.json").exists()
     else:
         assert launcher["accept"](None, run.id, run.count, scores)["status"] == "PASS"
+        if case == "B1" and defect == "clean":
+            with pytest.raises(ns["HTTPException"]) as error:
+                launcher["accept"](None, run.id, run.count, scores)
+            assert error.value.status_code == 409
 
 
 def test_no_authorization_defaults_to_dry_run(monkeypatch):

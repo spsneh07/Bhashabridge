@@ -30,11 +30,10 @@ run = None
 async def bounded_request(ai, **kwargs):
     if run is None or not safe_environment():
         raise StopRun()
-    event = run.reserve(kwargs["model"], ai.trace.operation, ai.axis)
     title = (kwargs["config"].response_json_schema or {}).get("title")
     if title not in ("SelectedPair", "Review", "Translation", "Semantics", "Recognition", "Plan", "SpanRepair"):
         title = None
-    event.update(call_id=getattr(ai, "qa_call_id", None), schema=title)
+    event = run.reserve(kwargs["model"], ai.trace.operation, ai.axis, getattr(ai, "qa_call_id", None), title)
     started = monotonic()
     event.update(count_status=None, upstream_status=None)
     transient = False
@@ -157,7 +156,10 @@ def accept(request: Request, run_id: str, count: int, scores: list[tuple[int, in
             if run.key == "B1":
                 run.require(insights(s).baseline.misconception == "distance_as_speed")
         if run.key in ("A1", "B1"):
-            run.require(all(a.construction == "deterministic" for a in attempts))
+            run.require(all(a.construction == "deterministic" and a.finding is not None
+                            and a.finding.concept_id == a.pair.concept == run.case.concept
+                            and a.finding.source_id and a.finding.source_id == a.pair.excerpt_id == s.pair.excerpt_id
+                            and a.language == run.case.language for a in attempts))
         run.require(all(a.finding.provider == run.case.model for a in attempts))
         run.require(scores == [(a.finding.concept.score, a.finding.terminology.score,
                                 a.finding.outcome) for a in attempts])
@@ -169,7 +171,8 @@ def accept(request: Request, run_id: str, count: int, scores: list[tuple[int, in
                 for e in run.events)
             run.require(overlap > 0 and s.calls[-overlap:] == s.transfer.calls[:overlap])
             if run.key == "B1":
-                run.require(overlap == 3 and all(c.get("operation") == "other" for c in calls[-overlap:]))
+                run.require(overlap == 3 and all(c.get("operation") == "other" for c in calls[-overlap:])
+                            and all(c.get("operation") == "bridgeback" for c in s.transfer.calls[overlap:]))
             calls.extend(s.transfer.calls[overlap:])
         return run.accept(run_id, count, scores, calls)
     except StopRun:

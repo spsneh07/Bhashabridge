@@ -535,6 +535,23 @@ Independent acceptance recorded at **`92e685f55c96f0454b8a9e4dc34dcee7ac68bf08`*
   - `scripts/qa_browser.mjs`: Added `CLARIFICATION_RE` and optional `abortLocator` on `clickAndWaitEval()` so unexpected `CLARIFICATION_PENDING` fails fast in `<1 s` with listener cleanup instead of hanging `105 s`.
 - **Verified offline:** `node --check` exit `0` across all 3 scripts; `12/12` Physics answer checks, `12/12` Chemistry answer checks, `4/4` localized clarification regex checks, and clarification fail-fast (`listeners_left=0`). **`C1` / `C4` — `GO`** for individually authorized live runs.
 
+## Phase 5F.7D.3 — Focused QA Correction Acceptance (`61a4bf5`)
+
+- **Verdict:** **`GO`** for individually authorized `C1` / `C4` live QA (`0` defects; `16/16` real `_CIRCUIT_POOL` including `3` negatives, `16/16` real `_REACTION_POOL` including `3` exact ties, and no-false-abort check with `listeners_left=0`).
+- **Deferred (P3, non-blocking):** Persist the reproducible inline Node probes as a standalone test file under `apps/api/tests/`.
+
+## Phase 5F.7D.4 — Authorized `C1` Physics Live Run (`311903aa6eb84a00ba8b6115d0f60a25`)
+
+- **Result:** **`FAIL`** — **pure `BUG-004` upstream outage (`2× consecutive HTTP 503` on `bridgecheck/Recognition`)**, aborted cleanly in **`31 s`** by both `qa_budget.py` two-transient-failure abort and `clickAndWaitEval()` browser fail-fast. No `acceptance.json`.
+- **Calls (within `10/10` cap):** **`4` generations** (`2` `HTTP 200` + `2× HTTP 503`) + **`4` `countTokens`** (`HTTP 200` × 4):
+  1. `questions` `Review` (`d62f1b0bc482936f4ad32e73:1`): `HTTP 200` (`891 ms`, `1,148 in / 24 out`)
+  2. `bridgecheck` `Semantics` (`ad01d38a14153aafce258ad3:1`): `HTTP 200` (`2,969 ms`, `975 in / 129 out`)
+  3. `bridgecheck` `Recognition` (`ad01d38a14153aafce258ad3:2`): `HTTP 503` (`1,938 ms`, `counted=575`) → retry #1
+  4. `bridgecheck` `Recognition` (`ad01d38a14153aafce258ad3:2`): `HTTP 503` (`6,625 ms`, `counted=575`) → abort (`decision=stop`)
+- **Tokens & Cost:** **`2,123` input / `153` output** (`thinking_tokens=null`). Summed provider latency: **`12,423 ms`**. Reserved cost: **`20,480,000` nUSD (`$0.02048`)** under `$0.0512` ceiling.
+- **Cleanup verified:** Ports `18001`/`13000` closed, temporary secrets and Physics candidate flags cleared, zero restarts/manual retries.
+- **Gate status:** **`A1` — `PASS`**; **`B1` — `PASS`**; **`C1` — `FAIL` (`BUG-004` `2× 503`)**; **`C4` — `GO`** pending separate owner authorization; **`BUG-004` — `OPEN`**.
+
 ## Phase 5G.4 disposition and 5G.5A gates
 
 **Closed for the empty private host.** Owner verified inbound denial, persistent bridge filtering, policy integrity and guard-before-Docker ordering. Synthetic IPv4 denials passed 72/72 before and 72/72 after reboot. Script 03 cleanup diagnostics were redundant deletion attempts. Final checks passed. See [progress](PROGRESS.md). The timer was canceled after persistence. Recovery and paired release rollback still need rehearsal.

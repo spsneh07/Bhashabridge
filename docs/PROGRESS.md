@@ -729,6 +729,13 @@ Independent acceptance recorded at **`92e685f55c96f0454b8a9e4dc34dcee7ac68bf08`*
 - Updated `physics_browser_journey.mjs` (`answerForCircuit`) and `chemistry_browser_journey.mjs` (`answerForReaction`) to derive complete dynamic reasoning/calculations (preserving intentional errors), and added `CLARIFICATION_RE` fail-fast detection to `clickAndWaitEval()` in `scripts/qa_browser.mjs`.
 - **Verified offline:** `node --check` exit `0`, `12/12` Physics, `12/12` Chemistry, and clarification fail-fast (`listeners_left=0`). **`C1` / `C4` — `GO`** for individually authorized live runs.
 
+## Dec 28 — Phase 5F.7D.3 Acceptance & Phase 5F.7D.4 `C1` Live Run (`311903aa`)
+
+- **5F.7D.3 Independent Acceptance (`61a4bf5`):** **`GO`** (`32/32` real pool probes passed: `16` circuits + `16` reactions, no false aborts). Deferred P3: commit inline Node probes as standalone test file.
+- **5F.7D.4 `C1` (Physics `en-voltage`, `gemini-3.1-flash-lite`, `311903aa6eb84a00ba8b6115d0f60a25`):** **`FAIL`** — **pure `BUG-004` (`2× consecutive HTTP 503` on `bridgecheck/Recognition`)**, aborted cleanly in **`31 s`** by both two-transient-failure abort and browser fail-fast (no validation/semantic/clarification error).
+  - `questions` `Review` (`200`, `891 ms`) + `bridgecheck` `Semantics` (`200`, `2,969 ms`) + `2× 503` on `Recognition` (`1,938 ms`, `6,625 ms`). **`2,123` in / `153` out tokens**, **`12,423 ms` provider latency**, **`$0.02048` reserved** (under `$0.0512` ceiling). Ports closed, secrets and Physics flags cleared.
+- **Status:** **`A1` — `PASS`**; **`B1` — `PASS`**; **`C1` — `FAIL` (`BUG-004` `2× 503`)**; **`C4` — `GO`** pending individual owner authorization; **`BUG-004` — `OPEN`**.
+
 ## Phase 5G.4 closed | Private Azure host only
 
 Owner-reported Azure results reviewed against 469fa43bff6edd2c693800376f203f4c0ae16538. The private B2ls_v2 VM runs Ubuntu 24.04.5, kernel 7.0.0-1027-azure, Docker 29.10.2 and Compose 5.8.1. No public IP. Effective NSG priority 100 denies all inbound traffic. Outbound connectivity and Azure Agent remained available. Host addresses, account identifiers and credentials are omitted.

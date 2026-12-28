@@ -372,6 +372,13 @@ Independent acceptance recorded at **`92e685f55c96f0454b8a9e4dc34dcee7ac68bf08`*
 - **Gate status:** **Private provisioning — `GO`**; **Startup — conditional**; **Ingress — `NO-GO`**.
 - **Retained blockers:** Linux-host-only verification (`egress.nft`/DNS isolation, Cloudflare Access identity & edge framing, hosted PostgreSQL `verify-full` TLS from target VM, log inspection, load, and paired rollback), `BUG-004`, qualified educator sign-off, and live Gemini QA gates.
 
+## Phase 5G.5B.3 / 5G.5B.4 — Independent Release Audit & Signing Preparation (`da995bc`)
+
+- **Independent security audit (`5G5B3`):** **Conditional `GO` for owner private release signing**; **Ingress remains `NO-GO`**.
+  - Zero P0/P1 blockers, zero unresolved vendor-fixable Critical findings, zero new High/Critical advisories (`16` Critical / `256` High matches independently classified across 4 images; `31/31` `5G5B2/SHA256SUMS` matched; `4/4` offline `linux/amd64` digest imports verified; runtime `npm` removed; `37/37` `runtime.lock` wheels pinned with SHA-256 hashes).
+  - Documented P2 residual risks retained for explicit owner acceptance: unsigned SLSA v1 provenance / `git archive` source linkage, Bookworm `wont-fix`/`not-fixed` native libraries (`glibc` `CVE-2026-5450`, `openssl 3.0.22-1~deb12u2`, `libsqlite3-0` `CVE-2025-7458`, `perl-base` `Module::Load` overmatch), Alpine `curl 8.23.0-r0` (`unknown`), and Next.js compiled `tar` (`UNKNOWN`).
+- **Signing preparation (`5G5B4`, `D:\BhashaBridge\5G5B4`):** Prepared canonical manifest payload, nonsecret `release.env` (using 64-zero `TUNNEL_DIGEST` exclusion sentinel), first-deployment rollback record, host-overlay template with explicit `UNRESOLVED` fields, transfer inventory, and owner signing checklist. Noted `deploy/manifest.py sign` requires `password=None` and provided encrypted-key detached signing compatible with `manifest.py verify` / `check_pair.py`. No production key generated or signed on owner's behalf.
+
 ## Phase 5G.4 disposition and 5G.5A gates
 
 **Closed for the empty private host.** Owner verified inbound denial, persistent bridge filtering, policy integrity and guard-before-Docker ordering. Synthetic IPv4 denials passed 72/72 before and 72/72 after reboot. Script 03 cleanup diagnostics were redundant deletion attempts. Final checks passed. See [progress](PROGRESS.md). The timer was canceled after persistence. Recovery and paired release rollback still need rehearsal.

@@ -636,6 +636,12 @@ Independent acceptance recorded at **`92e685f55c96f0454b8a9e4dc34dcee7ac68bf08`*
 - **Gate status:** **Private provisioning — `GO`**; **Startup — conditional**; **Ingress — `NO-GO`**.
 - **Retained blockers:** Host-only checks (`egress.nft`, DNS isolation, Cloudflare Access identity & edge framing, hosted PostgreSQL `verify-full` TLS, log inspection, load, and paired rollback), `BUG-004`, qualified educator sign-off, and live Gemini QA gates. See [BUGS.md](BUGS.md) and [RESTRICTED_STAGING.md](RESTRICTED_STAGING.md).
 
+## Dec 28 — Phase 5G.5B.3 / 5G.5B.4: Independent Release Audit & Owner Signing Prep
+
+- **5G.5B.3 Audit at `da995bc`:** **Conditional `GO`** for owner private release signing; **zero P0/P1 blockers**; **31/31** checksums matched; **4/4** exact digest imports verified; `37/37` `runtime.lock` wheels hashed; `npm` absent from `web.sbom.json`; all `16` Critical / `256` High matches independently classified (no unresolved vendor-fixable Criticals, no new advisories).
+- **5G.5B.4 Prep (`D:\BhashaBridge\5G5B4`):** Prepared canonical `release.manifest.payload.json` (`17379320...`), `release.env` (non-approving 64-zero `TUNNEL_DIGEST` sentinel excluding connector), `rollback.first-deploy.env`, `host-overlay.final.json` (unresolved host/secret fields marked `UNRESOLVED`), `transfer.inventory.json`, `SHA256SUMS`, and `OWNER_SIGNING_CHECKLIST.md` (with encrypted Ed25519 signing compatible with `deploy/manifest.py verify` / `check_pair.py`).
+- **Owner-pending:** Residual-risk acceptance, offline encrypted Ed25519 keygen, fingerprint pinning, and detached signing. **Ingress remains `NO-GO`** pending target-host firewall/DNS, Access/edge framing, DB TLS, log/load/rollback, `BUG-004`, educator sign-off, and live Gemini QA.
+
 ## Phase 5G.4 closed | Private Azure host only
 
 Owner-reported Azure results reviewed against 469fa43bff6edd2c693800376f203f4c0ae16538. The private B2ls_v2 VM runs Ubuntu 24.04.5, kernel 7.0.0-1027-azure, Docker 29.10.2 and Compose 5.8.1. No public IP. Effective NSG priority 100 denies all inbound traffic. Outbound connectivity and Azure Agent remained available. Host addresses, account identifiers and credentials are omitted.

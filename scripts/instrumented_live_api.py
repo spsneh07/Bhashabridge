@@ -11,7 +11,7 @@ import httpx
 from fastapi import HTTPException, Request
 
 from qa_guard import require_local_qa, safe_environment
-from qa_budget import CASES, INPUT, OUTPUT, TRANSIENT, Run, StopRun, plan
+from qa_budget import CASES, INPUT, OUTPUT, TRANSIENT, Run, StopRun, plan, strict_equal
 
 if not safe_environment():
     raise RuntimeError("QA requires local development or test with in-memory storage")
@@ -169,7 +169,7 @@ def accept(request: Request, run_id: str, count: int, scores: list[tuple[int, in
             overlap = len(s.transfer.calls) - sum(
                 e.get("operation") == "bridgeback" and e.get("upstream_status") == 200
                 for e in run.events)
-            run.require(overlap > 0 and s.calls[-overlap:] == s.transfer.calls[:overlap])
+            run.require(overlap > 0 and strict_equal(s.calls[-overlap:], s.transfer.calls[:overlap]))
             if run.key == "B1":
                 run.require(overlap == 3 and all(c.get("operation") == "other" for c in calls[-overlap:])
                             and all(c.get("operation") == "bridgeback" for c in s.transfer.calls[overlap:]))

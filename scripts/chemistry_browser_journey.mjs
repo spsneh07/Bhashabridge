@@ -172,7 +172,14 @@ async function run() {
     await page.locator(".insights-page").waitFor({ timeout: 15000 });
     const insData = await (await page.request.get(`${BASE}/api/insights`)).json();
     summary.steps.insightsState = insData.state;
-    summary.steps.comparison = insData.comparison;
+    summary.steps.comparison = insData.comparison
+      ? {
+          concept: insData.comparison.concept,
+          terminology: insData.comparison.terminology,
+          pattern: insData.comparison.pattern,
+          misconception: insData.comparison.misconception,
+        }
+      : null;
 
     await page.evaluate(() => {
       window.__qaPrintCalls = 0;

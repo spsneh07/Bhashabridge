@@ -550,3 +550,203 @@ def test_browser_summary_redacts_nested_evidence_sentinels():
         },
         "sourcePage": 1,
     }
+
+
+def _build_b1_session(run, ns):
+    """Build a valid deterministic B1 session for adversarial mutation tests."""
+    model = run.case.model
+    calls = []
+    traces = {}
+
+    def record(operation, axis="none", schema="Semantics"):
+        trace = traces.setdefault(operation, f"{len(traces) + 1:024x}")
+        ordinal = sum(1 for c in calls if c["operation"] == operation) + 1
+        identity = f"{trace}:{ordinal}"
+        event = run.reserve(model, operation, axis, identity, schema)
+        event.update(count_status=200, upstream_status=200,
+                     counted=20, input=20, output=10, version=model, output_tokens=7, thinking_tokens=3)
+        run.finish(event)
+        call = usage(event, 0)
+        call.update(output_tokens=7, thinking_tokens=3)
+        calls.append(call)
+
+    def attempt(score):
+        c, t, outcome = score
+        finding = SimpleNamespace(concept=SimpleNamespace(score=c), terminology=SimpleNamespace(score=t),
+                                  outcome=outcome, provider=model, concept_id=run.case.concept, source_id="S1")
+        return SimpleNamespace(live=True, generated=True, construction="deterministic", finding=finding,
+                               language=run.case.language, fresh_demo=True, calls=[dict(x) for x in calls],
+                               pair=SimpleNamespace(concept=run.case.concept, excerpt_id="S1"))
+
+    for schema in ("Review", "Translation", "Review"):
+        record("questions", schema=schema)
+    record("bridgecheck", "application", "Semantics")
+    record("bridgecheck", "terminology", "Recognition")
+    base_score = (0, 0, "POSSIBLE_MIXED_GAP")
+    session = attempt(base_score)
+    session.state = ns["State"].DIAGNOSIS_READY
+    record("lesson", schema="Plan")
+    for schema in ("Review", "Translation", "Review"):
+        record("other", schema=schema)
+    session.calls = [dict(x) for x in calls]
+    calls = [dict(x) for x in calls[-3:]]
+    record("bridgeback", "application", "Semantics")
+    record("bridgeback", "terminology", "Recognition")
+    bb_score = (2, 2, "UNDERSTANDING_DEMONSTRATED")
+    session.transfer = attempt(bb_score)
+    return session, [base_score, bb_score]
+
+
+@pytest.mark.parametrize("field", [
+    "run_id", "attempt", "model", "operation", "axis", "reserved_nusd", "call_id", "schema",
+])
+def test_reconcile_rejects_coordinated_missing_reservation_field(launcher, tmp_path, field):
+    ns = launcher["accept"].__globals__
+    ns["require_local_qa"] = lambda request: None
+    run = ns["Run"](tmp_path, "B1")
+    ns["run"] = run
+    session, scores = _build_b1_session(run, ns)
+    ns["session"] = lambda: session
+    # Delete field from BOTH reservation and event (coordinated corruption)
+    del run.reservations[0][field]
+    del run.events[0][field]
+    with pytest.raises(ns["HTTPException"]) as error:
+        launcher["accept"](None, run.id, run.count, scores)
+    assert error.value.status_code == 409 and run.closed
+
+
+@pytest.mark.parametrize("mutation", [
+    "extra_key", "bool_attempt", "float_attempt", "wrong_attempt",
+    "bool_reserved_nusd", "empty_call_id", "wrong_run_id",
+])
+def test_reconcile_rejects_extra_or_corrupted_reservation_fields(launcher, tmp_path, mutation):
+    ns = launcher["accept"].__globals__
+    ns["require_local_qa"] = lambda request: None
+    run = ns["Run"](tmp_path, "A1")
+    ns["run"] = run
+    model = run.case.model
+    calls = []
+    for idx, (op, axis, schema) in enumerate([
+        ("questions", "none", "Review"),
+        ("questions", "none", "Translation"),
+        ("questions", "none", "Review"),
+        ("bridgecheck", "application", "Semantics"),
+        ("bridgecheck", "terminology", "Recognition"),
+    ], start=1):
+        trace = f"{1 if op == 'questions' else 2:024x}"
+        ordinal = idx if op == "questions" else idx - 3
+        event = run.reserve(model, op, axis, f"{trace}:{ordinal}", schema)
+        event.update(count_status=200, upstream_status=200,
+                     counted=20, input=20, output=10, version=model, output_tokens=7, thinking_tokens=3)
+        run.finish(event)
+        call = usage(event, 0)
+        call.update(output_tokens=7, thinking_tokens=3)
+        calls.append(call)
+    finding = SimpleNamespace(concept=SimpleNamespace(score=2), terminology=SimpleNamespace(score=0),
+                              outcome="LIKELY_LANGUAGE_GAP", provider=model, concept_id=run.case.concept, source_id="S1")
+    session = SimpleNamespace(live=True, generated=True, construction="deterministic", finding=finding,
+                              language=run.case.language, fresh_demo=True, calls=calls, state=ns["State"].DIAGNOSIS_READY,
+                              transfer=None, pair=SimpleNamespace(concept=run.case.concept, excerpt_id="S1"))
+    ns["session"] = lambda: session
+    if mutation == "extra_key":
+        run.reservations[0]["extra"] = "unexpected"
+    elif mutation == "bool_attempt":
+        run.reservations[0]["attempt"] = True
+        run.events[0]["attempt"] = True
+    elif mutation == "float_attempt":
+        run.reservations[0]["attempt"] = 1.0
+        run.events[0]["attempt"] = 1.0
+    elif mutation == "wrong_attempt":
+        run.reservations[0]["attempt"] = 2
+        run.events[0]["attempt"] = 2
+    elif mutation == "bool_reserved_nusd":
+        run.reservations[0]["reserved_nusd"] = float(run.case.reservation)
+        run.events[0]["reserved_nusd"] = float(run.case.reservation)
+    elif mutation == "empty_call_id":
+        run.reservations[0]["call_id"] = ""
+        run.events[0]["call_id"] = ""
+    elif mutation == "wrong_run_id":
+        run.reservations[0]["run_id"] = "other"
+        run.events[0]["run_id"] = "other"
+    with pytest.raises(ns["HTTPException"]) as error:
+        launcher["accept"](None, run.id, run.count, [(2, 0, "LIKELY_LANGUAGE_GAP")])
+    assert error.value.status_code == 409 and run.closed
+
+
+@pytest.mark.parametrize("key,bad_value", [
+    ("retries", False),
+    ("tokens", 30.0),
+    ("input_tokens", 20.0),
+    ("output_tokens", 7.0),
+    ("thinking_tokens", 3.0),
+])
+def test_b1_transfer_history_rejects_type_substitution(launcher, tmp_path, key, bad_value):
+    ns = launcher["accept"].__globals__
+    ns["require_local_qa"] = lambda request: None
+    run = ns["Run"](tmp_path, "B1")
+    ns["run"] = run
+    session, scores = _build_b1_session(run, ns)
+    # Substitute scalar type in parent overlap only (Python == would accept it)
+    session.calls[-3][key] = bad_value
+    ns["session"] = lambda: session
+    with pytest.raises(ns["HTTPException"]) as error:
+        launcher["accept"](None, run.id, run.count, scores)
+    assert error.value.status_code == 409 and run.closed
+
+
+def test_strict_equal_recursive():
+    from scripts.qa_budget import strict_equal
+
+    assert strict_equal({"a": [1, {"b": True}]}, {"a": [1, {"b": True}]})
+    assert not strict_equal(True, 1)
+    assert not strict_equal(False, 0)
+    assert not strict_equal(1, 1.0)
+    assert not strict_equal({"a": [1]}, {"a": [True]})
+    assert not strict_equal({"a": [1.0]}, {"a": [1]})
+    assert not strict_equal((1, 2), [1, 2])
+
+
+@pytest.mark.parametrize("script_name", [
+    "physics_browser_journey.mjs",
+    "chemistry_browser_journey.mjs",
+])
+def test_candidate_browser_summary_allowlists_comparison(script_name):
+    import subprocess
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[3]
+    text = (root / "scripts" / script_name).read_text(encoding="utf-8")
+    assert "summary.steps.comparison = insData.comparison;" not in text
+    start = text.index("summary.steps.comparison =")
+    end = text.index(": null;", start) + len(": null;")
+    snippet = text[start:end]
+    js = f"""
+    const testCase = (cmp) => {{
+      const insData = {{ comparison: cmp }};
+      const summary = {{ steps: {{}} }};
+      {snippet}
+      return summary.steps.comparison;
+    }};
+    console.log(JSON.stringify({{
+      populated: testCase({{
+        concept: "improved",
+        terminology: "unchanged",
+        pattern: "concept_only",
+        misconception: "no_longer_evidenced",
+        rawEvidence: "SENTINEL_RAW_EVIDENCE",
+        extra: {{ nested: "SENTINEL_NESTED" }},
+      }}),
+      empty: testCase(null),
+    }}));
+    """
+    proc = subprocess.run(["node", "-e", js], check=True, capture_output=True, text=True)
+    assert "SENTINEL_" not in proc.stdout
+    assert json.loads(proc.stdout) == {
+        "populated": {
+            "concept": "improved",
+            "terminology": "unchanged",
+            "pattern": "concept_only",
+            "misconception": "no_longer_evidenced",
+        },
+        "empty": None,
+    }

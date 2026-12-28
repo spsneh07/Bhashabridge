@@ -12,6 +12,21 @@ CANDIDATE = "gemini-3.5-flash-lite"
 # Nanodollars per token, including thoughts in the output allowance.
 RATES = {PRIMARY: (250, 1500), CANDIDATE: (300, 2500)}
 TRANSIENT = {408, 500, 502, 503, 504}
+RESERVATION_FIELDS = frozenset({
+    "run_id", "attempt", "model", "operation", "axis",
+    "reserved_nusd", "call_id", "schema",
+})
+
+
+def strict_equal(left, right):
+    """Recursive type-strict equality (rejects bool/int/float substitutions)."""
+    if type(left) is not type(right):
+        return False
+    if isinstance(left, dict):
+        return left.keys() == right.keys() and all(strict_equal(left[k], right[k]) for k in left)
+    if isinstance(left, (list, tuple)):
+        return len(left) == len(right) and all(strict_equal(a, b) for a, b in zip(left, right))
+    return left == right
 
 
 @dataclass(frozen=True)
@@ -103,9 +118,18 @@ class Run:
     def reconcile(self, calls):
         self.require(len(self.reservations) == self.count == len(self.events)
                      and self.remaining == (self.case.cap - self.count) * self.case.reservation)
-        for record, event in zip(self.reservations, self.events):
-            self.require(record["reserved_nusd"] == self.case.reservation
-                         and all(type(event.get(k)) is type(v) and event.get(k) == v for k, v in record.items()))
+        for idx, (record, event) in enumerate(zip(self.reservations, self.events), start=1):
+            self.require(isinstance(record, dict) and isinstance(event, dict)
+                         and set(record) == RESERVATION_FIELDS
+                         and record["run_id"] == self.id
+                         and type(record["attempt"]) is int and record["attempt"] == idx
+                         and record["model"] == self.case.model
+                         and type(record["operation"]) is str and bool(record["operation"])
+                         and type(record["axis"]) is str and bool(record["axis"])
+                         and type(record["reserved_nusd"]) is int and record["reserved_nusd"] == self.case.reservation
+                         and type(record["call_id"]) is str and bool(record["call_id"])
+                         and (record["schema"] is None or (type(record["schema"]) is str and bool(record["schema"])))
+                         and all(k in event and strict_equal(event[k], v) for k, v in record.items()))
         seen = set()
         n = 0
         for call in calls:
@@ -120,10 +144,11 @@ class Run:
             for retry in range(retries + 1):
                 e = self.events[n]
                 n += 1
-                self.require(e.get("run_id") == self.id and e.get("attempt") == n
-                             and e.get("count_status") == 200 and type(e.get("counted")) is int
-                             and 0 < e["counted"] == counted <= INPUT and "upstream_status" in e
-                             and all(call.get(k) and call[k] == e.get(k)
+                self.require(e.get("run_id") == self.id and type(e.get("attempt")) is int and e.get("attempt") == n
+                             and type(e.get("count_status")) is int and e.get("count_status") == 200
+                             and type(e.get("counted")) is int and 0 < e["counted"] == counted <= INPUT
+                             and "upstream_status" in e
+                             and all(call.get(k) and strict_equal(call[k], e.get(k))
                                      for k in ("call_id", "model", "operation", "axis", "schema")))
                 if retry < retries:
                     # A failed transport has a preflight count but no provider usage.

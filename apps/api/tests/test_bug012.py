@@ -152,3 +152,84 @@ def test_transfer_generates_independent_scenario():
     assert child.scenario != base.scenario
     assert child.excerpt_id == base.excerpt_id
     assert child.term == base.term
+
+
+@pytest.mark.parametrize("semantic", [False, True])
+def test_attach_rejections_are_ordered_and_private(monkeypatch, caplog, semantic):
+    from contextlib import nullcontext
+    from unittest.mock import Mock
+    from app import routes
+    from app.live import GenerationTrace
+
+    def mutate(payload, attempt):
+        if attempt == 1:
+            payload["application"] = "private candidate"
+            if semantic:
+                payload["application"] = "What happens to this private candidate and why?"
+                payload["expected_application"] = "private candidate"
+        else:
+            payload["terminology"] = "Which private option represents osmosis?"
+        return payload
+
+    ai = ScenarioAwareAI(mutator=mutate)
+    ai.trace = GenerationTrace("questions")
+    pending = Mock(value=DEMOS["osmosis"])
+    monkeypatch.setattr(routes, "Gemini", lambda: ai)
+    monkeypatch.setattr(routes.workspaces, "internal_key", lambda key: key)
+    monkeypatch.setattr(routes.workspaces, "lookup", lambda *_: {"demo": "osmosis", "language": "hi"})
+    monkeypatch.setattr(routes.workspaces, "lease", lambda *a, **kw: nullcontext(pending))
+    monkeypatch.setattr(routes, "localize", Mock(side_effect=AssertionError))
+    with pytest.raises(Problem) as error:
+        routes.attach(routes.Selection(concept="osmosis", fresh=True), "private workspace")
+    assert (error.value.status, error.value.kind) == (422, "schema_validation")
+    assert len(ai.calls) == 2
+    pending.attach.assert_not_called()
+    routes.localize.assert_not_called()
+    prefix = f"question_rejection id={ai.trace.id} attempt="
+    category, rule = ("semantic_rejection", "answer_leak") if semantic else ("schema_validation", "question_format")
+    assert caplog.messages == [
+        prefix + f"1 stage=validation category={category} field=application rule={rule}",
+        prefix + "2 stage=validation category=schema_validation field=terminology rule=option_format",
+    ]
+
+
+def test_recovery_preserves_review_and_prompt_contract(caplog):
+    def mutate(payload, attempt):
+        if attempt == 1:
+            payload["application"] = "short?"
+        return payload
+
+    ai = ScenarioAwareAI(mutator=mutate)
+    pair = generate_fresh(DEMOS["osmosis"], "osmosis", 1, ai)
+    assert pair.term == "osmosis"
+    assert [p[2] for p in ai.prompts] == ["SelectedPair", "SelectedPair", "Review"]
+    assert len(caplog.messages) == 1 and "rule=question_format" in caplog.messages[0]
+    task = ai.prompts[0][0]
+    assert task.count("ending with '?'") == 2
+    for phrase in ("at least 15 characters", "at least 20 characters", "at least four English words",
+                   "two ASCII letters", "A) first B) second C) third", "no '?' in options"):
+        assert phrase in task
+
+
+def test_review_rejection_events(caplog):
+    ai = ScenarioAwareAI(review=Review(grounded=False, independent=True, safe=True))
+    with pytest.raises(Problem):
+        generate_fresh(DEMOS["osmosis"], "osmosis", 1, ai)
+    assert len(ai.calls) == 4
+    assert len(caplog.messages) == 2
+    for attempt, message in enumerate(caplog.messages, 1):
+        assert f"attempt={attempt} stage=review category=semantic_rejection field=pair rule=review_failed" in message
+
+
+def test_unknown_detail_never_reaches_rejection_log(monkeypatch, caplog):
+    from app import questions
+
+    def reject(*args):
+        raise Problem(422, "private adapter detail")
+
+    monkeypatch.setattr(questions, "validate_dynamic_structure", reject)
+    with pytest.raises(Problem):
+        generate_fresh(DEMOS["osmosis"], "osmosis", 1, ScenarioAwareAI())
+    assert len(caplog.messages) == 2
+    assert "private" not in caplog.text
+    assert all("field=pair rule=adapter_validation" in message for message in caplog.messages)

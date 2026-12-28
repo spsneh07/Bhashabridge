@@ -235,3 +235,9 @@ Independent review of `543ee84..d2ac05d` issued **`CONDITIONAL GO`** for supervi
 - Reused **`56/56`** passing regression tests (`tests/test_qa_budget.py`, `tests/test_provider_smoke.py`).
 - Single-process in-memory budget limitation accepted for supervised per-case, no-restart execution only.
 - **Pending before any live call:** Operator `--verified-billing` attestation, explicit owner authorization for the single `A1` process, and clean loopback environment with fresh `>=32`-char `BRIDGE_GATEWAY_TOKEN`. (`BUG-004`, educator sign-off, and Batch B/C remain open; production expansion remains `NO-GO`.)
+
+## Phase 5F.4A.2 - A1 question rejection (P1 open)
+
+A1 returned attach 422 after two upstream HTTP 200 responses. The original rejected fields are unknown. API warnings now emit one question_rejection per rejected fresh candidate with trace ID, candidate attempt, stage, category and allowlisted field/rule. Unmapped details collapse to pair/adapter_validation. Review failures use pair/review_failed. Inspect both warnings for the same trace in order. The SDK 502 path remains separate.
+
+The three browser runners stop on failed create responses and retain only the HTTP status in the creation error. Synthetic regression coverage reproduces two rejected candidates without localization or attachment. Live acceptance remains pending. BUG-004 remains separately open.

@@ -10,6 +10,7 @@ logger = logging.getLogger(__name__)
 from pydantic import Field, create_model
 
 from .content import DEMOS
+from .live import GenerationTrace, current_trace
 from .materials import Document, FailureKind, Problem, has_invalid_unicode, suspicious
 from .models import Strict
 from .synthetic import PACKS
@@ -206,7 +207,7 @@ def generate(doc: Document, concept, page_number, ai):
             "examples or facts. Use ONLY the scenario and quantities from this page. "
             "Follow scientific_rules and use only listed misconception_ids when supplied. "
             "Include the matching typed scenario where supported. Otherwise null. "
-            "application: ask a concrete prediction or calculation AND why, ending "
+            "application: ask a concrete prediction or calculation AND why, at least 15 characters, ending "
             "with a question mark. Do not provide the solution or technical term. "
             "terminology: a separate English definition question containing all "
             "three options in this same string, formatted 'Which ...? A) ... B) ... C) ...'. "
@@ -352,6 +353,36 @@ def validate_dynamic_structure(pair: Pair) -> str:
     return adapter.validated_application(pair) if adapter else app
 
 
+# Only fixed identifiers reach logs. Adapter details can contain scenario values.
+_REJECTION_RULES = {
+    "Question contains invalid or corrupted characters": ("pair", "invalid_unicode"),
+    "Unsafe question metadata or content": ("pair", "unsafe_content"),
+    "Unsupported, unsafe or leaking question pair": ("pair", "support_or_leakage"),
+    "Unknown or duplicate misconception ID": ("misconceptions", "invalid_id"),
+    "Application prompt must be a concrete question ending with '?'": ("application", "question_format"),
+    "Application prompt leaks expected answer": ("application", "answer_leak"),
+    "Terminology prompt must be a question": ("terminology", "missing_question"),
+    "Terminology prompt must include exactly A), B) and C) options": ("terminology", "option_format"),
+    "Terminology question stem must be complete, self-contained and free of placeholders": ("terminology", "stem_format"),
+    "Terminology question stem leaks the target term": ("terminology", "term_leak"),
+    "Terminology options must be non-empty, distinct and free of placeholders": ("terminology", "option_content"),
+    "Terminology options must contain the exact target term exactly once": ("terminology", "target_count"),
+    "Scenario does not match concept": ("scenario", "concept_mismatch"),
+    "Generated scenario mutated required_scenario labels or values": ("scenario", "scenario_mutation"),
+    "Generated scenario duplicates an earlier scenario in this workspace": ("scenario", "duplicate"),
+    "Question support uncertain. Choose another section.": ("pair", "review_failed"),
+}
+
+
+def _log_rejection(trace, attempt, stage, exc):
+    field, rule = _REJECTION_RULES.get(exc.detail, ("pair", "adapter_validation"))
+    category = exc.kind if isinstance(exc.kind, FailureKind) else FailureKind.SEMANTIC
+    logger.warning(
+        "question_rejection id=%s attempt=%d stage=%s category=%s field=%s rule=%s",
+        trace.id, attempt, stage, category.value, field, rule,
+    )
+
+
 def _fresh_task(extra_note: str = "") -> str:
     base = (
         "Construct a FRESH, novel diagnostic pair strictly grounded in source.text. "
@@ -359,11 +390,12 @@ def _fresh_task(extra_note: str = "") -> str:
         "the scientific quantities while staying 100% consistent "
         "with the rule in source.text. "
         "Use the supplied typed scenario when present. "
-        "application: ask a concrete prediction or calculation AND why, ending with '?'. "
+        "application: ask a concrete prediction or calculation AND why, at least 15 characters, ending with '?'. "
         "Do NOT leak the solution, predicted numeric value with units, or technical term. "
-        "terminology: a complete, self-contained English definition question ending with '?' "
+        "terminology: a complete, self-contained English definition question stem "
+        "of at least 20 characters with at least four English words (each at least two ASCII letters), ending with '?' "
         "(no ellipses, blanks, brackets, or placeholders) followed by exactly three distinct "
-        "options formatted as 'A) first B) second C) third'. Do NOT repeat or hint at the "
+        "non-empty options formatted exactly as 'A) first B) second C) third' with no '?' in options. Do NOT repeat or hint at the "
         "target term inside the question stem. Use three terms found in source.text, with the "
         "exact target term appearing once among the three options and two clear distractors. "
         "expected_application: worked answer with reasoning to application ONLY. "
@@ -430,6 +462,9 @@ def generate_fresh(
         excerpt_id=(Literal[page.excerpt_id], ...),
     )
 
+    trace = current_trace.get() or getattr(ai, "trace", None)
+    if not isinstance(trace, GenerationTrace) or not re.fullmatch(r"[0-9a-f]{24}", trace.id):
+        trace = GenerationTrace("questions")
     last_error: Problem | None = None
     for attempt in range(max(1, min(max_attempts, MAX_GENERATION_ATTEMPTS))):
         data = {
@@ -462,12 +497,6 @@ def generate_fresh(
         pair = ai.ask(_fresh_task(" ".join(note_parts)), data, scoped_pair)
         try:
             if required_scenario is not None and pair.scenario != required_scenario:
-                logger.warning(
-                    "dynamic_validation_rejection concept=%s reason=scenario_mutation expected=%s got=%s",
-                    concept,
-                    scenario_fingerprint(required_scenario),
-                    scenario_fingerprint(pair.scenario),
-                )
                 raise Problem(
                     422,
                     "Generated scenario mutated required_scenario labels or values",
@@ -491,6 +520,7 @@ def generate_fresh(
                     kind=FailureKind.SEMANTIC,
                 )
         except Problem as exc:
+            _log_rejection(trace, attempt + 1, "validation", exc)
             last_error = exc
             continue
 
@@ -511,6 +541,7 @@ def generate_fresh(
                 "Question support uncertain. Choose another section.",
                 kind=FailureKind.SEMANTIC,
             )
+            _log_rejection(trace, attempt + 1, "review", last_error)
             continue
 
         return pair

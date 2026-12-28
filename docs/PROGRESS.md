@@ -470,3 +470,9 @@ Independent targeted review of `543ee84..d2ac05d` accepted Phase 5F.2/5F.3A boun
 - **Evidence recorded:** **`56/56` passed** in `tests/test_qa_budget.py` + `tests/test_provider_smoke.py`; legacy `stage1_live_qa.py --execute` blocked (exit `2`); lock-safe exception close with no deadlock; credential-free Stage 2 dry-run verified (`network_requests=0`, `output_file_created=false`).
 - **Accepted limitation:** Single-process in-memory budget only (no distributed ledger) — supervised per-case execution, no restarts/retries under the same approval, and operator-maintained cumulative allowance.
 - **Pending before execution:** `--verified-billing` attestation, explicit owner authorization for `A1`, and clean loopback setup with fresh `>=32`-char `BRIDGE_GATEWAY_TOKEN`. Unattended automation, Batch B/C without separate per-case authorization, and production expansion remain **`NO-GO`**.
+
+## Phase 5F.4A.2 - Offline question validation diagnostics
+
+Aligned the fresh prompt with existing application and English stem lengths, punctuation, word count and option format. Kept the two-candidate cap, independent review, grounding, scoring, localization and provider routing. Browser create and navigation share the existing 105-second budget. Removed raw prompt, scenario, answer, console and arbitrary error text from journey summaries.
+
+Offline verification passed 44 focused backend cases (test_bug010, test_bug012, test_bug013 and test_integrity::test_failure_category) and 3 browser harness checks (intercepted Chromium 422 and 200 navigation, plus error redaction). All three journey scripts passed node --check. Synthetic ordered failures and recovery establish the mechanism only. No live calls or hosted writes. A1 requires separately authorized supervised verification. Math Hinglish Stage 2C, Physics/Chemistry live acceptance, educator review and BUG-004 remain open. Production expansion remains NO-GO.

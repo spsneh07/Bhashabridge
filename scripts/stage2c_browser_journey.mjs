@@ -1,5 +1,6 @@
 // Local Chromium QA. Defaults to mock. See docs/BOUNDED_LIVE_QA.md.
 // Usage: node scripts/stage2c_browser_journey.mjs bio-hi | math-hinglish
+import { createCheck, safeFailure } from "./create_check.mjs";
 import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { createRequire } from "node:module";
@@ -44,12 +45,7 @@ async function run() {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await context.newPage();
   page.setDefaultTimeout(105000);
-  const consoleErrors = [];
-  page.on("console", (msg) => {
-    if (msg.type() === "error") consoleErrors.push(msg.text());
-  });
-
-  const summary = { mode: MODE, steps: {}, consoleErrors };
+  const summary = { mode: MODE, steps: {} };
   const isBio = MODE === "bio-hi";
 
   try {
@@ -59,11 +55,9 @@ async function run() {
     await page.getByText(isBio ? "हिन्दी" : "Hinglish", { exact: true }).click();
     await page.getByRole("button", { name: "Check material" }).click();
     await page.locator(".success").waitFor({ timeout: 10000 });
-    await page.getByRole("button", { name: "Generate BridgeCheck" }).click();
-    await page.locator("#question").waitFor({ timeout: 105000 });
+    await createCheck(page);
 
     const baselinePrompt = (await page.locator("#question").innerText()).trim();
-    summary.steps.baselinePrompt = baselinePrompt;
     summary.steps.httpAfterBaselineGen = (await httpCount()).count;
 
     // 2. Baseline answers (derived from authoritative typed scenario, never fragile prose regex)
@@ -71,7 +65,6 @@ async function run() {
     if (!baseInfo.available || !baseInfo.scenario) {
       throw new Error("Authoritative baseline scenario unavailable from /_qa/latest-scenario");
     }
-    summary.steps.baselineScenario = baseInfo.scenario;
     const baseAppAnswer = isBio
       ? deriveBioHiFromScenario(baseInfo.scenario)
       : (() => {
@@ -79,12 +72,10 @@ async function run() {
           return `Position hi velocity hai isliye ${m.t} s par speed ${m.pos} m/s hai.`;
         })();
     const baseTermAnswer = isBio ? "evaporation" : "integral";
-    summary.steps.baselineAnswers = { application: baseAppAnswer, terminology: baseTermAnswer };
 
     await lockAnswer(page, baseAppAnswer);
     await page.getByRole("button", { name: /Show English question|अंग्रेज़ी प्रश्न देखें|English sawaal dekhein/ }).click();
     await page.locator("#question").waitFor({ timeout: 10000 });
-    summary.steps.baselineTermPrompt = (await page.locator("#question").innerText()).trim();
 
     await lockAnswer(page, baseTermAnswer);
     await page.getByRole("button", { name: /Evaluate responses|उत्तर जाँचें और परिणाम देखें|Answers evaluate karein/ }).click();
@@ -151,7 +142,6 @@ async function run() {
     await page.getByRole("button", { name: startBbRe }).click();
     await page.locator("#question").waitFor({ timeout: 105000 });
     const bbPrompt = (await page.locator("#question").innerText()).trim();
-    summary.steps.bridgebackPrompt = bbPrompt;
     summary.steps.httpAfterBridgeBackGen = (await httpCount()).count;
     if (bbPrompt === baselinePrompt) {
       throw new Error("EARLY STOP: BridgeBack prompt duplicated baseline prompt");
@@ -161,7 +151,6 @@ async function run() {
     if (!bbInfo.available || !bbInfo.scenario) {
       throw new Error("Authoritative BridgeBack scenario unavailable from /_qa/latest-scenario");
     }
-    summary.steps.bridgebackScenario = bbInfo.scenario;
     const bbAppAnswer = isBio
       ? deriveBioHiFromScenario(bbInfo.scenario)
       : (() => {
@@ -169,7 +158,6 @@ async function run() {
           return `Derivative dx/dt = ${m.deriv} hai, ${m.t} s par velocity ${m.vel > 0 ? "+" : ""}${m.vel} m/s hogi.`;
         })();
     const bbTermAnswer = isBio ? "osmosis" : "derivative";
-    summary.steps.bridgebackAnswers = { application: bbAppAnswer, terminology: bbTermAnswer };
 
     await page.screenshot({ path: resolve(QA_DIR, `stage2c-${MODE}-bridgeback.png`), fullPage: true });
     await lockAnswer(page, bbAppAnswer);
@@ -190,7 +178,6 @@ async function run() {
       baseline: insData.baseline,
       reassessment: insData.reassessment,
       comparison: insData.comparison,
-      sourceTitle: insData.sourceTitle,
       sourcePage: insData.sourcePage,
     };
     await page.screenshot({ path: resolve(QA_DIR, `stage2c-${MODE}-insights.png`), fullPage: true });
@@ -238,7 +225,7 @@ async function run() {
     await complete(summary, baseCheck.diagnosis, insData);
   } catch (err) {
     summary.status = "FAIL";
-    summary.error = err.message;
+    summary.error = safeFailure(err);
     await page.screenshot({ path: resolve(QA_DIR, `stage2c-${MODE}-error.png`), fullPage: true }).catch(() => {});
   } finally {
     summary.http = await httpCount().catch(() => null);

@@ -1,5 +1,6 @@
 // Local Chromium QA. Defaults to mock. See docs/BOUNDED_LIVE_QA.md.
 // Usage: node scripts/physics_browser_journey.mjs en-voltage | hi-current | hinglish-resistance
+import { createCheck, safeFailure } from "./create_check.mjs";
 import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { createRequire } from "node:module";
@@ -95,12 +96,9 @@ async function run() {
     await page.getByText(CONFIG.langLabel, { exact: true }).click();
     await page.getByRole("button", { name: "Check material" }).click();
     await page.locator(".success").waitFor({ timeout: 10000 });
-    await page.getByRole("button", { name: "Generate BridgeCheck" }).click();
-    await page.locator("#question").waitFor({ timeout: 105000 });
+    await createCheck(page);
 
     const baseInfo = await latestScenario();
-    summary.steps.baselineScenario = baseInfo.scenario;
-    summary.steps.baselinePrompt = (await page.locator("#question").innerText()).trim();
     if (baseInfo.scenario.unknown !== CONFIG.expectedUnknown) {
       throw new Error(`Expected unknown=${CONFIG.expectedUnknown}, got ${baseInfo.scenario.unknown}`);
     }
@@ -164,7 +162,6 @@ async function run() {
     await page.getByRole("button", { name: /Start BridgeBack|BridgeBack शुरू करें|BridgeBack shuru karein/i }).click();
     await page.locator("#question").waitFor({ timeout: 105000 });
     const bbInfo = await latestScenario();
-    summary.steps.bridgebackScenario = bbInfo.scenario;
     await lockAnswer(page, answerForCircuit(bbInfo.scenario, CONFIG.lang, true));
     await page.getByRole("button", { name: /Show English question|अंग्रेज़ी प्रश्न देखें|English sawaal dekhein/ }).click();
     await page.locator("#question").waitFor({ timeout: 10000 });
@@ -207,7 +204,7 @@ async function run() {
     await complete(summary, baseCheck.diagnosis, insData);
   } catch (err) {
     summary.status = "FAIL";
-    summary.error = err.message;
+    summary.error = safeFailure(err);
     await page.screenshot({ path: resolve(QA_DIR, `physics-${MODE}-error.png`), fullPage: true }).catch(() => {});
   } finally {
     writeFileSync(resolve(QA_DIR, `physics-${MODE}-summary.json`), JSON.stringify(summary, null, 2), { encoding: "utf8", flag: "wx" });

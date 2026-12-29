@@ -32,10 +32,12 @@ export default function Workspace({
   demo,
   pilot = false,
   candidates,
+  providerFreeLocal = false,
 }: {
   demo: boolean;
   pilot?: boolean;
   candidates: { physics: boolean; chemistry: boolean };
+  providerFreeLocal?: boolean;
 }) {
   const subjects = [
     "biology",
@@ -127,6 +129,19 @@ export default function Workspace({
       </div>
       <h1>Set up BridgeCheck</h1>
       <p>Choose material, then pick the language you’d like to learn in.</p>
+      {providerFreeLocal && (
+        <div
+          role="status"
+          className="mb-6 rounded-lg border border-teal-200 bg-teal-50/70 px-4 py-3 text-sm text-slate-800"
+        >
+          Running locally in provider-free mode. Interactive evaluation requires
+          live mode (<code>start-local.ps1 -Live</code>), or explore the{" "}
+          <a href="/offline-demo" className="font-medium underline">
+            4-subject offline demo
+          </a>{" "}
+          with zero API calls.
+        </div>
+      )}
       {previous && !result && (
         <details className="mb-6">
           <summary>

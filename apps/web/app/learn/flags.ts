@@ -16,6 +16,8 @@ function localCandidatesAllowed(): boolean {
 }
 
 const local = localCandidatesAllowed();
+export const providerFreeLocal =
+  local && process.env.BRIDGE_LOCAL_PROVIDER_FREE === "1";
 export const candidates = {
   physics: local && process.env.NEXT_PUBLIC_BRIDGE_ENABLE_OHMS_LAW === "1",
   chemistry:

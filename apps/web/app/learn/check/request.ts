@@ -34,14 +34,29 @@ export class WorkflowFailure extends Error {
     public status: number,
     public code: string,
     public language?: Language,
+    public retryable?: boolean,
   ) {
     super(code);
   }
 }
 
+export function canRetryEvaluation(error: unknown): boolean {
+  if (error instanceof WorkflowFailure) {
+    if (error.code === "provider_configuration" || error.retryable === false) {
+      return false;
+    }
+  }
+  return true;
+}
+
 export async function readFailure(response: Response) {
   const data = await response.json().catch(() => null);
-  return new WorkflowFailure(response.status, data?.code, data?.language);
+  return new WorkflowFailure(
+    response.status,
+    data?.code,
+    data?.language,
+    typeof data?.retryable === "boolean" ? data.retryable : undefined,
+  );
 }
 
 export function explanation(

@@ -84,14 +84,23 @@ export class Failure extends Error {
   constructor(
     public status: number,
     public code = "unavailable",
+    public retryable?: boolean,
   ) {
     super();
   }
 }
 export function failure(req: NextRequest, error: unknown) {
   const language = req.cookies.get("bb_language")?.value;
-  const { status, code } = error instanceof Failure ? error : new Failure(503);
-  return reply({ code, language: language === "hi" || language === "hinglish" ? language : "en" }, status);
+  const { status, code, retryable } =
+    error instanceof Failure ? error : new Failure(503);
+  return reply(
+    {
+      code,
+      language: language === "hi" || language === "hinglish" ? language : "en",
+      ...(retryable !== undefined ? { retryable } : {}),
+    },
+    status,
+  );
 }
 
 export function missing(req: NextRequest) {
@@ -138,18 +147,20 @@ export async function api<T>(
       );
     }
     if (r.status === 404) throw new Failure(404, "expired_session");
+    const retryable =
+      typeof problem?.retryable === "boolean" ? problem.retryable : undefined;
     if (r.status === 503 && problem?.code === "provider_configuration")
-      throw new Failure(503, "provider_configuration");
-    if (r.status === 422) throw new Failure(422, "invalid_transition");
+      throw new Failure(503, "provider_configuration", false);
+    if (r.status === 422) throw new Failure(422, "invalid_transition", false);
     if (
       [429, 502, 503].includes(r.status) &&
       problem?.code === "provider_failure"
     ) {
       if (problem?.category === "provider_timeout")
-        throw new Failure(r.status, "provider_timeout");
+        throw new Failure(r.status, "provider_timeout", retryable);
       if (problem?.category === "service_unavailable")
-        throw new Failure(r.status, "service_unavailable");
-      throw new Failure(r.status, "provider_failure");
+        throw new Failure(r.status, "service_unavailable", retryable);
+      throw new Failure(r.status, "provider_failure", retryable);
     }
     throw new Failure(503);
   }

@@ -1,4 +1,4 @@
-import { candidates } from "./flags";
+import { candidates, providerFreeLocal } from "./flags";
 import Workspace from "./workspace";
 export default async function Learn({
   searchParams,
@@ -6,6 +6,10 @@ export default async function Learn({
   searchParams: Promise<{ demo?: string }>;
 }) {
   return (
-    <Workspace candidates={candidates} demo={(await searchParams).demo === "1"} />
+    <Workspace
+      candidates={candidates}
+      providerFreeLocal={providerFreeLocal}
+      demo={(await searchParams).demo === "1"}
+    />
   );
 }

@@ -7,6 +7,7 @@ import {
   request,
   explanation,
   protectHistory,
+  canRetryEvaluation,
   WorkflowFailure,
 } from "./request";
 import type { Snapshot, Action, Command } from "./contracts";
@@ -31,7 +32,8 @@ export function Assessment({
 }) {
   const [s, show] = useState<Snapshot>(),
     [busy, set] = useState("Restoring assessment…"),
-    [error, warn] = useState("");
+    [error, warn] = useState(""),
+    [errorRetryable, setErrorRetryable] = useState(true);
   const [text, write] = useState(""),
     [confirm, ask] = useState(false);
   const clarify = s?.state === "CLARIFICATION_PENDING";
@@ -98,6 +100,7 @@ export function Assessment({
           ),
     );
     warn("");
+    setErrorRetryable(true);
     try {
       if (action === "evaluate" && error) {
         // A previous evaluation may have committed since the error was shown.
@@ -133,6 +136,7 @@ export function Assessment({
           show(saved);
         } else {
           const evaluating = action === "evaluate" && saved.state === "TERMINOLOGY_SUBMITTED";
+          setErrorRetryable(canRetryEvaluation(code));
           warn(explanation(
             code,
             saved.language,
@@ -460,7 +464,7 @@ export function Assessment({
                 </small>
               </div>
             )}
-            {step && (
+            {step && !(step === "evaluate" && error && !errorRetryable) && (
               <Button disabled={!!busy} onClick={() => send(step)}>
                 {
                   {

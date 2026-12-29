@@ -306,6 +306,11 @@ print(json.dumps({
   # Strip Gemini credentials immediately so the web child never inherits them.
   Remove-Item Env:GEMINI_API_KEY, Env:GOOGLE_API_KEY, Env:GEMINI_MODEL, Env:GOOGLE_GENAI_USE_VERTEXAI -ErrorAction SilentlyContinue
   $liveKey = $null
+  if ($Live) {
+    Remove-Item Env:BRIDGE_LOCAL_PROVIDER_FREE -ErrorAction SilentlyContinue
+  } else {
+    $env:BRIDGE_LOCAL_PROVIDER_FREE = "1"
+  }
 
   # Verify web child env has zero Gemini or hosted DB credentials.
   $webEnvLeaks = @("GEMINI_API_KEY", "GOOGLE_API_KEY", "GEMINI_MODEL", "SUPABASE_DB_URL", "DATABASE_URL", "BRIDGE_RUNTIME_DB_URL") |

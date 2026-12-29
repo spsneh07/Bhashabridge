@@ -1,5 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { explanation, WorkflowFailure } from "../app/learn/check/request";
+import {
+  canRetryEvaluation,
+  explanation,
+  WorkflowFailure,
+} from "../app/learn/check/request";
 
 for (const [language, evaluate, retry, saved, waiting] of [
   ["en", "Evaluate responses", "Retry evaluation", "Both answers are saved", "Checking your reasoning"],
@@ -135,3 +139,36 @@ for (const outcome of ["completed", "unavailable", "replaced", "unlocked"] as co
     expect(calls).toEqual(["GET /api/check"]);
   });
 }
+
+test("provider_configuration hides Retry evaluation and preserves locked responses", async ({ page }) => {
+  const locked = {
+    id: "synthetic-cfg", language: "en", title: "Biology", page: 1,
+    state: "TERMINOLOGY_SUBMITTED", applicationLocked: true, termLocked: true,
+    clarification: "none",
+  };
+  await page.route("**/api/check", (route) => {
+    if (route.request().method() === "POST") {
+      return route.fulfill({
+        status: 503,
+        json: { code: "provider_configuration", language: "en", retryable: false },
+      });
+    }
+    return route.fulfill({ json: locked });
+  });
+  await page.goto("/learn/check");
+  await page.getByRole("button", { name: "Evaluate responses" }).click();
+  const alert = page.locator("main").getByRole("alert");
+  await expect(alert).toContainText("Generation is unavailable");
+  await expect(page.getByText("Explanation saved")).toBeVisible();
+  await expect(page.getByText("English response saved")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Retry evaluation" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Evaluate responses" })).toHaveCount(0);
+});
+
+test("canRetryEvaluation honors backend retryable metadata", () => {
+  expect(canRetryEvaluation(new WorkflowFailure(503, "provider_configuration", "en", false))).toBe(false);
+  expect(canRetryEvaluation(new WorkflowFailure(503, "provider_configuration", "en"))).toBe(false);
+  expect(canRetryEvaluation(new WorkflowFailure(503, "service_unavailable", "en", false))).toBe(false);
+  expect(canRetryEvaluation(new WorkflowFailure(503, "provider_timeout", "en", true))).toBe(true);
+  expect(canRetryEvaluation(new WorkflowFailure(429, "provider_failure", "en"))).toBe(true);
+});

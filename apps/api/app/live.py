@@ -33,6 +33,7 @@ class GenerationTrace:
     attempts: int = 0
     retries: int = 0
     category: str = "none"
+    application_recovery: str = "none"
 
 
 current_trace: ContextVar[GenerationTrace | None] = ContextVar("generation_trace", default=None)
@@ -80,6 +81,8 @@ def retry_after(response):
 
 
 class Gemini:
+    allow_recovery = True
+
     def __init__(self, client=None):
         self.model = os.getenv("GEMINI_MODEL", "gemini-3.1-flash-lite")
         self.calls = []

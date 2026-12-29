@@ -783,3 +783,12 @@ R-02 raises Gemini transport and shared operation limits to 25 s and 75 s. The 9
 ## 29 December 2026 | Phase 6R.3
 
 Added a separate opt-in synthetic English osmosis case to the bounded launcher. Source provenance for Phase 6D.2 was unavailable. The original fixture uses paste or equivalent single-page PDF ingestion. Mocked verification reached diagnosis and recommendation, with custom lessons and transfer still blocked. All 257 targeted tests passed. No live calls. See BOUNDED_LIVE_QA.md for caps and independent authorization prerequisites. Actual latency, provider charges and live quality remain unverified.
+
+## 29 December 2026 | Phase 6R.4B
+
+Added session-scoped recovery for sequential diagnostic retries. See
+[the recovery contract](BUG004_RELIABILITY_CORRECTIONS.md). All 86 targeted offline
+tests passed. Synthetic terminology timeout followed by a successful retry took four
+SDK attempts then one, with identical scores and evidence to a two-call fresh evaluation.
+QA accounting stays sequential. Recovery requires the same process within the 90-second
+window. No migration or live calls. BUG-004 remains open pending supervised live verification.

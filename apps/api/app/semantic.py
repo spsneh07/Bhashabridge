@@ -195,6 +195,12 @@ def observe(pair, text, extra, ai, applied):
         data.update(accepted=pair.variants + [pair.term])
     obs = checked(ai, data, Semantics if applied else Recognition,
                   TASK + (APPLICATION if applied else TERM))
+    return validated_observation(pair, text, extra, obs, applied, source)
+
+
+def validated_observation(pair, text, extra, obs, applied, source):
+    if invalid(obs, (text, extra or "")):
+        raise Problem(502, "Unverified evidence", kind=FailureKind.EVIDENCE)
     if not obs.relevant or not obs.supports_rule:
         kind = FailureKind.IRRELEVANT if not obs.relevant else FailureKind.UNSUPPORTED
         raise Problem(502, "Insufficient semantic source support", kind=kind)

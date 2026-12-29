@@ -71,3 +71,33 @@ The old frontend and API stopped via Ctrl+C. No Hindi revision-4 row was found b
 Gaps include backoff and overhead, calculated from rounded elapsed and duration fields. Exact sleep durations were not logged. All attempts used gemini-3.1-flash-lite within the shared 65 s budget. One operation trace ended in failure. No terminology inference or duplicate operation appeared. Concurrent rejection was not exercised live.
 
 A same-client GET restored both lock flags without further inference. Read-only PostgreSQL inspection found one new Hindi session in the run window, still valid with no evidence, recorded successful calls, scores, outcome, recommendation, selection or lessons. The expected 2/0 LIKELY_LANGUAGE_GAP and TermBridge recommendation remain unverified. The saved state supported recovery while the client was open. No browser handoff is available. This run establishes the observed upstream statuses only, not the cause of earlier failures.
+
+## 29 December 2026 | Phase 6R.4B sequential retry recovery
+
+After a validated live application observation, a terminology timeout, operation deadline,
+unavailable service or rate limit may leave one private observation in the serving process.
+An explicit retry still needs the locked session in TERMINOLOGY_SUBMITTED and the usual
+evaluation slot, revision and lease checks. No failure writes a partial diagnosis or
+advances a workspace revision. The entry is separate from session snapshots and API views.
+
+Each store holds at most 128 observations keyed by a digest of the session capability.
+Reuse ends 90 seconds after application completion or when session access expires,
+whichever comes first. Repeated failures never extend the window. The API schedules
+idle cleanup after transient terminology errors. Eviction, a process change or a full
+store can cost another application call. No recovery data goes to PostgreSQL.
+
+Match the store revision where available, workspace material identity, session start,
+both answers, full question pair and source, language, generation mode, model, adapter
+flags and evaluation version. Bump EVALUATION_VERSION for incompatible prompt or rule
+changes. Recheck the frozen observation against current text, source and misconception
+rules. A repaired application consumes the repair allowance on reuse. Clarification
+continues to use the existing completed evidence path. Only both validated axes can
+produce a finding. Thresholds and scoring are unchanged.
+
+The outcome log adds application_recovery=hit, miss or none. Count actual attempts
+per operation. A hit creates no synthetic usage or retry. The bounded QA launcher
+disables recovery to retain same-trace, ordered reservation and repair reconciliation.
+
+Offline acceptance requires identical final scores and evidence, unchanged failed
+revision, one terminology call on a hit, no second repair after a repaired application,
+and a miss on changed inputs, revision, configuration or expiry. Live acceptance remains open.

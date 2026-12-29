@@ -32,6 +32,7 @@ def test_qa_is_local_only(script, monkeypatch, tmp_path):
     monkeypatch.setenv("STAGE2C_HTTP_LOG", str(tmp_path / "http.jsonl"))
     monkeypatch.setenv("GEMINI_API_KEY", "offline")
     # Restore the launcher?s process-wide provider patches after this test.
+    monkeypatch.setattr(live.Gemini, "allow_recovery", live.Gemini.allow_recovery)
     monkeypatch.setattr(live.Gemini, "ask", live.Gemini.ask)
     monkeypatch.setattr(live.Gemini, "_request", live.Gemini._request)
     for module in (learning, routes, workflow):

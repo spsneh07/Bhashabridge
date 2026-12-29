@@ -263,7 +263,7 @@ def test_failed_transaction_duplicate_and_recovery(monkeypatch, caplog, transfer
                   contradictory=False, unsupported_guess=False,
                   reasoning_quote="X has more sugar" if transfer else "B has more sugar")
     term = result(student_answer_span=answers[1], status="incorrect")
-    effects = iter([blocked, [good] + [httpx.ReadTimeout("private-payload")] * 3, [good, term]])
+    effects = iter([blocked, [good] + [httpx.ReadTimeout("private-payload")] * 3, [term]])
     constructed = []
     def make():
         constructed.append(1)
@@ -301,7 +301,9 @@ def test_failed_transaction_duplicate_and_recovery(monkeypatch, caplog, transfer
             state = state["assessment"] if transfer else state
             assert state["state"] == "TERMINOLOGY_SUBMITTED" and "diagnosis" not in state
             assert (await api.post(path+"evaluate")).status_code == 200
-            assert "attempts=2 outcome=success" in caplog.text
+            assert "attempts=1 outcome=success" in caplog.text
+            assert caplog.text.count("application_recovery=miss") == 2
+            assert "application_recovery=hit" in caplog.text
             assert "attempts=4 outcome=failure" in caplog.text
             monkeypatch.setattr(workflow, "Gemini", lambda: pytest.fail("duplicate inference"))
             # Lost response before continue: restore the committed diagnosis without scoring again.

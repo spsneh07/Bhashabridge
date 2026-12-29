@@ -93,6 +93,8 @@ def register(store, material, metadata, previous=None, revision=None):
                 (digest(key), Jsonb(metadata), digest(material))).fetchone()
             if row is None:
                 conflict()
+    if previous is not None:
+        store.recovery.discard(previous)
     return handle
 
 
@@ -125,6 +127,7 @@ def lookup(store, key):
 
 
 def remove(store, key, revision=None):
+    store.recovery.discard(key)
     # Explicit deletion preempts any lease. Replacement must match the prior read.
     if isinstance(store, Memory):
         with store.lock:
@@ -171,7 +174,8 @@ def lease(store, key, attaching=False, expected=None):
             w.update(lease=owner, deadline=monotonic()+90)
         try:
             pending = Pending(value)
-            yield pending
+            with store.recovery.bind(key, (version, w["material"])):
+                yield pending
             with store.lock:
                 _, current = local(store, key)
                 if (current["lease"] != owner or current["revision"] != version
@@ -216,7 +220,8 @@ def lease(store, key, attaching=False, expected=None):
         if not resource:
             missing()
         pending = Pending(decode(kind, resource[0]))
-        yield pending
+        with store.recovery.bind(key, (version, resource[1], material)):
+            yield pending
         with store.transaction() as db:
             # Lock and recheck after inference. A stale owner cannot release a newer lease.
             guard = db.execute("""SELECT expires_at FROM bridge_private.workspaces

@@ -1,3 +1,4 @@
+import asyncio
 import hmac
 import logging
 import os
@@ -30,7 +31,7 @@ from .questions import (
 )
 from .storage import configured_store
 from .teaching import Choice, Format
-from .workflow import Store, Session, State, transition, view
+from .workflow import RECOVERY_SECONDS, Store, Session, State, transition, view
 
 router = APIRouter(prefix="/v2")
 
@@ -65,6 +66,9 @@ def _recovery_category(kind: FailureKind | None):
 
 async def handle_problem(request, exc):
     headers = {}
+    if exc.axis == "terminology" and exc.status in (429, 503):
+        # Evict idle recovery data even if the learner never retries.
+        asyncio.get_running_loop().call_later(RECOVERY_SECONDS + 1, store.recovery.purge)
     if isinstance(exc.kind, FailureKind):
         # Never log the URL, request headers, exception text or provider payload.
         trace = request.state.generation.id
@@ -152,9 +156,10 @@ async def limit_body(request, call_next):
         if trace.attempts or trace.category != "none":
             logging.getLogger(__name__).warning(
                 "generation_outcome id=%s operation=%s attempts=%d outcome=%s category=%s "
-                "retries=%d status=%d elapsed_ms=%d", trace.id, operation, trace.attempts,
+                "retries=%d status=%d elapsed_ms=%d application_recovery=%s",
+                trace.id, operation, trace.attempts,
                 "success" if 200 <= status < 300 else "failure", trace.category, trace.retries, status,
-                round((perf_counter()-request.state.started)*1000))
+                round((perf_counter()-request.state.started)*1000), trace.application_recovery)
 
 
 # PostgreSQL revision checks prevent stale commits, but run after inference.

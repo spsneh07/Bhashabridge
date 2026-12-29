@@ -1,6 +1,9 @@
 """Assessment state machine and in-process store for offline sessions."""
 from dataclasses import dataclass, field
+import json
 import re
+from contextvars import ContextVar
+from hashlib import sha256
 from enum import StrEnum
 from secrets import token_urlsafe
 from threading import Lock
@@ -8,10 +11,10 @@ from time import monotonic, time
 from contextlib import contextmanager
 from typing import Protocol
 
-from .adapters import adapter_for_scenario
+from .adapters import adapter_for_scenario, limiting_reactant_enabled, ohms_law_enabled
 from .engine import band, classify
 from .live import Gemini
-from .semantic import observe
+from .semantic import AppliedEvidence, Semantics, observe, passage, validated_observation
 from .languages import clarification_question
 from .materials import FailureKind, Problem, has_invalid_unicode, suspicious
 from .models import (Application, ConceptScore, Evidence, Finding, Observation,
@@ -64,14 +67,64 @@ class Session:
 
 
 class Store(Protocol):
+    recovery: "Recovery"
     def put(self, kind: str, value) -> str: ...
     def get(self, kind: str, key: str): ...
     def edit(self, key: str): ...
     def delete(self, kind: str, key: str): ...
 
 
+# Only a guarded store edit can supply the session identity and actual revision.
+_recovery = ContextVar("axis_recovery", default=None)
+EVALUATION_VERSION = 1
+RECOVERY_SECONDS = 90
+
+
+@dataclass(frozen=True)
+class CompletedApplication:
+    expires: float
+    fingerprint: bytes
+    details: Semantics
+    repaired: bool
+
+
+class Recovery:
+    def __init__(self):
+        self.entries: dict[bytes, CompletedApplication] = {}
+        self.lock = Lock()
+
+    @contextmanager
+    def bind(self, key, revision):
+        token = _recovery.set((self, sha256(key.encode()).digest(), revision))
+        try:
+            yield
+        finally:
+            _recovery.reset(token)
+
+    def discard(self, key):
+        with self.lock:
+            self.entries.pop(sha256(key.encode()).digest(), None)
+
+    def take(self, key):
+        with self.lock:
+            entry = self.entries.pop(key, None)
+            if entry and entry.expires > monotonic():
+                return entry
+
+    def purge(self):
+        with self.lock:
+            now = monotonic()
+            self.entries = {k: v for k, v in self.entries.items() if v.expires > now}
+
+    def save(self, key, entry):
+        with self.lock:
+            if len(self.entries) < 128 and entry.expires > monotonic():
+                self.entries[key] = entry
+
+
 class Memory:
     def __init__(self):
+        self.recovery = Recovery()
         self.records = {}
         self.lock = Lock()
 
@@ -96,12 +149,14 @@ class Memory:
     @contextmanager
     def edit(self, key):
         session = self.get("session", key)
-        with session.lock:
+        with session.lock, self.recovery.bind(key, session.started):
             yield session
 
     def delete(self, kind, key):
         with self.lock:
             self.records.pop((kind, key), None)
+            if kind == "session":
+                self.recovery.discard(key)
 
 
 def unknown(axis, source, status="ambiguous"):
@@ -163,17 +218,56 @@ def unresolved_axis(concept, policy):
     return "terminology"
 
 
+def evaluate_axes(session, ai):
+    pair = session.pair
+    scope = _recovery.get()
+    if scope:
+        cache, key, revision = scope
+        previous = cache.take(key)
+    if session.evidence:
+        return {axis: (extract_axis(pair, axis, getattr(session, axis), session.clarification, ai)
+                       if session.axis == axis else getattr(session.evidence, axis))
+                for axis in ("application", "terminology")}
+
+    entry = None
+    eligible = (scope and session.live and session.state == State.TERMINOLOGY_SUBMITTED
+                and session.finding is None and session.clarification is None
+                and session.axis is None and getattr(ai, "allow_recovery", False))
+    if eligible:
+        identity = (EVALUATION_VERSION, revision, session.started, session.language,
+                    session.generated, session.construction, ai.model, "application",
+                    ohms_law_enabled(), limiting_reactant_enabled(),
+                    pair.model_dump(mode="json"), session.application, session.terminology)
+        fingerprint = sha256(json.dumps(identity, sort_keys=True).encode()).digest()
+        if previous and previous.fingerprint == fingerprint:
+            entry = previous
+        ai.trace.application_recovery = "hit" if entry else "miss"
+
+    if entry:
+        application = validated_observation(pair, session.application, None, entry.details,
+                                            True, passage(pair, True))
+        ai.repair_used = entry.repaired
+    else:
+        application = extract_axis(pair, "application", session.application, session.clarification, ai)
+        if eligible and isinstance(application, AppliedEvidence):
+            entry = CompletedApplication(monotonic() + RECOVERY_SECONDS, fingerprint,
+                                         application.details, getattr(ai, "repair_used", False))
+    try:
+        terminology = extract_axis(pair, "terminology", session.terminology, session.clarification, ai)
+    except Problem as exc:
+        if (entry and exc.status in (429, 503)
+                and exc.kind in (FailureKind.TIMEOUT, FailureKind.DEADLINE,
+                                 FailureKind.UNAVAILABLE, FailureKind.RATE)):
+            cache.save(key, entry)
+        raise
+    return dict(application=application, terminology=terminology)
+
+
 def evaluate(session, ai):
     pair = session.pair
     if any(has_invalid_unicode(v) for v in (pair.application, pair.terminology, pair.expected_application, pair.term, pair.quote)):
         raise Problem(422, "Persisted question contains invalid or corrupted characters", kind=FailureKind.SCHEMA)
-    claims = {}
-    for axis in ("application", "terminology"):
-        if session.evidence and session.axis != axis:
-            claims[axis] = getattr(session.evidence, axis)
-        else:
-            claims[axis] = extract_axis(pair, axis, getattr(session, axis),
-                                        session.clarification, ai)
+    claims = evaluate_axes(session, ai)
     evidence = Evidence(**claims, source_quote=pair.quote)
     c = ConceptScore(score=POINTS.get(evidence.application.status),
                      misconception=evidence.application.misconception)

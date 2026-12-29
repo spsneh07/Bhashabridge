@@ -15,7 +15,7 @@ from .materials import Document, Problem
 from .models import Application, Evidence, Finding, Observation
 from .questions import Pair
 from .semantic import AppliedEvidence, TermEvidence
-from .workflow import Memory, Session, State
+from .workflow import Memory, Recovery, Session, State
 
 
 def encode(kind, obj):
@@ -114,6 +114,7 @@ def verify_runtime(db):
 
 class Postgres:
     def __init__(self, dsn, *, hosted=False, local_smoke=False):
+        self.recovery = Recovery()
         self.dsn = dsn
         self.pool = None
         if hosted:
@@ -198,7 +199,8 @@ class Postgres:
     @contextmanager
     def edit(self, key):
         session, revision = self.read("session", key)
-        yield session
+        with self.recovery.bind(key, revision):
+            yield session
         saved = self.execute("""UPDATE bridge_private.resources
                                 SET payload=%s,revision=revision+1
                                 WHERE kind='session' AND key_hash=%s AND revision=%s
@@ -209,6 +211,8 @@ class Postgres:
                           code="concurrent_request")
 
     def delete(self, kind, key):
+        if kind == "session":
+            self.recovery.discard(key)
         self.execute("""DELETE FROM bridge_private.resources
                         WHERE kind=%s AND key_hash=%s RETURNING revision""", (kind, digest(key)))
 

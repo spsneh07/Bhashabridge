@@ -122,6 +122,8 @@ def tracked_ask(ai, task, data, schema):
     return result
 
 
+# Reconciliation requires both observations on the same trace.
+live.Gemini.allow_recovery = False
 live.Gemini.ask = tracked_ask
 live.Gemini._request = bounded_request
 

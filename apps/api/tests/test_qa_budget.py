@@ -119,6 +119,7 @@ def launcher(monkeypatch, tmp_path):
     scripts = Path(__file__).resolve().parents[3] / "scripts"
     monkeypatch.syspath_prepend(str(scripts))
     monkeypatch.setattr(main, "app", FastAPI())
+    monkeypatch.setattr(live.Gemini, "allow_recovery", live.Gemini.allow_recovery)
     monkeypatch.setattr(live.Gemini, "ask", live.Gemini.ask)
     monkeypatch.setattr(live.Gemini, "_request", live.Gemini._request)
     monkeypatch.setenv("GEMINI_API_KEY", "mocked-no-network")
@@ -899,6 +900,7 @@ def test_qa_budget_rejects_selected_pair_substitution_on_c1(launcher, tmp_path):
 
 @pytest.mark.parametrize("fault", ["none", "retry", "invalid", "large", "output", "twice", "expired"])
 def test_custom_journey(launcher, tmp_path, monkeypatch, capsys, fault):
+    assert not live.Gemini.allow_recovery
     from app.questions import RUBRIC
 
     env = launcher["main"].__globals__

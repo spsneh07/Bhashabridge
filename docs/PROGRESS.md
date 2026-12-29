@@ -800,3 +800,7 @@ The instrumented QA launcher writes application decisions to verdicts.jsonl sepa
 ### Extraction and normalization
 
 Aligned the four application extraction contracts and incremented the evaluation recovery version. Synthetic historical Math and Physics examples are development regressions. The targeted offline set passed 536 tests, including independent scoring, single clarification, abstention, recovery, controls and budget checks. Fresh live acceptance remains unverified.
+
+### Browser acceptance
+
+The shared Biology/Math journey now aborts immediately on clarification at baseline and transfer. No follow-up is submitted. The final targeted offline set passed 538 tests, including both simulated browser races. Node syntax and diff checks passed. Real provider and full browser runs remain outside this checkpoint.

@@ -14,7 +14,7 @@ if (!["bio-hi", "math-hinglish"].includes(MODE)) {
   process.exit(2);
 }
 
-import { QA_DIR, BASE, latestScenario, httpCount, live, complete, clickAndWaitEval } from "./qa_browser.mjs";
+import { QA_DIR, BASE, latestScenario, httpCount, live, complete, clickAndWaitEval, CLARIFICATION_RE } from "./qa_browser.mjs";
 
 function deriveBioHiFromScenario(scenario) {
   const entries = Object.entries(scenario.concentrations).sort((a, b) => a[1] - b[1]);
@@ -83,6 +83,8 @@ async function run() {
       () => page.getByRole("button", { name: /Evaluate responses|उत्तर जाँचें और परिणाम देखें|Answers evaluate karein/ }).click(),
       "/api/check",
       ".finding",
+      105000,
+      () => page.getByRole("heading", { name: CLARIFICATION_RE }),
     );
 
     const baseCheck = await (await page.request.get(`${BASE}/api/check`)).json();
@@ -178,6 +180,8 @@ async function run() {
       () => page.getByRole("button", { name: /Evaluate responses|उत्तर जाँचें और परिणाम देखें|Answers evaluate karein/ }).click(),
       "/api/lesson",
       "a[href='/learn/insights']",
+      105000,
+      () => page.getByRole("heading", { name: CLARIFICATION_RE }),
     );
     summary.steps.httpAfterBridgeBackEval = (await httpCount()).count;
 

@@ -259,3 +259,30 @@ def test_click_and_wait_eval_function_target_and_no_unhandled_rejection():
         "clickErr": "click detached",
         "unhandled": 0,
     }
+
+
+@pytest.mark.parametrize("target,heading", [
+    (".finding", "Clarify your English term"),
+    ("a[href='/learn/insights']", "Apna reason samjhayen"),
+])
+def test_stage2c_aborts_on_clarification(target, heading):
+    scripts = Path(__file__).resolve().parents[3] / "scripts"
+    helper = (scripts / "qa_browser.mjs").read_text(encoding="utf-8")
+    helper = helper[helper.index("export const CLARIFICATION_RE"):helper.index("export async function complete")]
+    journey = (scripts / "stage2c_browser_journey.mjs").read_text(encoding="utf-8")
+    start = journey.rindex("await clickAndWaitEval(", 0, journey.index(f'"{target}"'))
+    call = journey[start:journey.index(");", start) + 2]
+    js = f"""
+    const page = new (require('node:events').EventEmitter)();
+    const pending = () => new Promise(() => {{}});
+    page.locator = () => ({{waitFor: pending}});
+    page.getByRole = (role, options) => role === 'button' ? {{click: async () => {{}}}} :
+      {{waitFor: options.name.test('{heading}') ? async () => {{}} : pending}};
+    {helper.replace("export ", "")}
+    process.exitCode = 1;
+    (async () => {{ {call} }})().catch(error => {{
+      if (error.message === 'Unexpected clarification state' && !page.listenerCount('response'))
+        process.exitCode = 0;
+    }});
+    """
+    subprocess.run(["node", "-e", js], check=True, timeout=5)

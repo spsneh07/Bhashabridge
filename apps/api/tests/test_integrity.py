@@ -321,10 +321,15 @@ def test_semantic_rejection_branches(change, category):
     assert failure.value.status == 502
     assert failure.value.kind.value == "semantic_rejection." + category
     assert ai.ask.call_count == 1
+    from app.adapters import get_adapter
+
     data = ai.ask.call_args.args[1]
-    assert data["rule_context"] in pair.quote
-    assert "average velocity" in data["rule_context"]
-    assert "At 3 seconds" not in data["rule_context"]
+    assert "rule_context" not in data
+    ctx = get_adapter(pair.concept).rule_context(pair.quote)
+    assert ctx is not None and ctx in pair.quote
+    assert ctx in data["sources"]["S1"]
+    assert "average velocity" in ctx
+    assert "At 3 seconds" not in data["sources"]["S1"]
 
 def test_negated_position_is_not_a_velocity_claim():
     assert verdict(predefined("derivative"), motion(), "not 8 m, slope is 2t so +6 m/s") == "correct"

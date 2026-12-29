@@ -12,6 +12,12 @@ Keep the original result span and a separate calculation or explanation. Normali
 
 Model disagreement still yields ambiguity. Thresholds, independent terminology scoring, one optional clarification and final abstention are unchanged. The instrumented QA launcher records only allowlisted application verdict codes in a separate file. These codes describe validation decisions, not learner content or provider attempts.
 
+## Phase 6R.7E Motion attribution, evaluation version 3
+
+Normalize the learner's own prediction even when incorrect. Incompatible active velocity claims remain contradictory. A disagreement between the normalized number and the copied quantity alone is ambiguous (`EXTRACTION_DISAGREEMENT` or `SIGN_CONFLICT`).
+
+A single-turn exception can support zero credit only. The entire response must express a direct position–velocity equivalence and one complete velocity quantity equal to position at the requested time, different from the true velocity. The grounded misconception, wrong reasoning and negative correctness judgment must agree. Preserve the original observation and report `GROUNDED_POSITION` separately. Unparsed qualifications, conflicting signs, multiple turns or insufficient evidence prevent this reconciliation. No expected answer is substituted.
+
 ## Proposed rubric and configuration
 
 The Gemini interface requests semantic observations only. Strict JSON contains an exact source_quote for the pack excerpt and separate application and terminology objects with status, verbatim answer quote and source ID. Explicit application errors require an approved misconception ID. Reject extra fields, invented quotes, mismatched IDs and absent references. Structural validation cannot prove semantic support.

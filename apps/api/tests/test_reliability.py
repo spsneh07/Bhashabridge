@@ -154,7 +154,7 @@ def test_wrong_normalization_cannot_override_literal():
     observation = claim(student_answer_span="9 m/s", prediction="6", prediction_correct=False,
                         reasoning_quote="velocity is position", reasoning="wrong",
                         misconception="distance_as_speed")
-    assert verdict(pair, observation) == "contradictory"
+    assert verdict(pair, observation) == "ambiguous"
     assert verdict(pair, observation.model_copy(update={"prediction": "9"})) == "incorrect"
     assert verdict(pair, observation.model_copy(update={"prediction": "8", "student_answer_span": "8 m/s"})) == "ambiguous"
 

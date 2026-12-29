@@ -126,6 +126,7 @@ class ScenarioVerdict:
     override: Literal["ambiguous", "contradictory"] | None = None
     correct: bool | None = None
     reason: str | None = None
+    requires_single_turn: bool = False
 
 
 @dataclass(frozen=True)
@@ -903,6 +904,28 @@ def _derivative_rule_context(quote: str) -> str | None:
     return None
 
 
+def _grounded_position_claim(scenario: Motion, obs: Any, text: str | None, literal: Fraction) -> bool:
+    """Prove one explicit position-as-velocity error across the entire answer."""
+    if (not text or obs.misconception != "distance_as_speed" or not obs.reasoning_present
+            or obs.reasoning != "wrong" or not obs.reasoning_quote):
+        return False
+    t = scenario.seconds
+    if literal != scenario.a * t * t + scenario.b * t + scenario.c:
+        return False
+    # Require the complete quantity and a direct equality, with no unparsed claims or qualifiers.
+    if not re.fullmatch(rf"{_NUMBER}\s*{_SPEED}", obs.student_answer_span.replace("−", "-")):
+        return False
+    if not re.fullmatch(r"(?:position|स्थिति)\s*(?:is|equals|=|hi|ही)\s*(?:velocity|speed|वेग)"
+                        r"(?:\s+(?:hai|है))?", obs.reasoning_quote, re.I):
+        return False
+    return bool(re.fullmatch(
+        rf"{re.escape(obs.reasoning_quote)}[.,।]?\s*(?:so|therefore|isliye|इसलिए)?\s*"
+        rf"(?:(?:at\s+)?{t}\s*(?:s|seconds?|सेकंड)\s*(?:par|पर)?\s*)?"
+        r"(?:(?:velocity|speed|वेग)\s*(?:is|=)?\s*)?"
+        rf"{re.escape(obs.student_answer_span)}(?:\s+(?:hai|है))?[.।!]?", text.strip(), re.I,
+    ))
+
+
 def _derivative_verify(scenario: Motion, obs: Any, text: str | None) -> ScenarioVerdict:
     expected = scenario.prediction()
     if expected is None:
@@ -931,9 +954,11 @@ def _derivative_verify(scenario: Motion, obs: Any, text: str | None) -> Scenario
         if obs.reasoning_quote in text and obs.reasoning_quote not in active:
             return ScenarioVerdict(override="ambiguous", reason="STALE_REASONING")
     if value != literal:
-        if value == -literal:
+        if value * literal < 0:
             return ScenarioVerdict(override="ambiguous", reason="SIGN_CONFLICT")
-        return ScenarioVerdict(override="contradictory", reason="SPAN_CONFLICT")
+        if literal != int(expected) and _grounded_position_claim(scenario, obs, text, literal):
+            return ScenarioVerdict(correct=False, reason="GROUNDED_POSITION", requires_single_turn=True)
+        return ScenarioVerdict(override="ambiguous", reason="EXTRACTION_DISAGREEMENT")
     if obs.reasoning_quote and "=" in obs.reasoning_quote:
         equation = obs.reasoning_quote.strip(" .।!")
         if re.fullmatch(r"[+0-9./ =−-]+", equation) and _velocity(equation) != value:

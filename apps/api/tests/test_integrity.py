@@ -295,7 +295,7 @@ def test_motion_language_pairs(language, method, quantity, denial, correction):
     assert verdict(pair, motion(), revised) == "correct"
     assert verdict(pair, motion(reasoning_quote=method), revised) == "ambiguous"
     assert verdict(pair, wrong.model_copy(update={"misconception": None}), text) == "ambiguous"
-    assert verdict(pair, wrong.model_copy(update={"prediction": "6"}), text) == "contradictory"
+    assert verdict(pair, wrong.model_copy(update={"prediction": "6"}), text) == "ambiguous"
 
 
 @pytest.mark.parametrize("change,category", [
@@ -382,3 +382,97 @@ def test_transfer_velocity_extraction(result, span, prediction, status):
     assert evidence.quote == span
     assert "signed numerical velocity without units" in ai.ask.call_args.args[0]
     ai.ask.assert_called_once()
+
+
+# Synthetic B1 browser fixture, independent of any saved learner session.
+B1 = "Position hi velocity hai isliye 4 s par speed 25 m/s hai."
+
+
+def b1_pair():
+    return predefined("derivative").model_copy(update={
+        "scenario": Motion(a=1, b=2, c=1, seconds=4),
+        "application": "Ek robot track par chal raha hai. Uski position metres mein x = t² + 2t + 1 hai, "
+                       "jahan t seconds mein hai. 4 seconds par, uske sensor ko us instant par kya "
+                       "velocity dikhani chahiye, aur kyun?",
+        "expected_application": "Instantaneous velocity is +10 m/s.",
+    })
+
+
+def b1_claim(**changes):
+    return motion("25 m/s", prediction="10", prediction_correct=False, reasoning="wrong",
+                  reasoning_quote="Position hi velocity hai", misconception="distance_as_speed").model_copy(
+                      update=changes)
+
+
+@pytest.mark.parametrize("prediction,adapter", [("25", None), ("10", "GROUNDED_POSITION"),
+                                               ("4", "GROUNDED_POSITION")])
+def test_b1_position_error_and_independent_transfer(prediction, adapter):
+    pair = b1_pair()
+    ai = Fixture(b1_claim(prediction=prediction))
+    ai.qa_verdict = Mock()
+    session = Session(pair, True, language="hinglish", application=B1, terminology="integral")
+    evaluate(session, ai)
+    ai.qa_verdict.assert_called_once_with("incorrect", "SUPPORTED_ERROR", adapter)
+    assert session.evidence.application.quote == "25 m/s"
+    assert session.evidence.application.details.prediction == prediction
+    assert session.finding.concept.misconception == "distance_as_speed"
+    assert (session.finding.concept.score, session.finding.terminology.score) == (0, 0)
+    assert session.finding.clarification is None
+
+    transfer = pair.model_copy(update={"scenario": Motion(a=1, b=3, c=2, seconds=4),
+                                      "application": pair.application.replace("2t + 1", "3t + 2"),
+                                      "expected_application": "Instantaneous velocity is +11 m/s."})
+    child = Session(transfer, True, language="hinglish", terminology="derivative",
+                    application="Derivative dx/dt = 2t + 3 hai, 4 s par velocity +11 m/s hogi.")
+    evaluate(child, Fixture(motion("+11 m/s", prediction="11", reasoning_quote="dx/dt = 2t + 3")))
+    assert (child.finding.concept.score, child.finding.terminology.score) == (2, 2)
+
+
+@pytest.mark.parametrize("text,changes,status,code", [
+    (B1, dict(prediction_correct=True), "ambiguous", "MODEL_DISAGREEMENT"),
+    (B1, dict(unsupported_guess=True), "ambiguous", "UNSUPPORTED_GUESS"),
+    (B1, dict(contradictory=True), "contradictory", "CONTRADICTORY"),
+    (B1, dict(prediction="-10"), "ambiguous", "SIGN_CONFLICT"),
+    (B1, dict(reasoning_quote="Position"), "ambiguous", "EXTRACTION_DISAGREEMENT"),
+    (B1, dict(reasoning="correct"), "ambiguous", "EXTRACTION_DISAGREEMENT"),
+    (B1, dict(misconception=None), "ambiguous", "EXTRACTION_DISAGREEMENT"),
+    (B1, dict(student_answer_span="25"), "ambiguous", "EXTRACTION_DISAGREEMENT"),
+    (B1 + " Or 10 m/s.", {}, "contradictory", "COMPETING_CLAIMS"),
+    (B1.replace("25", "not 25"), {}, "contradictory", "NEGATED"),
+    (B1.replace("m/s", "m/s²"), {}, "contradictory", "UNIT_CONFLICT"),
+    ("Maybe " + B1, {}, "ambiguous", "EXTRACTION_DISAGREEMENT"),
+    (B1.replace("4 s", "5 s"), {}, "ambiguous", "EXTRACTION_DISAGREEMENT"),
+    (B1.replace("25", "23"), dict(student_answer_span="23 m/s"), "ambiguous", "EXTRACTION_DISAGREEMENT"),
+])
+def test_b1_unsafe_reconciliation(text, changes, status, code):
+    ai = Fixture(b1_claim(**changes))
+    ai.qa_verdict = Mock()
+    assert observe(b1_pair(), text, None, ai, True).status == status
+    assert code in ai.qa_verdict.call_args.args
+
+
+def test_extraction_disagreement_cannot_erase_prior_turn():
+    assert observe(b1_pair(), "I predict 10 m/s", B1, Fixture(b1_claim()), True).status == "ambiguous"
+
+
+@pytest.mark.parametrize("reason,result", [
+    ("Position is velocity", "so speed is 9 m/s"),
+    ("स्थिति ही वेग है", "इसलिए वेग 9 m/s है"),
+])
+def test_position_equality_other_scenarios(reason, result):
+    obs = b1_claim(student_answer_span="9 m/s", prediction="6", reasoning_quote=reason)
+    evidence = observe(predefined("derivative"), f"{reason} {result}", None, Fixture(obs), True)
+    assert evidence.status == "incorrect"
+
+
+def test_position_and_velocity_numerically_equal_cannot_prove_wrong_prediction():
+    # At t=2, both x=t² and dx/dt=2t give 4.
+    pair = predefined("derivative").model_copy(update={"scenario": Motion(a=1, b=0, c=0, seconds=2)})
+    obs = b1_claim(student_answer_span="4 m/s", prediction="2", reasoning_quote="Position is velocity")
+    assert observe(pair, "Position is velocity so 4 m/s", None, Fixture(obs), True).status == "ambiguous"
+
+
+def test_extraction_mismatch_cannot_award_credit_for_expected_value():
+    obs = motion("10 m/s", prediction="25", reasoning_quote="slope is 2t + 2")
+    text = "slope is 2t + 2 so velocity is 10 m/s"
+    assert observe(b1_pair(), text, None, Fixture(obs), True).status == "ambiguous"

@@ -60,7 +60,7 @@ def passage(pair, applied):
     return body
 
 
-def verdict(pair, obs, text=None, report=None):
+def verdict(pair, obs, text=None, report=None, *, continuation=False):
     adapter_reason = None
 
     def finish(status, reason):
@@ -89,6 +89,9 @@ def verdict(pair, obs, text=None, report=None):
         if adapter:
             check_result = adapter.verify_verdict(scenario, obs, text)
             adapter_reason = check_result.reason
+            if continuation and check_result.requires_single_turn:
+                adapter_reason = "EXTRACTION_DISAGREEMENT"
+                return finish("ambiguous", "ADAPTER_OVERRIDE")
             if check_result.override is not None:
                 return finish(check_result.override, "ADAPTER_OVERRIDE")
             correct = check_result.correct
@@ -131,6 +134,10 @@ prediction normalizes that same result. Never supply missing results, signs or u
 scenario or expected answer. Follow the active scenario only:
 - Motion (a, b, c, seconds): signed numerical velocity without units in prediction.
   Copy just the parseable velocity literal with its original sign and unit in student_answer_span.
+  Normalize the learner's actual prediction even when scientifically incorrect. If the
+  learner reports position as velocity, keep that reported number. Never replace it with
+  the calculated derivative, a given time or the expected result. A wrong answer alone
+  is not a contradiction. Mark contradictory only for incompatible learner claims.
 - Circuit (voltage_v, current_a, resistance_ohm): signed numerical result with its physical
   unit (V, A or Ω) in prediction. Preserve the learner's dimension, polarity and SI scale.
 - Gradient (concentrations): destination label or "none" for no net movement.
@@ -248,7 +255,7 @@ def validated_observation(pair, text, extra, obs, applied, source, report=None):
     if not applied:
         return TermEvidence(status=obs.status if obs.student_answer_span else "ambiguous", **fields)
     turn = extra if extra and obs.student_answer_span and obs.student_answer_span in extra else text
-    status = verdict(pair, obs, turn, report)
+    status = verdict(pair, obs, turn, report, continuation=extra is not None)
     return AppliedEvidence(
         status=status,
         **fields,

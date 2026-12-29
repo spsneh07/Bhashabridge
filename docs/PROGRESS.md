@@ -804,3 +804,7 @@ Aligned the four application extraction contracts and incremented the evaluation
 ### Browser acceptance
 
 The shared Biology/Math journey now aborts immediately on clarification at baseline and transfer. No follow-up is submitted. The final targeted offline set passed 538 tests, including both simulated browser races. Node syntax and diff checks passed. Real provider and full browser runs remain outside this checkpoint.
+
+## Phase 6R.7E | Motion prediction attribution
+
+The synthetic B1 baseline contained a single wrong velocity claim. Offline reconstruction reproduced the historical SPAN_CONFLICT with multiple schema-valid normalized predictions. The original model fields remain unknown. Motion now distinguishes an extraction discrepancy from competing learner claims and permits only a fully grounded single-turn position error to resolve that discrepancy to zero. The development regressions include a correct transfer, scientific safeguards, multilingual controls and independent scoring. Focused offline checks passed 562 tests. No new live evidence or provider requests.

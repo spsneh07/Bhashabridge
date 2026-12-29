@@ -9,8 +9,8 @@ from google.genai.errors import APIError
 from app import live
 from app.live import Gemini
 from app.materials import Problem
-from app.questions import Gradient, predefined
-from app.semantic import Recognition, Semantics, verdict
+from app.questions import Gradient, Motion, predefined
+from app.semantic import Recognition, Semantics, observe, verdict
 from app.workflow import Session, State, evaluate, transition
 
 
@@ -354,3 +354,31 @@ def test_application_decision_codes(fields, status, reason, adapter):
     report = Mock()
     assert verdict(pair, obs) == verdict(pair, obs, report=report) == status
     report.assert_called_once_with(status, reason, adapter)
+
+
+@pytest.mark.parametrize("result,span,prediction,status", [
+    ("velocity +11 m/s hogi.", "+11 m/s", "11", "correct"),
+    ("velocity +11 m/s hogi.", "velocity +11 m/s hogi", "+11", "correct"),
+    ("velocity +11 m/s hogi.", "+11 m/s hogi", "+11 m/s", "correct"),
+    ("velocity +11 m/s", "velocity +11 m/s", "11", "correct"),
+    ("वेग +११ m/s होगा।", "वेग +११ m/s", "11", "correct"),
+    ("velocity -11 m/s hogi", "velocity -11 m/s hogi", "11", "ambiguous"),
+    ("velocity +11 m/s hogi", "velocity +11 m/s hogi", "-11", "ambiguous"),
+    ("velocity +11 hogi", "velocity +11 hogi", "11", "ambiguous"),
+    ("velocity +11 km/h hogi", "velocity +11 km/h hogi", "11", "ambiguous"),
+    ("velocity +11 m/s/s", "velocity +11 m/s", "11", "ambiguous"),
+    ("velocity +11 m/s² hogi", "velocity +11 m/s² hogi", "11", "ambiguous"),
+    ("velocity +11 m/s hogi nahi", "velocity +11 m/s hogi", "11", "ambiguous"),
+    ("velocity +11 m/s hogi, +12 m/s", "velocity +11 m/s hogi", "11", "contradictory"),
+])
+def test_transfer_velocity_extraction(result, span, prediction, status):
+    scenario = Motion(a=1, b=3, c=2, seconds=4)
+    pair = predefined("derivative").model_copy(update={"scenario": scenario})
+    text = "Derivative dx/dt = 2t + 3 hai, 4 s par " + result
+    ai = Mock()
+    ai.ask.return_value = motion(span, prediction=prediction, reasoning_quote="dx/dt = 2t + 3")
+    evidence = observe(pair, text, None, ai, True)
+    assert evidence.status == status
+    assert evidence.quote == span
+    assert "signed numerical velocity without units" in ai.ask.call_args.args[0]
+    ai.ask.assert_called_once()

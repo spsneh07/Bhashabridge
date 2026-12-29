@@ -125,10 +125,17 @@ A heading alone never supports it. Never copy source material into student_answe
 or reasoning_quote. Both are verbatim parts of answer or clarification only. Copy minimal contiguous verbatim quotes including
 original punctuation and spelling from one turn each. Use null for absent evidence. """
 
-APPLICATION = """Extract observations only. student_answer_span is JUST the predicted result or direction.
-prediction is the student's normalized destination label (none for no net movement)
-or signed numerical velocity without units for x=a*t²+b*t+c, or plain result for other
-tasks. Do not supply missing results. Check prediction_correct against the active scenario.
+APPLICATION = """Extract observations only. student_answer_span is the minimal exact result
+or direction from the learner, separate from the method. Include any sign and unit as written.
+prediction normalizes that same result. Never supply missing results, signs or units from the
+scenario or expected answer. Follow the active scenario only:
+- Motion (a, b, c, seconds): signed numerical velocity without units in prediction.
+  Copy just the parseable velocity literal with its original sign and unit in student_answer_span.
+- Circuit (voltage_v, current_a, resistance_ohm): signed numerical result with its physical
+  unit (V, A or Ω) in prediction. Preserve the learner's dimension, polarity and SI scale.
+- Gradient (concentrations): destination label or "none" for no net movement.
+- Reaction (reactant_a, reactant_b): reactant identity or "tie" for simultaneous exhaustion.
+Check prediction_correct against the active scenario independently of reasoning quality.
 Keep reasoning_quote disjoint from student_answer_span. When a calculation and result
 share a sentence, quote only the method or formula before the result, never the whole
 sentence. Preserve the exact substring. reasoning_quote is ONLY the distinct explanation, causal link, or calculation. A result

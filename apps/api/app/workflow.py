@@ -76,7 +76,7 @@ class Store(Protocol):
 
 # Only a guarded store edit can supply the session identity and actual revision.
 _recovery = ContextVar("axis_recovery", default=None)
-EVALUATION_VERSION = 1
+EVALUATION_VERSION = 2
 RECOVERY_SECONDS = 90
 
 

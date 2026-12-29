@@ -6,6 +6,12 @@
 
 Confirmed baseline — one application question answerable in Hindi, English or Hinglish, then one independent English terminology recognition question about the same concept. Withhold feedback and avoid giving the term in the application. Neither score influences the other. Preserve original Unicode and ignore spelling, grammar and script.
 
+## Phase 6R.7B application extraction, evaluation version 2
+
+Keep the original result span and a separate calculation or explanation. Normalize Motion to signed numerical velocity, Circuit to a signed quantity with its physical unit, Gradient to a destination or `none`, and Reaction to a reactant or `tie`. A bare Circuit model number requires an exact matching learner quantity in the correct dimension and an unambiguous active claim. Motion also accepts a complete signed velocity phrase with a recognized unit. Never derive a missing learner unit from the scenario.
+
+Model disagreement still yields ambiguity. Thresholds, independent terminology scoring, one optional clarification and final abstention are unchanged. The instrumented QA launcher records only allowlisted application verdict codes in a separate file. These codes describe validation decisions, not learner content or provider attempts.
+
 ## Proposed rubric and configuration
 
 The Gemini interface requests semantic observations only. Strict JSON contains an exact source_quote for the pack excerpt and separate application and terminology objects with status, verbatim answer quote and source ID. Explicit application errors require an approved misconception ID. Reject extra fields, invented quotes, mismatched IDs and absent references. Structural validation cannot prove semantic support.

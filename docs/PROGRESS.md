@@ -796,3 +796,7 @@ window. No migration or live calls. BUG-004 remains open pending supervised live
 ## Phase 6R.7B | Offline decision diagnostics
 
 The instrumented QA launcher writes application decisions to verdicts.jsonl separately from provider events. Only allowlisted stage, axis, status and shared/adapter codes are recorded. No scores, thresholds or attempt limits changed. The initial pytest temporary directory failed during setup. With an isolated workspace temp directory, 453 targeted tests passed. Historical rejection branches remain unknown.
+
+### Extraction and normalization
+
+Aligned the four application extraction contracts and incremented the evaluation recovery version. Synthetic historical Math and Physics examples are development regressions. The targeted offline set passed 536 tests, including independent scoring, single clarification, abstention, recovery, controls and budget checks. Fresh live acceptance remains unverified.

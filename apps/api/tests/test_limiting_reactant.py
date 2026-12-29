@@ -168,7 +168,7 @@ def test_contradictions_ties_negation_correction_and_aliases(chem_adapter):
 
     # Competing limiting claims across EN/HI/Hinglish
     comp_en = _reaction_verify(rxn, _obs("H2"), "H2 is limiting. Also O2 is limiting.")
-    assert comp_en.override == "contradictory"
+    assert comp_en.override == "contradictory" and comp_en.reason == "COMPETING_CLAIMS"
     comp_hi = _reaction_verify(rxn, _obs("H2"), "H2 सीमांत है। O2 सीमांत है।")
     assert comp_hi.override == "contradictory"
 

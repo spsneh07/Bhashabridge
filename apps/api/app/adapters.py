@@ -910,6 +910,18 @@ def _derivative_verify(scenario: Motion, obs: Any, text: str | None) -> Scenario
     answer = obs.student_answer_span
     value = _velocity(obs.prediction)
     literal = _velocity(answer)
+    if literal is None:
+        # Only unwrap a complete velocity phrase, never search prose for a convenient number.
+        phrase = re.fullmatch(
+            rf"(?:(?i:velocity|veg|वेग)\s+)?([+−-]\d{{1,12}}(?:\.\d{{1,8}})?\s*{_SPEED})"
+            r"(?:\s+(?:hogi|hai|होगी|है))?[.।!]?", answer.strip(),
+        )
+        if phrase:
+            if re.search(re.escape(answer.strip()) + r"(?:[^\s.,;!।]|\s+[/^²³⁻⁺])", text or answer):
+                return ScenarioVerdict(override="ambiguous", reason="UNIT_CONFLICT")
+            if re.search(r"\b(?:not|never|no|nahin?|or|ya|maybe)\b|नहीं|नही|(?:^|\s)या\s", text or answer, re.I):
+                return ScenarioVerdict(override="ambiguous", reason="UNCERTAIN_BODY")
+            literal = _velocity(phrase[1])
     if value is None or literal is None:
         return ScenarioVerdict(override="ambiguous", reason="PREDICTION_PARSE" if value is None else "SPAN_PARSE")
     if conflict := _motion_conflict(text or answer, answer, literal):
@@ -931,7 +943,8 @@ def _derivative_verify(scenario: Motion, obs: Any, text: str | None) -> Scenario
         t = scenario.seconds
         if value != scenario.a * t * t + scenario.b * t + scenario.c:
             return ScenarioVerdict(override="ambiguous", reason="MISCONCEPTION_CONFLICT")
-    return ScenarioVerdict(correct=correct)
+    return ScenarioVerdict(correct=correct,
+                           reason="SIGN_CONFLICT" if value and value == -int(expected) else None)
 
 
 def _derivative_excerpts(text: str) -> dict[str, str]:

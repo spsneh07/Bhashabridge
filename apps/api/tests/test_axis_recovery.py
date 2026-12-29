@@ -99,7 +99,7 @@ def test_miss_after_change(sdk, monkeypatch, change):
     elif change == "model":
         monkeypatch.setenv("GEMINI_MODEL", "gemini-different")
     elif change == "version":
-        monkeypatch.setattr(workflow, "EVALUATION_VERSION", 2)
+        monkeypatch.setattr(workflow, "EVALUATION_VERSION", workflow.EVALUATION_VERSION + 1)
     elif change == "expiry":
         now = workflow.monotonic()
         monkeypatch.setattr(workflow, "monotonic", lambda: now + 91)

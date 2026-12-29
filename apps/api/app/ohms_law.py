@@ -281,8 +281,19 @@ def _ohm_verify(scenario: Circuit, obs: Any, text: str | None) -> ScenarioVerdic
     val, unit = _parse_ohm_value(obs.prediction)
     span_val, span_unit = _parse_ohm_value(answer)
     if val is None or unit is None:
-        bare = re.fullmatch(r"[+-]?\d+(?:\.\d+)?", (obs.prediction or "").strip())
-        return ScenarioVerdict(override="ambiguous", reason="MISSING_UNIT" if bare else "PREDICTION_PARSE")
+        bare = (obs.prediction or "").translate(_DEVANAGARI_DIGITS).replace("−", "-").strip()
+        if not re.fullmatch(r"[+-]?\d{1,24}(?:\.\d{1,24})?", bare):
+            return ScenarioVerdict(override="ambiguous", reason="PREDICTION_PARSE")
+        if span_val is None:
+            return ScenarioVerdict(override="ambiguous", reason="MISSING_UNIT")
+        if span_unit != expected_unit or re.search(re.escape(answer.strip()) + r"(?:[^\s.,;!।]|\s+[/^²³⁻⁺])", body):
+            return ScenarioVerdict(override="ambiguous", reason="UNIT_CONFLICT")
+        val = Fraction(bare)
+        if val != span_val:
+            reason = "SIGN_CONFLICT" if val == -span_val else "SPAN_CONFLICT"
+            return ScenarioVerdict(override="ambiguous", reason=reason)
+        # A copied substring alone cannot establish the unit or sign of the active claim.
+        unit = span_unit
     if span_val is not None and span_unit is not None and (span_val != val or span_unit != unit):
         reason = "SIGN_CONFLICT" if val == -span_val else "SPAN_CONFLICT"
         return ScenarioVerdict(override="contradictory", reason="UNIT_CONFLICT" if span_unit != unit else reason)
@@ -296,7 +307,8 @@ def _ohm_verify(scenario: Circuit, obs: Any, text: str | None) -> ScenarioVerdic
         return ScenarioVerdict(override="ambiguous", reason="NO_ACTIVE_QUANTITY")
     if active_vals != {val}:
         return ScenarioVerdict(override="contradictory", reason="COMPETING_CLAIMS")
-    return ScenarioVerdict(correct=val == expected_val)
+    return ScenarioVerdict(correct=val == expected_val,
+                           reason="SIGN_CONFLICT" if val and val == -expected_val else None)
 
 
 def _ohm_leak(text: str, s: Circuit) -> bool:

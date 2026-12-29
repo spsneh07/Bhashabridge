@@ -23,7 +23,7 @@ from app.ohms_law import (
     build_ohms_law_adapter,
 )
 from app.questions import Circuit
-from app.semantic import Semantics
+from app.semantic import Semantics, observe
 
 
 @pytest.fixture()
@@ -206,3 +206,44 @@ def test_all_language_teaching_diagrams_and_transfer(ohms_adapter, language):
     assert transfer.excerpt_id == pair.excerpt_id
     assert transfer.quote == pair.quote
     assert transfer.scenario.prediction() is not None
+
+
+@pytest.mark.parametrize("prediction", ["+10 V", "10 V", "+10", "10.0"])
+@pytest.mark.parametrize("text,span,method", [
+    ("At constant temperature, Ohm's law gives V = I × R = 2 × 5 = +10 V.", "+10 V", "V = I × R"),
+    ("At constant temperature, voltage and current are directly proportional; "
+     "using the stated reference polarity/direction as positive, Ohm's law gives "
+     "V = I × R = 2 A × 5 Ω = +10 V.", "+10 V", "V = I × R"),
+    ("ओम के नियम से V = I × R = +१० V है।", "+१० V", "V = I × R"),
+    ("Ohm's law se V = I × R = +10 V hai.", "+10 V", "V = I × R"),
+])
+def test_voltage_extraction(ohms_adapter, prediction, text, span, method):
+    scenario = _make_circuit(10, 5, "voltage", "Circuit J")
+    pair = ohms_adapter.build_predefined_pair().model_copy(update={"scenario": scenario})
+
+    class AI:
+        def ask(self, task, data, schema):
+            assert "signed numerical result with its physical" in task
+            return _obs(prediction, span).model_copy(update={"reasoning_quote": method})
+
+    evidence = observe(pair, text, None, AI(), True)
+    assert evidence.status == "correct" and evidence.quote == span
+
+
+@pytest.mark.parametrize("prediction,span,text,reason", [
+    ("10", "10", "V = 10", "MISSING_UNIT"),
+    ("10 V", "10", "V = 10", "NO_ACTIVE_QUANTITY"),
+    ("10", "10 A", "10 A", "UNIT_CONFLICT"),
+    ("10", "10 V", "10 V^2", "UNIT_CONFLICT"),
+    ("10", "10 mV", "10 mV", "SPAN_CONFLICT"),
+    ("10", "-10 V", "-10 V", "SIGN_CONFLICT"),
+    ("10", "10 V", "-10 V", "COMPETING_CLAIMS"),
+    ("10", "10 V", "10 V and 20 V", "COMPETING_CLAIMS"),
+    ("10", "10 V", "not 10 V", "NO_ACTIVE_QUANTITY"),
+    ("10", "10 V", "10 V or 20 V", "NO_ACTIVE_QUANTITY"),
+    ("10 junk", "10 V", "10 V", "PREDICTION_PARSE"),
+])
+def test_voltage_normalization_rejects_unsafe_evidence(prediction, span, text, reason):
+    result = _ohm_verify(_make_circuit(10, 5, "voltage", "Circuit J"), _obs(prediction, span), text)
+    assert result.override in {"ambiguous", "contradictory"}
+    assert result.reason == reason

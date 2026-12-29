@@ -88,10 +88,13 @@ async def bounded_request(ai, **kwargs):
     except BaseException as exc:
         transient = (event["count_status"] == 200 and
                      (event["upstream_status"] in TRANSIENT or
-                      isinstance(exc, (httpx.ConnectError, httpx.ConnectTimeout))))
+                      live.retryable_transport(exc, event["upstream_status"])))
+        # Avoid scheduling a generation after failed preflight or the second transient.
         if not transient:
             with run.lock:
                 run.closed = True
+        if isinstance(exc, httpx.ReadTimeout) and (not transient or run.streak >= 1):
+            raise TimeoutError() from None
         raise
     finally:
         event["duration_ms"] = round((monotonic() - started) * 1000)

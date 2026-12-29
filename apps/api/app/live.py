@@ -38,6 +38,13 @@ class GenerationTrace:
 current_trace: ContextVar[GenerationTrace | None] = ContextVar("generation_trace", default=None)
 
 
+def retryable_transport(exc, status):
+    # A body read can time out after permanent error headers have arrived.
+    if isinstance(exc, httpx.ReadTimeout):
+        return status in (None, 200, 500, 502, 503, 504)
+    return isinstance(exc, (httpx.ConnectError, httpx.ConnectTimeout))
+
+
 def transport_category(exc, status):
     if isinstance(exc, httpx.ConnectTimeout):
         return "connection_timeout"
@@ -134,7 +141,7 @@ class Gemini:
                 category = (exc.kind.value if isinstance(exc, Problem) and exc.kind
                             else transport_category(exc, status))
                 wait = retry_after(getattr(exc, "response", None))
-                eligible = (isinstance(exc, (httpx.ConnectError, httpx.ConnectTimeout))
+                eligible = (retryable_transport(exc, self.upstream_status)
                             or status in (500, 502, 503, 504)
                             or (status == 429 and wait is not None))
                 decision = "stop"

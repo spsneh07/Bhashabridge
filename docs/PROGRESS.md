@@ -770,3 +770,8 @@ Owner scripts 01 through 05 passed. After initial manual loading of br_netfilter
 - Data storage > Containers > Create a private container. Under container > Access control (IAM) > Add role assignment, grant Storage Blob Data Reader to Managed identity > Virtual machine > target VM. Use an authorized Entra uploader with container-scoped Storage Blob Data Contributor and management-plane Reader for portal navigation. [Role guidance](https://learn.microsoft.com/en-us/azure/storage/blobs/assign-azure-role-data-access).
 - Container > Upload via Microsoft Entra user account. Use unique flat object names. Remove temporary uploader access and IP rule. After approval, use RunShellScript with reviewed owner 06-fetch.sh once per object and independently authenticated SHA-256. No SAS or tokens in commands. Verify before extraction, inspect imported digests, run pair checks and remove temporary VM read access before workloads. Confirm revocation. Keep a protected rollback copy.
 - **Jan 3 | Submission decision.** Prioritize the accepted offline demo and evidence. Attempt a separately authorized private smoke test only after the [pre-start gates](BUGS.md) pass. Keep the connector off and avoid making submission dependent on live ingress.
+
+
+## 29 December 2026 | Phase 6R.2A
+
+R-01 recovered a mocked Gemini read timeout at 20,250 ms within the unchanged 20 s request and 65 s operation limits. QA retains each reservation because upstream completion is unknown and stops after two consecutive transients. Targeted offline retry, cancellation, locked-answer recovery and QA accounting checks passed (244 tests). Proceed to R-02. Live reliability and actual provider charges remain unverified.

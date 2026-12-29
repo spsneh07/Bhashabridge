@@ -34,7 +34,6 @@ def provider(*effects):
     (failure(502, "30"), "gateway_failure"),
     (failure(504, "30"), "gateway_timeout"),
     (failure(429), "rate_limit"),
-    (httpx.ReadTimeout("private-payload"), "read_timeout"),
     (httpx.ReadError("private-payload"), "transport_failure"),
     (RuntimeError("private-payload"), "unknown_upstream"),
 ])
@@ -48,6 +47,7 @@ def test_attempt_classification(error, category, caplog):
 
 
 @pytest.mark.parametrize("error,wait", [
+    (failure(504), 0.5), (httpx.ReadTimeout("private"), 0.5),
     (failure(503), 0.5), (failure(429, "3"), 3), (httpx.ConnectTimeout("private"), 0.5),
 ])
 def test_retry_timing_and_budget(monkeypatch, caplog, error, wait):
@@ -65,14 +65,41 @@ def test_retry_timing_and_budget(monkeypatch, caplog, error, wait):
         assert "connection_timeout" in caplog.text
 
 
-def test_short_budget_refuses_retry_and_late_result(monkeypatch, caplog):
-    ai = provider(failure(503), "unexpected")
+@pytest.mark.parametrize("status", [None, 401])
+def test_read_timeout_after_20250_ms(monkeypatch, status):
+    ai = provider()
+    clock = [ai.started]
+    monkeypatch.setattr(live, "perf_counter", lambda: clock[0])
+    monkeypatch.setattr(live, "sleep", lambda delay: clock.__setitem__(0, clock[0] + delay))
+
+    def request():
+        if ai.trace.attempts == 1:
+            clock[0] += 20.25
+            ai.upstream_status = status
+            raise httpx.ReadTimeout("mock")
+        return "ok"
+
+    ai.client.models.generate_content.side_effect = request
+    if status is None:
+        assert ai.generate(ai.client) == "ok"
+        assert (ai.trace.attempts, ai.trace.retries) == (2, 1)
+    else:
+        with pytest.raises(httpx.ReadTimeout):
+            ai.generate(ai.client)
+        assert (ai.trace.attempts, ai.trace.retries) == (1, 0)
+
+
+@pytest.mark.parametrize("error,kind", [
+    (failure(503), FailureKind.UNAVAILABLE), (httpx.ReadTimeout("private"), FailureKind.TIMEOUT),
+])
+def test_short_budget_refuses_retry_and_late_result(monkeypatch, caplog, error, kind):
+    ai = provider(error, "unexpected")
     clock = [ai.started + 45]
     monkeypatch.setattr(live, "perf_counter", lambda: clock[0])
     monkeypatch.setattr(live, "sleep", lambda _: pytest.fail("no delay"))
     with pytest.raises(Problem) as err:
         ai.ask("task", {}, Recognition)
-    assert err.value.kind == FailureKind.UNAVAILABLE
+    assert err.value.kind == kind
     assert "decision=insufficient_budget" in caplog.text
     assert ai.retries == 0 and ai.trace.attempts == 1
 
@@ -183,6 +210,7 @@ def test_failed_transaction_duplicate_and_recovery(monkeypatch, caplog, transfer
     monkeypatch.setattr(routes, "store", store)
     monkeypatch.delenv("BRIDGE_GATEWAY_TOKEN", raising=False)
     entered, release = Event(), Event()
+    monkeypatch.setattr(live, "sleep", lambda _: None)
     def blocked(**kwargs):
         entered.set()
         assert release.wait(5)
@@ -197,7 +225,7 @@ def test_failed_transaction_duplicate_and_recovery(monkeypatch, caplog, transfer
                   contradictory=False, unsupported_guess=False,
                   reasoning_quote="X has more sugar" if transfer else "B has more sugar")
     term = result(student_answer_span=answers[1], status="incorrect")
-    effects = iter([blocked, [good, httpx.ReadTimeout("private-payload")], [good, term]])
+    effects = iter([blocked, [good] + [httpx.ReadTimeout("private-payload")] * 3, [good, term]])
     constructed = []
     def make():
         constructed.append(1)
@@ -223,8 +251,8 @@ def test_failed_transaction_duplicate_and_recovery(monkeypatch, caplog, transfer
                 assert f"generation_attempt id={trace}" in caplog.text
                 assert f"generation_outcome id={trace}" in caplog.text
             assert len(constructed) == 2 and saved[1] == 4
-            assert caplog.text.count("category=read_timeout") == 2
-            assert "attempts=1 outcome=failure" in caplog.text
+            assert caplog.text.count("category=read_timeout") == 6
+            assert "attempts=3 outcome=failure" in caplog.text
             assert "operation=" + ("bridgeback" if transfer else "bridgecheck") in caplog.text
             assert all(value not in caplog.text for value in (*answers, "private-", session.pair.quote))
             obj, _ = read("session", "")
@@ -236,7 +264,7 @@ def test_failed_transaction_duplicate_and_recovery(monkeypatch, caplog, transfer
             assert state["state"] == "TERMINOLOGY_SUBMITTED" and "diagnosis" not in state
             assert (await api.post(path+"evaluate")).status_code == 200
             assert "attempts=2 outcome=success" in caplog.text
-            assert "attempts=2 outcome=failure" in caplog.text
+            assert "attempts=4 outcome=failure" in caplog.text
             monkeypatch.setattr(workflow, "Gemini", lambda: pytest.fail("duplicate inference"))
             # Lost response before continue: restore the committed diagnosis without scoring again.
             restored = (await api.get(snapshot)).json()

@@ -145,7 +145,7 @@ def test_retry_budget(monkeypatch):
 
 @pytest.mark.parametrize("error", [
     fault(400), fault(401), fault(403), fault(429), fault(429, "60"),
-    fault(503, "invalid"), httpx.ReadTimeout("private"), SimpleNamespace(text="{}", usage_metadata=None)
+    fault(503, "invalid"), httpx.WriteTimeout("private"), SimpleNamespace(text="{}", usage_metadata=None)
 ])
 def test_do_not_repeat(error):
     c = client(error)
@@ -209,7 +209,7 @@ def test_missing_gemini_credentials_report_provider_configuration(monkeypatch):
 @pytest.mark.parametrize("effect,category,status", [
     (fault(429), "rate_limit", 429),
     (fault(503, "60"), "service_unavailable", 503),
-    (httpx.ReadTimeout("sensitive"), "provider_timeout", 503),
+    (httpx.WriteTimeout("sensitive"), "provider_timeout", 503),
     (fault(504, "60"), "provider_timeout", 503),
     (SimpleNamespace(text="sensitive", usage_metadata=None), "invalid_structured_output", 502),
     (SimpleNamespace(text='{"private":"sensitive"}', usage_metadata=None), "schema_validation", 502),

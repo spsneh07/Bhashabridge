@@ -130,7 +130,8 @@ def launcher(monkeypatch, tmp_path):
     return env
 
 
-@pytest.mark.parametrize("fault", ["none", "large", "unknown", "output", "transient", "quota", "recovered"])
+@pytest.mark.parametrize("fault", ["none", "large", "unknown", "output", "transient", "quota",
+                                   "recovered", "read_once", "read_twice", "count_timeout"])
 def test_sdk_boundary(launcher, monkeypatch, fault):
     launcher = launcher["bounded_request"].__globals__["run"]
     calls = []
@@ -139,10 +140,14 @@ def test_sdk_boundary(launcher, monkeypatch, fault):
         calls.append(request.url.path.split(":")[-1])
         body = json.loads(request.content)
         if calls[-1] == "countTokens":
+            if fault == "count_timeout":
+                raise httpx.ReadTimeout("mock")
             assert body["generateContentRequest"]["generationConfig"]["maxOutputTokens"] == OUTPUT
             return httpx.Response(200, json={} if fault == "unknown" else
                                   {"totalTokens": INPUT + 1 if fault == "large" else 32})
         assert calls[-2:] == ["countTokens", "generateContent"]
+        if fault == "read_twice" or (fault == "read_once" and calls.count("generateContent") == 1):
+            raise httpx.ReadTimeout("mock")
         if fault == "recovered" and calls.count("generateContent") == 1:
             return httpx.Response(503, json={"error": {"code": 503, "message": "mock"}})
         if fault in ("transient", "quota"):
@@ -159,7 +164,7 @@ def test_sdk_boundary(launcher, monkeypatch, fault):
     monkeypatch.setattr(live, "sleep", lambda _: None)
     ai = live.Gemini()
     kwargs = dict(model=ai.model, contents="synthetic", config=live.types.GenerateContentConfig())
-    if fault == "recovered":
+    if fault in ("recovered", "read_once"):
         from app.models import Strict
 
         class Review(Strict):
@@ -169,8 +174,21 @@ def test_sdk_boundary(launcher, monkeypatch, fault):
         ai.ask("synthetic", {}, Review)
         ai.ask("synthetic", {}, Review)
         assert [c["retries"] for c in ai.calls] == [1, 0]
-        assert len(launcher.events) == 3
+        assert len(launcher.events) == launcher.count == ai.trace.attempts == 3
+        assert ai.trace.retries == 1 and launcher.streak == 0 and not launcher.closed
+        assert launcher.remaining == (launcher.case.cap - 3) * launcher.case.reservation
+        assert "input" not in launcher.events[0]
         launcher.reconcile(ai.calls)
+    elif fault in ("read_twice", "count_timeout"):
+        with pytest.raises(TimeoutError):
+            ai.generate(None, **kwargs)
+        repeated = fault == "read_twice"
+        expected = 2 if repeated else 1
+        assert launcher.closed and launcher.streak == (2 if repeated else 0)
+        assert launcher.count == len(launcher.events) == ai.trace.attempts == expected
+        assert ai.trace.retries == ai.retries == expected - 1
+        assert launcher.remaining == (launcher.case.cap - expected) * launcher.case.reservation
+        assert calls == (["countTokens", "generateContent"] * 2 if repeated else ["countTokens"])
     elif fault == "none":
         assert ai.generate(None, **kwargs).text == "{}"
         assert calls == ["countTokens", "generateContent"]

@@ -268,10 +268,16 @@ test("English setup survives reload and only one concurrent answer wins", async 
   page,
   baseURL,
 }) => {
+  const recovery: string[] = [];
+  page.on("request", (req) => {
+    if (req.method() === "GET" && req.url().endsWith("/api/material"))
+      recovery.push(req.url());
+  });
   await page.goto("/learn");
   await page.getByText("Biology", { exact: true }).click();
   await page.getByText("Check material").click();
   await expect(page.locator(".success")).toContainText("English");
+  expect(recovery).toHaveLength(0);
   await page.reload();
   await page.getByText(/Continue setup/).click();
   await page.getByText("Generate BridgeCheck").click();

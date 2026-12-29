@@ -1,6 +1,5 @@
 import "@fontsource-variable/plus-jakarta-sans/index.css";
 import "@fontsource-variable/noto-sans-devanagari/index.css";
-import "katex/dist/katex.min.css";
 import "./globals.css";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";

@@ -4,6 +4,7 @@ Starts BhashaBridge release API and web app locally in isolated in-memory mode.
 
 .DESCRIPTION
 Default mode is strictly provider-free (strips Gemini keys and model settings).
+Pass -Production to build and start optimized Next.js locally with the same in-memory API.
 Pass -Live to enable live Gemini evaluation on the API child only.
 In -Live mode, discovers existing .env files in the release repo and sibling
 original repo, loading ONLY GEMINI_API_KEY, GOOGLE_API_KEY and GEMINI_MODEL
@@ -24,7 +25,8 @@ param(
   [switch]$Live,
   [string]$GeminiModel = "",
   [switch]$EnableCandidateSubjects,
-  [switch]$SelfTest
+  [switch]$SelfTest,
+  [switch]$Production
 )
 
 $ErrorActionPreference = "Stop"
@@ -157,7 +159,10 @@ $stripVars = @(
   "NEXT_PUBLIC_BRIDGE_ENABLE_OHMS_LAW",
   "NEXT_PUBLIC_BRIDGE_ENABLE_LIMITING_REACTANT",
   "API_BASE_URL",
-  "BRIDGE_ENV"
+  "BRIDGE_ENV",
+  "BRIDGE_LOCAL_PROVIDER_FREE",
+  "BB_SMOKE_BASE",
+  "BB_SMOKE_CANDIDATES"
 )
 
 # Save caller environment so nothing leaks after exit.
@@ -352,7 +357,24 @@ print(json.dumps({
   }
   Write-Host ("Web child env OK: gemini_present=False hosted_db=False gateway=True candidates_enabled={0}" -f $webCandidatesEnabled)
 
-  $webArgs = if ($SelfTest) {
+  if ($Production) {
+    # Next loads web dotenv files independently of the sanitized process environment.
+    foreach ($file in ".env", ".env.local", ".env.production", ".env.production.local") {
+      if (Test-Path -LiteralPath (Join-Path $webDir $file)) {
+        throw "Isolated -Production requires apps/web without $file."
+      }
+    }
+    # NEXT_PUBLIC candidate flags are compiled into the build.
+    Push-Location -LiteralPath $webDir
+    try {
+      & npm.cmd run build
+      if ($LASTEXITCODE -ne 0) { throw "Next.js production build failed." }
+    } finally {
+      Pop-Location
+    }
+  }
+
+  $webArgs = if ($Production -or $SelfTest) {
     @("run", "start", "--", "--hostname", "127.0.0.1", "--port", "$WebPort")
   } else {
     @("run", "dev", "--", "--hostname", "127.0.0.1", "--port", "$WebPort")

@@ -385,7 +385,7 @@ test("mathematics diagram labels remain readable in a contained mobile scroller"
       sources: { rule: "The derivative is the instantaneous rate of change." },
       blocks: [
         { kind: "fact", text: "Position is measured in metres.", refs: ["rule"] },
-        { kind: "fact", text: "The tangent slope is 6 m/s.", refs: ["rule"] },
+        { kind: "fact", text: "The tangent slope is 6 m/s.", refs: ["rule"], math: String.raw`v(3)=2(3)=+6\,\mathrm{m/s}` },
       ],
       labels: ["Position", "Tangent"],
       visual: {
@@ -418,6 +418,9 @@ test("mathematics diagram labels remain readable in a contained mobile scroller"
     }));
     expect(dimensions.scrollWidth).toBeGreaterThan(dimensions.clientWidth);
     expect(dimensions.imageWidth).toBeGreaterThanOrEqual(520);
+    await expect(page.locator(".katex")).toHaveCount(0);
+    await page.getByRole("button", { name: "Tangent", exact: true }).click();
+    await expect(page.locator(".katex")).toBeVisible();
     await diagram.press("ArrowRight");
     await expect.poll(() => diagram.evaluate(el => el.scrollLeft)).toBeGreaterThan(0);
     await diagram.evaluate(el => el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2);

@@ -995,13 +995,15 @@ export default function OfflineDemo({ restricted }: { restricted: boolean }) {
       </nav>
 
       {busy ? (
-        <Feedback state="loading">
-          {t(
-            "Loading the fixed synthetic fixture…",
-            "स्थिर सिंथेटिक उदाहरण लोड हो रहा है…",
-            "Fixed synthetic fixture load ho raha hai…",
-          )}
-        </Feedback>
+        <div className="min-h-[60vh]">
+          <Feedback state="loading">
+            {t(
+              "Loading the fixed synthetic fixture…",
+              "स्थिर सिंथेटिक उदाहरण लोड हो रहा है…",
+              "Fixed synthetic fixture load ho raha hai…",
+            )}
+          </Feedback>
+        </div>
       ) : error || !data ? (
         <div className="panel space-y-4">
           <Feedback state="error">

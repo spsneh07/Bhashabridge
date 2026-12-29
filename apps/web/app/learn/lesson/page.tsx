@@ -244,7 +244,7 @@ export default function LessonPage() {
   }
   if (!w)
     return (
-      <section className="wrap focusMode check">
+      <section className={busy ? "wrap focusMode studio-loading" : "wrap focusMode check"}>
         {busy ? (
           <PanelSkeleton label="Restoring your workspace…" rows={4} />
         ) : (

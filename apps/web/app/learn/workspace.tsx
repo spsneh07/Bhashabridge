@@ -31,11 +31,13 @@ const tabs = [
 export default function Workspace({
   demo,
   pilot = false,
+  hasMaterial = false,
   candidates,
   providerFreeLocal = false,
 }: {
   demo: boolean;
   pilot?: boolean;
+  hasMaterial?: boolean;
   candidates: { physics: boolean; chemistry: boolean };
   providerFreeLocal?: boolean;
 }) {
@@ -56,7 +58,7 @@ export default function Workspace({
     [error, warn] = useState("");
   const [previous, remember] = useState<Receipt & { upload: boolean }>();
   useEffect(() => {
-    if (pilot) return;
+    if (pilot || !hasMaterial) return;
     let mounted = true;
     fetch("/api/material", {
       cache: "no-store",
@@ -70,7 +72,7 @@ export default function Workspace({
     return () => {
       mounted = false;
     };
-  }, [pilot]);
+  }, [pilot, hasMaterial]);
   function reset() {
     save(undefined);
     warn("");

@@ -17,13 +17,14 @@ for (const width of [1440, 390]) {
     await capture("home");
     await page.getByText("Concept gap", { exact: true }).click();
     await expect(page.locator(".suggest")).toContainText("PersonaClass");
-    await page.getByText("Explore a Demo").click();
+    await page.locator(".hero").getByRole("link", { name: "Start Learning" }).click();
+    await page.getByText("Biology", { exact: true }).click();
     await page.getByText("हिन्दी", { exact: true }).click();
     await capture("workspace");
-    await expect(page.getByRole("radio", { name: "हिन्दी" })).toBeChecked();
+    await expect(page.getByRole("radio", { name: /^हिन्दी/ })).toBeChecked();
     const submit = page.locator("form .solid");
     for (const name of ["Biology", "Mathematics"]) {
-      if (name === "Mathematics") await page.getByText("Mathematics").click();
+      if (name === "Mathematics") await page.getByText("Mathematics", { exact: true }).click();
       const response = page.waitForResponse(
         (r) =>
           r.url().endsWith("/api/material") && r.request().method() === "POST",
@@ -44,7 +45,7 @@ for (const width of [1440, 390]) {
       ).toBeTruthy();
     }
     await page.getByText("Paste text").click();
-    await page.getByText("Hinglish").click();
+    await page.getByText("Hinglish", { exact: true }).click();
     await page.getByLabel("Lesson title").fill("Practice");
     await page.locator("textarea").fill("a".repeat(70));
     await submit.click();

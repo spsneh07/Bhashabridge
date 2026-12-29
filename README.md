@@ -95,6 +95,8 @@ Starts both FastAPI (`127.0.0.1:8001`) and Next.js (`127.0.0.1:3000`) with volat
 .\scripts\start-local.ps1
 ```
 
+For local performance checks, run `.\scripts\start-local.ps1 -Production`. This runs `npm run build` and `npm run start` with the same in-memory API. Stop any other Next.js process using this checkout first. The production launcher checks for web dotenv files because Next.js would load them after the launcher strips credentials. Add `-EnableCandidateSubjects` for the local candidate profile or `-SelfTest` to check setup, recovery and deletion and exit. The separate `-Live` opt-in also works with this build mode.
+
 Open **`http://127.0.0.1:3000/offline-demo`** to explore the full **4-subject × 3-language** synthetic walkthrough (`BridgeCheck → Intervention → BridgeBack → Learning Insights → 3-page BridgeReport PDF`) with **zero API calls and zero database setup**.
 
 - Physics and Chemistry are clearly badged **Offline accepted · Not production-approved**.

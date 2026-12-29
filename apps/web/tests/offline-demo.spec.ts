@@ -225,3 +225,22 @@ test("all four term_only fixtures conceal target vocabulary everywhere until rev
     await expect.poll(async () => body.ariaSnapshot()).not.toMatch(termRe);
   }
 });
+
+test("loading reserves space for the offline stage without moving a visible footer", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 940 });
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/api/offline-demo", async (route) => {
+    await pending;
+    await route.continue();
+  });
+  await page.goto("/offline-demo");
+  try {
+    await expect(page.locator(".offline-demo .loading")).toBeVisible();
+    await expect(page.locator("body > footer")).not.toBeInViewport();
+  } finally {
+    release();
+  }
+  await expect(page.locator(".offline-stage-content")).toBeVisible();
+  await expect(page.locator(".offline-demo .loading")).toHaveCount(0);
+});

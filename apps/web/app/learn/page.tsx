@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import { candidates, providerFreeLocal } from "./flags";
 import Workspace from "./workspace";
 export default async function Learn({
@@ -7,6 +8,7 @@ export default async function Learn({
 }) {
   return (
     <Workspace
+      hasMaterial={(await cookies()).has("bb_material")}
       candidates={candidates}
       providerFreeLocal={providerFreeLocal}
       demo={(await searchParams).demo === "1"}

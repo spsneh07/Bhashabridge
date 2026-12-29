@@ -36,17 +36,29 @@ function answerForCircuit(scen, lang, correct = true) {
   const signed = unknown === "resistance" || rightVal <= 0 ? res : `+${res}`;
   const eq =
     unknown === "current"
-      ? `I = V / R = ${formatNum(v)} / ${formatNum(r)} = ${signed} A`
+      ? `I = V / R = ${formatNum(v)} V / ${formatNum(r)} Ω = ${signed} A`
       : unknown === "voltage"
-        ? `V = I × R = ${formatNum(iVal)} × ${formatNum(r)} = ${signed} V`
-        : `R = V / I = ${formatNum(v)} / ${formatNum(iVal)} = ${res} Ω`;
+        ? `V = I × R = ${formatNum(iVal)} A × ${formatNum(r)} Ω = ${signed} V`
+        : `R = V / I = ${formatNum(v)} V / ${formatNum(iVal)} A = ${res} Ω`;
   if (lang === "hi") {
-    return `स्थिर तापमान पर ओम के नियम से ${eq} है।`;
+    const why =
+      unknown === "resistance"
+        ? "ओमीय प्रतिरोधक का प्रतिरोध हमेशा धनात्मक होता है"
+        : "समानुपाती संबंध और दी गई दिशा/ध्रुवता को धनात्मक मानकर";
+    return `स्थिर तापमान पर वोल्टता और धारा समानुपाती होती हैं; ${why}, ओम के नियम से ${eq} है।`;
   }
   if (lang === "hinglish") {
-    return `Constant temperature par Ohm's law se ${eq} hai.`;
+    const why =
+      unknown === "resistance"
+        ? "ohmic resistor ka resistance hamesha positive hota hai"
+        : "di gayi direction/polarity reference ko positive maan kar";
+    return `Constant temperature par voltage aur current directly proportional hote hain; ${why}, Ohm's law se ${eq} hai.`;
   }
-  return `At constant temperature, Ohm's law gives ${eq}.`;
+  const why =
+    unknown === "resistance"
+      ? "resistance of an ohmic resistor is always positive"
+      : "using the stated reference polarity/direction as positive";
+  return `At constant temperature, voltage and current are directly proportional; ${why}, Ohm's law gives ${eq}.`;
 }
 
 async function lockAnswer(page, text) {

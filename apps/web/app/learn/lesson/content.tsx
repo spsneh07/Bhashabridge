@@ -46,11 +46,9 @@ function Diagram({
   const [step, chooseRaw] = useState(initialLabel);
   const [zoom, enlarge] = useState(false);
   const choose = (next: number | ((prev: number) => number)) => {
-    chooseRaw((prev) => {
-      const value = typeof next === "function" ? next(prev) : next;
-      onLabelChange?.(value);
-      return value;
-    });
+    const value = typeof next === "function" ? next(step) : next;
+    chooseRaw(value);
+    onLabelChange?.(value);
   };
   const { t } = feedback(w.language);
   const v = lesson.visual!;
@@ -158,18 +156,14 @@ export function ProgressiveBlocks({
   const [index, setIndexRaw] = useState(initialStep);
   const [showAll, setShowAllRaw] = useState(initialShowAll);
   const setIndex = (next: number | ((prev: number) => number)) => {
-    setIndexRaw((prev) => {
-      const value = typeof next === "function" ? next(prev) : next;
-      onStepChange?.(value);
-      return value;
-    });
+    const value = typeof next === "function" ? next(index) : next;
+    setIndexRaw(value);
+    onStepChange?.(value);
   };
   const setShowAll = (next: boolean | ((prev: boolean) => boolean)) => {
-    setShowAllRaw((prev) => {
-      const value = typeof next === "function" ? next(prev) : next;
-      onShowAllChange?.(value);
-      return value;
-    });
+    const value = typeof next === "function" ? next(showAll) : next;
+    setShowAllRaw(value);
+    onShowAllChange?.(value);
   };
   const total = blocks.length;
   const visible = showAll ? blocks : [blocks[Math.min(index, total - 1)]];

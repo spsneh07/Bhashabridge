@@ -34,6 +34,26 @@ class GenerationTrace:
     retries: int = 0
     category: str = "none"
     application_recovery: str = "none"
+    input_tokens: int | None = None
+    output_tokens: int | None = None
+    thinking_tokens: int | None = None
+
+    def record_usage(self, usage) -> None:
+        if usage is None:
+            return
+        for attr, field_name in (
+            ("prompt_token_count", "input_tokens"),
+            ("candidates_token_count", "output_tokens"),
+            ("thoughts_token_count", "thinking_tokens"),
+        ):
+            value = getattr(usage, attr, None)
+            if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
+                current = getattr(self, field_name)
+                setattr(self, field_name, (current or 0) + value)
+
+    def format_token_count(self, field_name: str) -> str:
+        value = getattr(self, field_name)
+        return str(value) if value is not None else "unknown"
 
 
 current_trace: ContextVar[GenerationTrace | None] = ContextVar("generation_trace", default=None)
@@ -228,6 +248,7 @@ class Gemini:
             raise Problem(503, "Generation unavailable. Retry later.", code="provider_failure",
                           kind=FailureKind.UNKNOWN) from None
         finally:
+            self.trace.record_usage(usage)
             self.calls.append(dict(provider="google-genai", model=self.model, retries=self.retries - previous,
                                    latency_ms=round((perf_counter()-started)*1000),
                                    tokens=getattr(usage, "total_token_count", None),

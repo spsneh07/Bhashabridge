@@ -156,10 +156,14 @@ async def limit_body(request, call_next):
         if trace.attempts or trace.category != "none":
             logging.getLogger(__name__).warning(
                 "generation_outcome id=%s operation=%s attempts=%d outcome=%s category=%s "
-                "retries=%d status=%d elapsed_ms=%d application_recovery=%s",
+                "retries=%d status=%d elapsed_ms=%d application_recovery=%s "
+                "input_tokens=%s output_tokens=%s thinking_tokens=%s",
                 trace.id, operation, trace.attempts,
                 "success" if 200 <= status < 300 else "failure", trace.category, trace.retries, status,
-                round((perf_counter()-request.state.started)*1000), trace.application_recovery)
+                round((perf_counter()-request.state.started)*1000), trace.application_recovery,
+                trace.format_token_count("input_tokens"),
+                trace.format_token_count("output_tokens"),
+                trace.format_token_count("thinking_tokens"))
 
 
 # PostgreSQL revision checks prevent stale commits, but run after inference.

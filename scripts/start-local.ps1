@@ -23,6 +23,7 @@ param(
   [int]$WebPort = 3000,
   [switch]$Live,
   [string]$GeminiModel = "",
+  [switch]$EnableCandidateSubjects,
   [switch]$SelfTest
 )
 
@@ -151,6 +152,10 @@ $stripVars = @(
   "GOOGLE_API_KEY",
   "GEMINI_MODEL",
   "GOOGLE_GENAI_USE_VERTEXAI",
+  "BRIDGE_ENABLE_OHMS_LAW",
+  "BRIDGE_ENABLE_LIMITING_REACTANT",
+  "NEXT_PUBLIC_BRIDGE_ENABLE_OHMS_LAW",
+  "NEXT_PUBLIC_BRIDGE_ENABLE_LIMITING_REACTANT",
   "API_BASE_URL",
   "BRIDGE_ENV"
 )
@@ -261,11 +266,20 @@ try {
     }
   }
 
+  # Inject backend candidate subject flags ONLY for the API child process when explicitly opted in.
+  if ($EnableCandidateSubjects) {
+    $env:BRIDGE_ENABLE_OHMS_LAW = "1"
+    $env:BRIDGE_ENABLE_LIMITING_REACTANT = "1"
+  }
+
   # Sanitized child-env check using the exact Python runtime and API environment (never prints secret values).
   $diagJson = @'
 import json, os
 key_name = "GEMINI_API_KEY" if os.getenv("GEMINI_API_KEY") else ("GOOGLE_API_KEY" if os.getenv("GOOGLE_API_KEY") else None)
 key_val = os.getenv(key_name) if key_name else ""
+phys = os.getenv("BRIDGE_ENABLE_OHMS_LAW") == "1"
+chem = os.getenv("BRIDGE_ENABLE_LIMITING_REACTANT") == "1"
+web_leak = any(bool(os.getenv(k)) for k in ("NEXT_PUBLIC_BRIDGE_ENABLE_OHMS_LAW", "NEXT_PUBLIC_BRIDGE_ENABLE_LIMITING_REACTANT"))
 print(json.dumps({
     "bridge_env": os.getenv("BRIDGE_ENV"),
     "gateway_token_present": bool(os.getenv("BRIDGE_GATEWAY_TOKEN")),
@@ -274,6 +288,9 @@ print(json.dumps({
     "api_key_len": len(key_val),
     "gemini_model": os.getenv("GEMINI_MODEL") or "(default)",
     "hosted_db_present": any(bool(os.getenv(k)) for k in ("SUPABASE_DB_URL", "DATABASE_URL", "BRIDGE_RUNTIME_DB_URL", "BRIDGE_MIGRATION_DB_URL")),
+    "candidates_enabled": phys and chem,
+    "candidates_partial": phys != chem,
+    "web_candidate_leak": web_leak,
 }))
 '@ | & $pythonExe -
   if ($LASTEXITCODE -ne 0) {
@@ -292,10 +309,13 @@ print(json.dumps({
   if (-not $Live -and $diag.api_key_present) {
     throw "Refusing to start: Gemini API key leaked into provider-free API child environment."
   }
+  if ($diag.candidates_partial -or $diag.web_candidate_leak -or ($diag.candidates_enabled -ne [bool]$EnableCandidateSubjects)) {
+    throw "Refusing to start: candidate subject flag mismatch in API child environment."
+  }
   $diagKeyVar = if ($diag.api_key_var) { $diag.api_key_var } else { "none" }
-  Write-Host ("API child env OK: bridge_env={0} gateway={1} key_present={2} key_var={3} key_len={4} model={5} hosted_db={6}" -f `
+  Write-Host ("API child env OK: bridge_env={0} gateway={1} key_present={2} key_var={3} key_len={4} model={5} hosted_db={6} candidates_enabled={7}" -f `
     $diag.bridge_env, $diag.gateway_token_present, $diag.api_key_present, `
-    $diagKeyVar, $diag.api_key_len, $diag.gemini_model, $diag.hosted_db_present)
+    $diagKeyVar, $diag.api_key_len, $diag.gemini_model, $diag.hosted_db_present, $diag.candidates_enabled)
 
   $apiProc = Start-Process -FilePath $pythonExe `
     -ArgumentList "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "$ApiPort" `
@@ -303,22 +323,34 @@ print(json.dumps({
     -PassThru `
     -NoNewWindow
 
-  # Strip Gemini credentials immediately so the web child never inherits them.
-  Remove-Item Env:GEMINI_API_KEY, Env:GOOGLE_API_KEY, Env:GEMINI_MODEL, Env:GOOGLE_GENAI_USE_VERTEXAI -ErrorAction SilentlyContinue
+  # Strip Gemini credentials and backend candidate flags immediately so the web child never inherits them.
+  Remove-Item Env:GEMINI_API_KEY, Env:GOOGLE_API_KEY, Env:GEMINI_MODEL, Env:GOOGLE_GENAI_USE_VERTEXAI, Env:BRIDGE_ENABLE_OHMS_LAW, Env:BRIDGE_ENABLE_LIMITING_REACTANT -ErrorAction SilentlyContinue
   $liveKey = $null
   if ($Live) {
     Remove-Item Env:BRIDGE_LOCAL_PROVIDER_FREE -ErrorAction SilentlyContinue
   } else {
     $env:BRIDGE_LOCAL_PROVIDER_FREE = "1"
   }
+  if ($EnableCandidateSubjects) {
+    $env:NEXT_PUBLIC_BRIDGE_ENABLE_OHMS_LAW = "1"
+    $env:NEXT_PUBLIC_BRIDGE_ENABLE_LIMITING_REACTANT = "1"
+  } else {
+    Remove-Item Env:NEXT_PUBLIC_BRIDGE_ENABLE_OHMS_LAW, Env:NEXT_PUBLIC_BRIDGE_ENABLE_LIMITING_REACTANT -ErrorAction SilentlyContinue
+  }
 
-  # Verify web child env has zero Gemini or hosted DB credentials.
-  $webEnvLeaks = @("GEMINI_API_KEY", "GOOGLE_API_KEY", "GEMINI_MODEL", "SUPABASE_DB_URL", "DATABASE_URL", "BRIDGE_RUNTIME_DB_URL") |
+  # Verify web child env has zero Gemini, hosted DB, or backend candidate credentials.
+  $webEnvLeaks = @("GEMINI_API_KEY", "GOOGLE_API_KEY", "GEMINI_MODEL", "SUPABASE_DB_URL", "DATABASE_URL", "BRIDGE_RUNTIME_DB_URL", "BRIDGE_ENABLE_OHMS_LAW", "BRIDGE_ENABLE_LIMITING_REACTANT") |
     Where-Object { [bool](Get-Item -Path "Env:$_" -ErrorAction SilentlyContinue) }
   if ($webEnvLeaks) {
     throw "Refusing to start web child: leaked env vars $($webEnvLeaks -join ', ')"
   }
-  Write-Host "Web child env OK: gemini_present=False hosted_db=False gateway=True"
+  $webPhys = (Get-Item -Path "Env:NEXT_PUBLIC_BRIDGE_ENABLE_OHMS_LAW" -ErrorAction SilentlyContinue).Value -eq "1"
+  $webChem = (Get-Item -Path "Env:NEXT_PUBLIC_BRIDGE_ENABLE_LIMITING_REACTANT" -ErrorAction SilentlyContinue).Value -eq "1"
+  $webCandidatesEnabled = $webPhys -and $webChem
+  if (($webPhys -ne $webChem) -or ($webCandidatesEnabled -ne [bool]$EnableCandidateSubjects)) {
+    throw "Refusing to start web child: candidate subject flag mismatch."
+  }
+  Write-Host ("Web child env OK: gemini_present=False hosted_db=False gateway=True candidates_enabled={0}" -f $webCandidatesEnabled)
 
   $webArgs = if ($SelfTest) {
     @("run", "start", "--", "--hostname", "127.0.0.1", "--port", "$WebPort")
@@ -365,36 +397,60 @@ print(json.dumps({
   # Verify authenticated frontend -> API connectivity without calling Gemini or printing tokens.
   $smokeScript = @'
 const base = process.env.BB_SMOKE_BASE;
+const candidatesEnabled = process.env.BB_SMOKE_CANDIDATES === "1";
+async function checkSubject(label, kind) {
+  const form = new FormData();
+  form.set("kind", kind);
+  form.set("language", "en");
+  const post = await fetch(`${base}/api/material`, {
+    method: "POST",
+    headers: { Origin: base },
+    body: form,
+  });
+  if (!post.ok) {
+    throw new Error(`${label} POST /api/material failed: ${post.status}`);
+  }
+  const setupId = post.headers.get("x-setup-id") || "";
+  const cookies = post.headers.getSetCookie().map(c => c.split(";")[0]).join("; ");
+  if (!cookies.includes("bb_material=")) {
+    throw new Error(`${label} missing bb_material cookie`);
+  }
+  const get = await fetch(`${base}/api/material`, { headers: { Cookie: cookies } });
+  if (!get.ok) {
+    throw new Error(`${label} recovery GET /api/material failed: ${get.status}`);
+  }
+  const del = await fetch(`${base}/api/material`, {
+    method: "DELETE",
+    headers: { Origin: base, Cookie: cookies, "X-Setup-Id": setupId },
+  });
+  if (!del.ok) {
+    throw new Error(`${label} cleanup DELETE /api/material failed: ${del.status}`);
+  }
+  console.log(`CHECK OK: ${label} setup (200), recovery (200), cleanup (200)`);
+}
 async function run() {
   for (const [label, kind] of [["Biology", "biology"], ["Mathematics", "math"]]) {
-    const form = new FormData();
-    form.set("kind", kind);
-    form.set("language", "en");
-    const post = await fetch(`${base}/api/material`, {
-      method: "POST",
-      headers: { Origin: base },
-      body: form,
-    });
-    if (!post.ok) {
-      throw new Error(`${label} POST /api/material failed: ${post.status}`);
+    await checkSubject(label, kind);
+  }
+  if (candidatesEnabled) {
+    for (const [label, kind] of [["Physics", "physics"], ["Chemistry", "chemistry"]]) {
+      await checkSubject(label, kind);
     }
-    const setupId = post.headers.get("x-setup-id") || "";
-    const cookies = post.headers.getSetCookie().map(c => c.split(";")[0]).join("; ");
-    if (!cookies.includes("bb_material=")) {
-      throw new Error(`${label} missing bb_material cookie`);
+  } else {
+    for (const [label, kind] of [["Physics", "physics"], ["Chemistry", "chemistry"]]) {
+      const form = new FormData();
+      form.set("kind", kind);
+      form.set("language", "en");
+      const post = await fetch(`${base}/api/material`, {
+        method: "POST",
+        headers: { Origin: base },
+        body: form,
+      });
+      if (post.status !== 422) {
+        throw new Error(`Expected ${label} POST /api/material to return 422 when disabled, got ${post.status}`);
+      }
+      console.log(`CHECK OK: ${label} disabled by default (422)`);
     }
-    const get = await fetch(`${base}/api/material`, { headers: { Cookie: cookies } });
-    if (!get.ok) {
-      throw new Error(`${label} recovery GET /api/material failed: ${get.status}`);
-    }
-    const del = await fetch(`${base}/api/material`, {
-      method: "DELETE",
-      headers: { Origin: base, Cookie: cookies, "X-Setup-Id": setupId },
-    });
-    if (!del.ok) {
-      throw new Error(`${label} cleanup DELETE /api/material failed: ${del.status}`);
-    }
-    console.log(`CHECK OK: ${label} setup (200), recovery (200), cleanup (200)`);
   }
 }
 run().catch(err => {
@@ -403,11 +459,12 @@ run().catch(err => {
 });
 '@
   $env:BB_SMOKE_BASE = "http://127.0.0.1:$WebPort"
+  $env:BB_SMOKE_CANDIDATES = if ($EnableCandidateSubjects) { "1" } else { "0" }
   $smokeScript | node --input-type=module
   if ($LASTEXITCODE -ne 0) {
     throw "Authenticated frontend connectivity check failed."
   }
-  Remove-Item Env:BB_SMOKE_BASE -ErrorAction SilentlyContinue
+  Remove-Item Env:BB_SMOKE_BASE, Env:BB_SMOKE_CANDIDATES -ErrorAction SilentlyContinue
 
   # Confirm direct unauthenticated API access remains blocked (403 Private API)
   $directStatus = $null
@@ -445,7 +502,7 @@ run().catch(err => {
   if ($webProc.HasExited) { throw "Web process stopped unexpectedly (code $($webProc.ExitCode))." }
 } finally {
   $liveKey = $null
-  Remove-Item Env:BB_SMOKE_BASE -ErrorAction SilentlyContinue
+  Remove-Item Env:BB_SMOKE_BASE, Env:BB_SMOKE_CANDIDATES -ErrorAction SilentlyContinue
   if ($webProc -and -not $webProc.HasExited) {
     taskkill /PID $webProc.Id /T /F | Out-Null
     Write-Host "Stopped owned web process (PID $($webProc.Id))."

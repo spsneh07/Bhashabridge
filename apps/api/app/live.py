@@ -21,8 +21,8 @@ from pydantic import ValidationError
 from .materials import FailureKind, Problem
 
 
-REQUEST_SECONDS = 20
-OPERATION_SECONDS = 65
+REQUEST_SECONDS = 25
+OPERATION_SECONDS = 75
 log = logging.getLogger(__name__)
 
 

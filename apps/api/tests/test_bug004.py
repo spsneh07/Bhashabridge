@@ -1,6 +1,7 @@
 """Offline provider boundaries and revision-safe recovery. No network or real session."""
 import asyncio
 import json
+from pathlib import Path
 from threading import Event
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -94,7 +95,7 @@ def test_read_timeout_after_20250_ms(monkeypatch, status):
 ])
 def test_short_budget_refuses_retry_and_late_result(monkeypatch, caplog, error, kind):
     ai = provider(error, "unexpected")
-    clock = [ai.started + 45]
+    clock = [ai.started + live.OPERATION_SECONDS - live.REQUEST_SECONDS]
     monkeypatch.setattr(live, "perf_counter", lambda: clock[0])
     monkeypatch.setattr(live, "sleep", lambda _: pytest.fail("no delay"))
     with pytest.raises(Problem) as err:
@@ -104,7 +105,7 @@ def test_short_budget_refuses_retry_and_late_result(monkeypatch, caplog, error, 
     assert ai.retries == 0 and ai.trace.attempts == 1
 
     def slow(**kwargs):
-        clock[0] += 21
+        clock[0] += live.REQUEST_SECONDS + 1
         return "late"
 
     ai.client.models.generate_content.side_effect = slow
@@ -113,19 +114,56 @@ def test_short_budget_refuses_retry_and_late_result(monkeypatch, caplog, error, 
     assert err.value.kind == FailureKind.DEADLINE
 
 
+def test_generation_deadline_order():
+    root = Path(__file__).resolve().parents[3]
+    web = root / "apps/web/app"
+    assert live.REQUEST_SECONDS == 25 and live.OPERATION_SECONDS == 75
+    assert "AbortSignal.timeout(95000)" in (web / "api/gateway.ts").read_text(encoding="utf-8")
+    assert "timeout = 105000" in (root / "scripts/qa_browser.mjs").read_text(encoding="utf-8")
+    assert "command ? 125000" in (web / "learn/check/request.ts").read_text(encoding="utf-8")
+    assert "data ? 115000" in (web / "learn/lesson/page.tsx").read_text(encoding="utf-8")
+
+
+def test_axes_share_deadline_after_read_retry(monkeypatch):
+    ai = provider()
+    clock = [ai.started]
+    monkeypatch.setattr(live, "perf_counter", lambda: clock[0])
+    monkeypatch.setattr(live, "uniform", lambda *_: 0)
+    monkeypatch.setattr(live, "sleep", lambda delay: clock.__setitem__(0, clock[0] + delay))
+
+    def request():
+        if ai.trace.attempts == 2:
+            clock[0] += 24
+            return "recovered"
+        clock[0] += 25
+        raise httpx.ReadTimeout("mock")
+
+    ai.client.models.generate_content.side_effect = request
+    ai.axis = "application"
+    assert ai.generate(ai.client) == "recovered"
+    ai.axis = "terminology"
+    with pytest.raises(httpx.ReadTimeout):
+        ai.generate(ai.client)
+    assert ai.remaining() == pytest.approx(0.5)
+    assert (ai.trace.attempts, ai.trace.retries) == (3, 1)
+
+
 @pytest.mark.parametrize("transient", [False, True])
 def test_async_sdk_with_mock_transport(monkeypatch, caplog, transient):
     # Exercise the real SDK request adapter, including its HTTP status hook.
     factory = live.genai.Client
+    clock = [0.0]
+    monkeypatch.setattr(live, "perf_counter", lambda: clock[0])
     monkeypatch.setattr(live, "sleep", lambda delay: None)
     monkeypatch.setenv("GEMINI_API_KEY", "private-placeholder")
     calls = []
 
     async def respond(request):
         calls.append(request.method)
-        assert request.extensions["timeout"]["read"] == 20
+        assert request.extensions["timeout"]["read"] == 25
         if transient and len(calls) == 1:
             return httpx.Response(503, json={"error": {"code": 503, "message": "private-error"}})
+        clock[0] += 22
         body = dict(source_key="S1", relevant=True, supports_rule=True,
                     student_answer_span="private-term", status="incorrect")
         return httpx.Response(200, json={"candidates": [{"content": {

@@ -138,6 +138,7 @@ def test_sdk_boundary(launcher, monkeypatch, fault):
 
     async def handle(self, request):
         calls.append(request.url.path.split(":")[-1])
+        assert request.extensions["timeout"]["read"] == live.REQUEST_SECONDS
         body = json.loads(request.content)
         if calls[-1] == "countTokens":
             if fault == "count_timeout":

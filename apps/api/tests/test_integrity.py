@@ -167,7 +167,7 @@ def test_connect_backoff(monkeypatch):
 def test_deadline_prevents_another_inference(monkeypatch):
     c = client("unexpected")
     ai = Gemini(c)
-    monkeypatch.setattr(live, "perf_counter", lambda: ai.started + 66)
+    monkeypatch.setattr(live, "perf_counter", lambda: ai.started + live.OPERATION_SECONDS)
     with pytest.raises(Problem) as error:
         ai.generate(c)
     assert error.value.status == 503

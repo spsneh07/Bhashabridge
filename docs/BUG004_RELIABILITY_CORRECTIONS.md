@@ -22,16 +22,16 @@ generation_outcome id=000000000000000000000001 operation=bridgecheck attempts=2 
 
 An attempt describes the SDK invocation, including local preparation and cleanup. It cannot establish that the remote service received, completed or billed a request. The final outcome includes the API transaction and validation. A successful HTTP exchange can still produce invalid structured output, a schema error, unsupported semantics or invalid evidence. Existing validation errors retain their specific internal categories. Transport telemetry distinguishes connection and read timeouts, network failures, gateway failures, service availability, rate limits, configuration and unknown failures. The gateway continues forwarding only safe learner categories.
 
-## Deadline and retries
+## Deadline and retries through Phase 6R.2B
 
 | Boundary | Previously | Corrected behavior |
 | --- | --- | --- |
-| SDK request | 20 s transport timeout, one SDK attempt | Same values. Production uses the SDK async client in the synchronous route worker |
-| Generation operation | 65 s checked before dispatch | Shared monotonic budget across calls and backoff. Await the SDK coroutine under the remaining deadline, cancel cooperatively and reject late results |
-| Application retries | Up to two across the operation | Same cap. Admit a retry only with room for delay and a full 20 s request. Recheck after waiting |
+| SDK request | 20 s transport timeout, one SDK attempt | 25 s transport timeout, one SDK attempt. QA token counting uses the same timeout |
+| Generation operation | 65 s checked before dispatch | 75 s shared across axes, calls and backoff. Await the SDK coroutine under the remaining deadline, cancel cooperatively and reject late results |
+| Application retries | Up to two across the operation | Same cap. Admit a retry only with room for delay and a full 25 s request. Recheck after waiting |
 | Next.js and browser | 95 s per gateway fetch, 125 s BridgeCheck and 115 s BridgeBack POST | Unchanged. Browser GET limits remain 15 s and 20 s respectively |
 
-Connection errors, connection timeouts and HTTP 500/502/503/504 remain eligible. A 429 requires Retry-After. Invalid guidance or a delay above five seconds stops retries. Otherwise wait the larger of provider guidance and 0.5/1 s exponential delay, plus up to 250 ms jitter. No automatic replay after read timeout, invalid model output or authentication failure. A retry can be declined even when a short call might have succeeded. This bounds amplification and avoids spending the last seconds on a speculative retry. Independent subsequent dimensions use the remaining budget. No timeout increase or model change.
+Connection errors, connection timeouts, eligible generation read timeouts and HTTP 500/502/503/504 can retry. A 429 requires Retry-After. Invalid guidance or a delay above five seconds stops retries. Otherwise wait the larger of provider guidance and 0.5/1 s exponential delay, plus up to 250 ms jitter. Invalid model output and authentication failures stop immediately. Subsequent dimensions use the remaining budget. QA retains every reservation, stops after two consecutive transients and limits each operation to the remaining journey time. Its 105 s browser wait exceeds the gateway fetch limit by 10 s.
 
 Cancellation bounds the local asynchronous generation wait. Client construction, OS scheduling, cooperative cleanup, database access and gateway follow-up calls can add wall time. No worker is detached to finish inference in the background. Remote cancellation is not guaranteed. The production adapter uses Python 3.11+ asyncio.timeout and was tested with Python 3.12. Injected synchronous test clients have pre/post deadline checks.
 

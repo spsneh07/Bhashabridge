@@ -775,3 +775,7 @@ Owner scripts 01 through 05 passed. After initial manual loading of br_netfilter
 ## 29 December 2026 | Phase 6R.2A
 
 R-01 recovered a mocked Gemini read timeout at 20,250 ms within the unchanged 20 s request and 65 s operation limits. QA retains each reservation because upstream completion is unknown and stops after two consecutive transients. Targeted offline retry, cancellation, locked-answer recovery and QA accounting checks passed (244 tests). Proceed to R-02. Live reliability and actual provider charges remain unverified.
+
+## 29 December 2026 | Phase 6R.2B
+
+R-02 raises Gemini transport and shared operation limits to 25 s and 75 s. The 95 s gateway and 105 s QA wait remain unchanged. All 246 affected offline tests passed, including simulated 22 s success, cross-axis exhaustion and cancellation. Three full 25 s waits plus backoff cannot fit. Remote completion and live latency remain unverified. Proceed to R-03.

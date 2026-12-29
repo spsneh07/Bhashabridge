@@ -56,11 +56,15 @@ CASES = {
 }
 
 
-def plan():
-    return {key: dict(asdict(case), seconds=240 if key == "A1" else 480,
+CUSTOM = Case("synthetic-osmosis", "osmosis", "en", 4, 6)
+
+
+def plan(custom_material=False):
+    cases = {"CUSTOM": CUSTOM} if custom_material else CASES
+    return {key: dict(asdict(case), seconds=240 if key in ("A1", "CUSTOM") else 480,
                       max_count_requests=case.cap, max_input=INPUT, max_output=OUTPUT,
                       reserve_nusd=case.cap * case.reservation)
-            for key, case in CASES.items()}
+            for key, case in cases.items()}
 
 
 class StopRun(Exception):
@@ -68,15 +72,17 @@ class StopRun(Exception):
 
 
 class Run:
-    def __init__(self, root, key):
+    def __init__(self, root, key, *, custom_material=False):
+        if key not in plan(custom_material):
+            raise StopRun("case_not_authorized")
         self.lock = Lock()
-        self.key, self.case = key, CASES[key]
+        self.key, self.case = key, CUSTOM if custom_material else CASES[key]
         self.id = uuid4().hex
         self.folder = root / self.id
         self.folder.mkdir(parents=True, exist_ok=False)
         self.log = self.folder / "events.jsonl"
         self.log.touch(exist_ok=False)
-        self.deadline = monotonic() + plan()[key]["seconds"]
+        self.deadline = monotonic() + plan(custom_material)[key]["seconds"]
         self.remaining = self.case.cap * self.case.reservation
         self.events = []
         self.reservations = []
@@ -177,7 +183,7 @@ class Run:
         pending = None
         for call in calls:
             op, axis, schema = call["operation"], call["axis"], call["schema"]
-            if self.key in ("A1", "B1") or op in ("bridgecheck", "bridgeback"):
+            if self.key in ("A1", "B1", "CUSTOM") or op in ("bridgecheck", "bridgeback"):
                 # Each supported stage uses one Gemini instance for the entire request trace.
                 trace, _, ordinal = call["call_id"].partition(":")
                 retries[op] = retries.get(op, 0) + call["retries"]
@@ -206,7 +212,7 @@ class Run:
                 pending = (op, axis)
         self.require(pending is None)
 
-    def accept(self, run_id, count, scores, calls):
+    def accept(self, run_id, count, scores, calls, *, document=None):
         with self.lock:
             self.require(run_id == self.id and self.case.expected <= count == self.count
                          and count == len(self.events) and count <= self.case.cap)
@@ -215,21 +221,25 @@ class Run:
             self.reconcile(calls)
             self.reconcile_lifecycle(calls)
             good = [(c["operation"], c["axis"]) for c in calls]
-            baseline = ({"A1": (2, 0), "C1": (2, 0), "C4": (2, 0),
+            custom = self.key == "CUSTOM"
+            self.require(custom == (document is not None))
+            baseline = ({"CUSTOM": (2, 0), "A1": (2, 0), "C1": (2, 0), "C4": (2, 0),
                          "C2": (0, 2), "C5": (0, 2)}.get(self.key, (0, 0)))
             outcome = {(2, 0): "LIKELY_LANGUAGE_GAP", (0, 2): "POSSIBLE_CONCEPT_GAP",
                        (0, 0): "POSSIBLE_MIXED_GAP"}[baseline]
             expected = [(*baseline, outcome)]
             phases = ["bridgecheck"]
-            if self.key != "A1":
+            if self.key != "A1" and not custom:
                 phases.append("bridgeback")
                 expected.append((2, 2, "UNDERSTANDING_DEMONSTRATED"))
             self.require(scores == expected and len(good) >= self.case.expected)
             axes = [(op, axis) for op, axis in good if axis != "none"]
             self.require([pair for i, pair in enumerate(axes) if i == 0 or pair != axes[i-1]] ==
                          [(op, axis) for op in phases for axis in ("application", "terminology")])
-            generation = 1 if self.case.language == "en" else 3
             gen_schemas = ("Review",) if self.case.language == "en" else ("Review", "Translation", "Review")
+            if custom:
+                gen_schemas = ("SelectedPair", "Review")
+            generation = len(gen_schemas)
             stages = [(e["operation"], e["axis"], e.get("schema")) for e in calls]
             expected_stages = []
             for phase in phases:
@@ -242,13 +252,18 @@ class Run:
             self.require([stage for stage in stages if stage[2] != "SpanRepair"] == expected_stages)
             self.require(good[:generation] == [("questions", "none")] * generation
                          and good[-1] == axes[-1])
-            if self.key != "A1":
+            if "bridgeback" in phases:
                 self.require(good.count(("other", "none")) >= generation)
                 if baseline[0] == 0:
                     self.require(("lesson", "none") in good)
             self.closed = True
             result = dict(run_id=self.id, case=self.key, model=self.case.model, count=count,
                           scores=scores, source="live", status="PASS")
+            if custom:
+                result.update(construction="SelectedPair", origin=document.origin,
+                              document_id=document.id, excerpt_id=document.pages[0].excerpt_id,
+                              pages=len(document.pages), synthetic=True, intervention="term_only",
+                              transfer="unsupported", reserved_nusd=count * self.case.reservation)
             with (self.folder / "acceptance.json").open("x", encoding="utf-8") as out:
                 json.dump(result, out)
             return result

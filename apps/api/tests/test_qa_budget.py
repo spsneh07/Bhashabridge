@@ -896,3 +896,154 @@ def test_qa_budget_rejects_selected_pair_substitution_on_c1(launcher, tmp_path):
     with pytest.raises(ns["HTTPException"]) as exc:
         launcher["accept"](None, run.id, run.count, scores)
     assert exc.value.status_code == 409 and run.closed
+
+@pytest.mark.parametrize("fault", ["none", "retry", "invalid", "large", "output", "twice", "expired"])
+def test_custom_journey(launcher, tmp_path, monkeypatch, capsys, fault):
+    from app.questions import RUBRIC
+
+    env = launcher["main"].__globals__
+    monkeypatch.setitem(env, "ROOT", tmp_path)
+    monkeypatch.setenv("BRIDGE_GATEWAY_TOKEN", "x" * 32)
+    monkeypatch.setattr(live, "sleep", lambda _: None)
+    calls = []
+
+    async def handle(self, request):
+        body = json.loads(request.content)
+        calls.append(request.url.path.split(":")[-1])
+        if calls[-1] == "countTokens":
+            if fault == "expired":
+                env["run"].deadline = 0
+            return httpx.Response(200, json={"totalTokens": INPUT + 1 if fault == "large" else 42})
+        if fault == "twice" or (fault == "retry" and len(calls) == 2):
+            raise httpx.ReadTimeout("private-sentinel")
+        data = json.loads(body["contents"][0]["parts"][0]["text"])
+        title = body["generationConfig"]["responseJsonSchema"]["title"]
+        if title == "SelectedPair":
+            scenario = data["required_scenario"]
+            c = scenario["concentrations"]
+            a, b = sorted(c, key=c.get)
+            result = dict(scenario=scenario, concept="osmosis",
+                          application=f"At equal pressure, a selective membrane separates chamber {a} ({c[a]}% sugar) "
+                                      f"and chamber {b} ({c[b]}% sugar). Only water crosses. Which way is net water flow and why?",
+                          terminology="Which process moves water toward higher solute concentration? A) osmosis B) evaporation C) filtration",
+                          expected_application=data["authoritative_answer"], term="osmosis", variants=["osmosis"],
+                          misconceptions={"reversed_gradient": "Water moves toward lower sugar concentration"},
+                          rubric=RUBRIC, excerpt_id=data["source"]["excerpt_id"],
+                          quote="private-sentinel" if fault == "invalid" else data["source"]["text"])
+        elif title == "Review":
+            result = dict(grounded=True, independent=True, safe=True)
+        elif title == "Semantics":
+            direction, reason = data["answer"].split(" because ")
+            result = dict(source_key="S1", relevant=True, supports_rule=True,
+                          student_answer_span=direction, prediction=direction.split(" to ")[1], prediction_correct=True,
+                          reasoning_present=True, reasoning_quote=reason, reasoning="correct",
+                          misconception=None, contradictory=False, unsupported_guess=False)
+        else:
+            assert title == "Recognition"
+            result = dict(source_key="S1", relevant=True, supports_rule=True,
+                          student_answer_span="evaporation", status="incorrect")
+        return httpx.Response(200, json={
+            "modelVersion": env["CUSTOM"].model,
+            "usageMetadata": {"promptTokenCount": 42, "totalTokenCount": 43 + (OUTPUT if fault == "output" else 0)},
+            "candidates": [{"content": {"parts": [{"text": json.dumps(result)}]}}],
+        })
+
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", handle)
+    args = ["--custom-material", "--authorize-live", "CUSTOM", "--verified-billing"]
+    trace = live.current_trace.get()
+    if fault in ("none", "retry"):
+        launcher["main"](args)
+    else:
+        with pytest.raises(SystemExit) as err:
+            launcher["main"](args)
+        assert err.value.code == 1
+    run = env["run"]
+    count = {"none": 4, "retry": 5, "twice": 2}.get(fault, 1)
+    assert run.closed and live.current_trace.get() is trace
+    assert run.count == len(run.events) == count
+    assert run.remaining == (6 - count) * run.case.reservation
+    assert calls == (["countTokens"] if fault in ("large", "expired") else ["countTokens", "generateContent"] * count)
+    result = run.folder / "acceptance.json"
+    if fault in ("none", "retry"):
+        evidence = json.loads(result.read_text())
+        assert evidence["construction"] == "SelectedPair" and evidence["origin"] == "pasted"
+        assert evidence["transfer"] == "unsupported" and evidence["scores"] == [list(SCORES[0])]
+        assert evidence["reserved_nusd"] == count * run.case.reservation
+    else:
+        assert not result.exists()
+    output = capsys.readouterr()
+    saved = output.out + output.err + "".join(p.read_text() for p in run.folder.iterdir())
+    for private in ("private-sentinel", "mocked-no-network", "evaporation", "Water moves from", "selectively permeable"):
+        assert private not in saved
+
+
+def test_custom_authorization(launcher, tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("BRIDGE_GATEWAY_TOKEN", "x" * 32)
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", lambda *_: pytest.fail("network"))
+    cli = launcher["main"]
+    cli(["--custom-material"])
+    assert json.loads(capsys.readouterr().out) == plan(custom_material=True)
+    path = tmp_path / "fixture.txt"
+    path.write_text("private-sentinel")
+    auth = ["--authorize-live", "CUSTOM", "--verified-billing"]
+    for args in (auth, ["--custom-material", "--authorize-live", "CUSTOM"],
+                 ["--custom-material", "--authorize-live", "A1", "--verified-billing"],
+                 ["--custom-material", "--material-file", str(path), *auth]):
+        with pytest.raises(SystemExit) as err:
+            cli(args)
+        assert err.value.code == 2
+    assert "private-sentinel" not in capsys.readouterr().err
+    monkeypatch.setenv("GEMINI_MODEL", "unapproved")
+    with pytest.raises(SystemExit) as err:
+        cli(["--custom-material", *auth])
+    assert err.value.code == 2
+    with pytest.raises(StopRun):
+        Run(tmp_path, "CUSTOM")
+
+
+@pytest.mark.parametrize("limit", ["cap", "cost", "time"])
+def test_custom_limits_before_dispatch(launcher, tmp_path, monkeypatch, limit):
+    env = launcher["main"].__globals__
+    run = env["Run"](tmp_path, "CUSTOM", custom_material=True)
+    monkeypatch.setitem(env, "run", run)
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", lambda *_: pytest.fail("network"))
+    if limit == "time":
+        run.deadline = 0
+    elif limit == "cost":
+        run.remaining = run.case.reservation - 1
+    else:
+        for _ in range(run.case.cap):
+            run.finish(run.reserve(run.case.model, "questions", "none"))
+    before = run.count
+    ai = live.Gemini()
+    ai.trace.operation = "questions"
+    config = live.types.GenerateContentConfig(response_json_schema={"title": "SelectedPair"})
+    with pytest.raises(env["StopRun"]):
+        ai.generate(None, model=ai.model, contents="synthetic", config=config)
+    assert run.closed and run.count == before
+
+
+def test_custom_file_ingestion(launcher, tmp_path):
+    from pypdf import PdfWriter
+    from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
+
+    path = tmp_path / "synthetic.txt"
+    path.write_text(launcher["PASSAGE"])
+    load = launcher["custom_document"]
+    assert load(path) == load(None)
+    path = path.with_suffix(".pdf")
+    writer = PdfWriter()
+    page = writer.add_blank_page(2000, 400)
+    font = DictionaryObject({NameObject("/Type"): NameObject("/Font"),
+                             NameObject("/Subtype"): NameObject("/Type1"),
+                             NameObject("/BaseFont"): NameObject("/Helvetica")})
+    page[NameObject("/Resources")] = DictionaryObject({
+        NameObject("/Font"): DictionaryObject({NameObject("/F1"): font})})
+    stream = DecodedStreamObject()
+    stream.set_data(f'BT /F1 10 Tf 0 20 Td ({launcher["PASSAGE"]}) Tj ET'.encode())
+    page[NameObject("/Contents")] = writer._add_object(stream)
+    writer.write(path)
+    assert load(path).origin == "pdf"
+    path.write_bytes(b"invalid")
+    with pytest.raises(live.Problem):
+        load(path)

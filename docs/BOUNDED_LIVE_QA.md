@@ -14,6 +14,32 @@ full synthetic journeys (21 mock calls). The live control A1 stops after BridgeC
 For offline Chromium use `scripts/mock_qa_api.py` with the same loopback setup below
 and omit the browser live arguments. Mock summaries carry `MOCK_PASS` or `FAIL`.
 
+## R-03 custom material
+
+Run `python scripts/instrumented_live_api.py --custom-material` for an offline plan.
+The separate CUSTOM case uses an original synthetic English passage on osmosis.
+The launcher calls the existing paste ingestion function by default. Optional
+`--material-file PATH` accepts only a UTF-8 text file or single-page PDF whose
+extracted words match the launcher's PASSAGE exactly. Never use learner files.
+The deterministic case matrix excludes CUSTOM.
+
+Only after explicit approval and the billing checks below, add both
+`--authorize-live CUSTOM --verified-billing` to the custom command. Use the existing
+local memory environment, private gateway token and credential. Leave GEMINI_MODEL
+unset or set it to gemini-3.1-flash-lite. This one-shot run opens no HTTP listener.
+It allows one validated SelectedPair construction, independent Review, Semantics
+and Recognition. Expected scores are 2 and 0 with a term-only recommendation.
+The product excludes custom sources from lessons and transfer. Acceptance checks
+that restriction and cannot certify a completed BridgeBack journey.
+
+Allow at most six generation attempts and six countTokens checks within 240 seconds.
+Each attempt reserves 8,192 input and 2,048 output tokens including thinking.
+The ceiling is 30,720,000 nanodollars at repository rates. Failed preflights,
+retries and unknown upstream completions retain their reservations. The 25 s
+transport timeout, 75 s shared operation deadline and two-transient stop apply.
+Only sanitized events and successful acceptance metadata go to
+`.runtime/qa/<run-id>/`. An ABORT exits nonzero and grants no new allowance.
+
 ## One case per authorized process
 
 | Case | Browser script prefix | Mode | Baseline concept/term | Expected generations | Generation cap | Seconds |

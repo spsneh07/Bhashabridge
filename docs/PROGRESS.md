@@ -779,3 +779,7 @@ R-01 recovered a mocked Gemini read timeout at 20,250 ms within the unchanged 20
 ## 29 December 2026 | Phase 6R.2B
 
 R-02 raises Gemini transport and shared operation limits to 25 s and 75 s. The 95 s gateway and 105 s QA wait remain unchanged. All 246 affected offline tests passed, including simulated 22 s success, cross-axis exhaustion and cancellation. Three full 25 s waits plus backoff cannot fit. Remote completion and live latency remain unverified. Proceed to R-03.
+
+## 29 December 2026 | Phase 6R.3
+
+Added a separate opt-in synthetic English osmosis case to the bounded launcher. Source provenance for Phase 6D.2 was unavailable. The original fixture uses paste or equivalent single-page PDF ingestion. Mocked verification reached diagnosis and recommendation, with custom lessons and transfer still blocked. All 257 targeted tests passed. No live calls. See BOUNDED_LIVE_QA.md for caps and independent authorization prerequisites. Actual latency, provider charges and live quality remain unverified.

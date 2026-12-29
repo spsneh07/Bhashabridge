@@ -13,7 +13,7 @@ import httpx
 from fastapi import HTTPException, Request
 
 from qa_guard import require_local_qa, safe_environment
-from qa_budget import CASES, INPUT, OUTPUT, TRANSIENT, Run, StopRun, plan, strict_equal
+from qa_budget import CASES, CUSTOM, INPUT, OUTPUT, TRANSIENT, Run, StopRun, plan, strict_equal
 
 if not safe_environment():
     raise RuntimeError("QA requires local development or test with in-memory storage")
@@ -34,6 +34,13 @@ async def bounded_request(ai, **kwargs):
     if run is None or not safe_environment():
         raise StopRun()
     title = (kwargs["config"].response_json_schema or {}).get("title")
+    if title == "SelectedPair":
+        run.require(run.key == "CUSTOM" and ai.trace.operation == "questions")
+    if run.key == "CUSTOM":
+        run.require((ai.trace.operation, title) in {
+            ("questions", "SelectedPair"), ("questions", "Review"),
+            ("bridgecheck", "Semantics"), ("bridgecheck", "Recognition"), ("bridgecheck", "SpanRepair"),
+        })
     if title not in ("SelectedPair", "Review", "Translation", "Semantics", "Recognition", "Plan", "SpanRepair"):
         title = None
     event = run.reserve(kwargs["model"], ai.trace.operation, ai.axis, getattr(ai, "qa_call_id", None), title)
@@ -51,6 +58,7 @@ async def bounded_request(ai, **kwargs):
         run.require(body["generationConfig"]["maxOutputTokens"] == OUTPUT)
         body["model"] = "models/" + model
         async with httpx.AsyncClient(trust_env=False, timeout=live.REQUEST_SECONDS) as counter:
+            run.require(ai.remaining() > 0)
             response = await counter.post(url + ":countTokens", headers={"x-goog-api-key": key},
                                           json={"generateContentRequest": body})
         event["count_status"] = response.status_code
@@ -58,6 +66,7 @@ async def bounded_request(ai, **kwargs):
         tokens = response.json()["totalTokens"]
         run.require(type(tokens) is int and 0 < tokens <= INPUT)
         event["counted"] = tokens
+        run.require(ai.remaining() > 0)
 
     async def status(response):
         ai.upstream_status = event["upstream_status"] = response.status_code
@@ -199,24 +208,105 @@ def accept(request: Request, run_id: str, count: int, scores: list[tuple[int, in
         raise HTTPException(409, "QA evidence rejected") from None
 
 
-if __name__ == "__main__":
+PASSAGE = (
+    "Osmosis is the net movement of water through a selectively permeable membrane. "
+    "At equal pressure, when water can cross but sugar cannot, water moves from the "
+    "solution with less sugar toward the solution with a higher sugar concentration. "
+    "Sugar stays on its original side."
+)
+
+
+def custom_document(path):
+    from app.materials import MAX_BYTES, Paste, paste, pdf
+
+    if path is None:
+        doc = paste(Paste(title="Synthetic osmosis", text=PASSAGE))
+    else:
+        if path.suffix.lower() not in (".pdf", ".txt") or not path.is_file():
+            raise StopRun()
+        with path.open("rb") as stream:
+            raw = stream.read(MAX_BYTES + 1)
+        doc = (pdf(raw) if path.suffix.lower() == ".pdf" else
+               paste(Paste(title="Synthetic osmosis", text=raw.decode("utf-8"))))
+    if len(doc.pages) != 1 or " ".join(doc.pages[0].text.split()) != PASSAGE:
+        raise StopRun()
+    return doc
+
+
+def custom_journey(doc):
+    from app.learning import can_start, recommendation
+    from app.questions import generate_fresh
+    from app.workflow import Session, transition
+
+    token = live.current_trace.set(live.GenerationTrace("questions"))
+    try:
+        ai = live.Gemini()
+        pair = generate_fresh(doc, "osmosis", 1, ai, max_attempts=1)
+        run.require(pair.excerpt_id == doc.pages[0].excerpt_id and pair.concept == "osmosis"
+                    and [c["schema"] for c in ai.calls] == ["SelectedPair", "Review"])
+        s = Session(pair, True, generated=True, fresh_demo=False, calls=ai.calls)
+        low, high = sorted(pair.scenario.concentrations, key=pair.scenario.concentrations.get)
+        answer = f"Water moves from {low} to {high} because {high} has more sugar."
+        live.current_trace.set(live.GenerationTrace("bridgecheck"))
+        for action, value in (("start", ""), ("application", answer), ("reveal", ""),
+                              ("terminology", "evaporation"), ("evaluate", ""), ("continue", "")):
+            transition(s, action, value)
+        finding = s.finding
+        support = recommendation(s)
+        run.require(finding.source_id == pair.excerpt_id and finding.provider == run.case.model
+                    and finding.concept_id == pair.concept and support["recommended"] == "term_only"
+                    and not support["available"] and not can_start(s) and not s.transfer)
+        scores = [(finding.concept.score, finding.terminology.score, finding.outcome)]
+        return run.accept(run.id, run.count, scores, s.calls, document=doc)
+    finally:
+        live.current_trace.reset(token)
+        with run.lock:
+            run.closed = True
+
+
+def main(argv=None):
+    global run
     import uvicorn
     parser = argparse.ArgumentParser(allow_abbrev=False)
-    parser.add_argument("--authorize-live", choices=CASES)
+    parser.add_argument("--authorize-live", choices=[*CASES, "CUSTOM"])
+    parser.add_argument("--custom-material", action="store_true")
+    parser.add_argument("--material-file", type=Path)
     parser.add_argument("--verified-billing", action="store_true")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     case = args.authorize_live
+    if (case and case not in plan(args.custom_material)) or (args.material_file and not args.custom_material):
+        parser.error("Custom material requires its own explicit mode and CUSTOM authorization")
+    if args.custom_material:
+        try:
+            doc = custom_document(args.material_file)
+        except Exception:
+            parser.error("Expected the approved synthetic passage as text or a single-page PDF")
     if not case:
-        print(json.dumps(plan(), indent=2))
-        sys.exit()
-    if (not args.verified_billing or not isinstance(routes.store, Memory)
+        print(json.dumps(plan(args.custom_material), indent=2))
+        return
+    if (not args.verified_billing or not safe_environment() or not isinstance(routes.store, Memory)
             or len(os.getenv("BRIDGE_GATEWAY_TOKEN", "")) < 32
             or not (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY"))):
         parser.error("Require verified billing limits, isolated memory, private gateway and credential")
     from app import ohms_law, limiting_reactant
     from app.adapters import get_adapter
-    if not get_adapter(CASES[case].concept):
+    spec = CUSTOM if args.custom_material else CASES[case]
+    if not get_adapter(spec.concept):
         parser.error("Subject unavailable under current development gates")
+    if args.custom_material:
+        credential = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
+        gateway = os.environ["BRIDGE_GATEWAY_TOKEN"]
+        if (os.getenv("GEMINI_MODEL", spec.model) != spec.model or routes.RESTRICTED_DEMO
+                or not all(re.fullmatch(r"[!-~]+", value) for value in (credential, gateway))):
+            parser.error("Invalid custom QA configuration")
+        run = Run(ROOT / ".runtime" / "qa", case, custom_material=True)
+        try:
+            result = custom_journey(doc)
+        except Exception:
+            print(json.dumps(dict(status="ABORT", run_id=run.id, count=run.count)))
+            raise SystemExit(1) from None
+        print(json.dumps(result))
+        return
     if case in ("C1", "C2", "C3"):
         ohms_law._CIRCUIT_CURSOR = {"C1": 8, "C2": 0, "C3": 12}[case]
     if case in ("C4", "C5", "C6"):
@@ -226,3 +316,10 @@ if __name__ == "__main__":
     print(json.dumps(run.snapshot()), flush=True)
     uvicorn.run(app, host="127.0.0.1", proxy_headers=False,
                 port=int(os.getenv("STAGE2C_API_PORT", "18001")), log_level="warning")
+
+
+if __name__ == "__main__":
+    if "--custom-material" in sys.argv:
+        # Only the allowlisted JSON evidence should leave this one-shot process.
+        logging.disable(logging.CRITICAL)
+    main()

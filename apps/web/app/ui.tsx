@@ -91,3 +91,31 @@ export function Citation({
     </details>
   );
 }
+export function PanelSkeleton({
+  label,
+  rows = 3,
+}: {
+  label: string;
+  rows?: number;
+}) {
+  return (
+    <div className="panel skeletonCard" role="status" aria-busy="true">
+      <div className="skeletonMeta">
+        <LoaderCircle size={17} className="motion-safe:animate-spin" aria-hidden />
+        <span>{label}</span>
+      </div>
+      <div className="skeletonLine is-short" aria-hidden />
+      <div className="skeletonLine is-title" aria-hidden />
+      <div className="skeletonBlock" aria-hidden />
+      {Array.from({ length: rows }, (_, i) => (
+        <div
+          key={i}
+          className={
+            i === rows - 1 ? "skeletonLine is-medium" : "skeletonLine"
+          }
+          aria-hidden
+        />
+      ))}
+    </div>
+  );
+}

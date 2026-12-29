@@ -3,8 +3,8 @@
 import { topicLabel } from "../topic-label";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowRight, BookOpen, CheckCircle2 } from "lucide-react";
-import { Button, Feedback } from "../../ui";
+import { ArrowRight, BookOpen, CheckCircle2, ChevronDown } from "lucide-react";
+import { Button, Feedback, PanelSkeleton } from "../../ui";
 import { feedback } from "../check/feedback";
 import { protectHistory } from "../check/request";
 import { SourceTrace } from "../check/results";
@@ -559,12 +559,24 @@ function CompleteView({
             <div className="insight-compact-row" key={axis.id}>
               <strong>{axis.label}</strong>
               <span className="insight-compact-delta">
-                <span className={"insight-score " + (axis.baseline === null ? "is-unknown" : `score-${axis.baseline}`)}>
-                  {compactScore(axis.baseline)}
+                <span className={"insight-score insight-score-bar " + (axis.baseline === null ? "is-unknown" : `score-${axis.baseline}`)}>
+                  {axis.baseline !== null && (
+                    <span className="insight-segs" aria-hidden="true">
+                      <i className={axis.baseline >= 1 ? "is-on" : ""} />
+                      <i className={axis.baseline >= 2 ? "is-on" : ""} />
+                    </span>
+                  )}
+                  <span>{compactScore(axis.baseline)}</span>
                 </span>
                 <span aria-hidden="true">→</span>
-                <span className={"insight-score " + (axis.reassessment === null ? "is-unknown" : `score-${axis.reassessment}`)}>
-                  {compactScore(axis.reassessment)}
+                <span className={"insight-score insight-score-bar " + (axis.reassessment === null ? "is-unknown" : `score-${axis.reassessment}`)}>
+                  {axis.reassessment !== null && (
+                    <span className="insight-segs" aria-hidden="true">
+                      <i className={axis.reassessment >= 1 ? "is-on" : ""} />
+                      <i className={axis.reassessment >= 2 ? "is-on" : ""} />
+                    </span>
+                  )}
+                  <span>{compactScore(axis.reassessment)}</span>
                 </span>
               </span>
               <span className="insight-compact-change">{axis.change}</span>
@@ -615,16 +627,22 @@ function CompleteView({
 
       <details className="insight-panel panel insight-details">
         <summary>
-          {t("Detailed diagnostic profile", "विस्तृत निदान प्रोफ़ाइल", "Detailed diagnostic profile")}
+          <span>
+            {t("Detailed diagnostic profile", "विस्तृत निदान प्रोफ़ाइल", "Detailed diagnostic profile")}
+          </span>
+          <ChevronDown className="insight-chevron" size={18} aria-hidden="true" />
         </summary>
         <BridgeProfile data={data} offlineDemo={offlineDemo} />
       </details>
 
       <details className="insight-panel panel insight-details">
         <summary>
-          {offlineDemo
-            ? "Reasoning details & fixed intervention"
-            : t("Reasoning details & support history", "तर्क विवरण और सहायता इतिहास", "Reasoning details aur support history")}
+          <span>
+            {offlineDemo
+              ? "Reasoning details & fixed intervention"
+              : t("Reasoning details & support history", "तर्क विवरण और सहायता इतिहास", "Reasoning details aur support history")}
+          </span>
+          <ChevronDown className="insight-chevron" size={18} aria-hidden="true" />
         </summary>
         <section className="insight-subsection" aria-labelledby="misconception-heading">
           <h2 id="misconception-heading">
@@ -768,9 +786,12 @@ function CompleteView({
 
       <details className="insight-panel panel insight-details">
         <summary>
-          {offlineDemo
-            ? "View step-by-step synthetic roadmap"
-            : t("View step-by-step next practice plan", "अगले अभ्यास की चरणबद्ध योजना देखें", "Agle practice ka step-by-step plan dekhein")}
+          <span>
+            {offlineDemo
+              ? "View step-by-step synthetic roadmap"
+              : t("View step-by-step next practice plan", "अगले अभ्यास की चरणबद्ध योजना देखें", "Agle practice ka step-by-step plan dekhein")}
+          </span>
+          <ChevronDown className="insight-chevron" size={18} aria-hidden="true" />
         </summary>
         <BridgePath data={data} offlineDemo={offlineDemo} />
       </details>
@@ -781,9 +802,12 @@ function CompleteView({
         onToggle={(event) => setEvidenceOpen(event.currentTarget.open)}
       >
         <summary aria-expanded={evidenceOpen}>
-          {offlineDemo
-            ? "Review synthetic responses and source passages"
-            : t("Review answer evidence and source passages", "उत्तर के प्रमाण और स्रोत अंश देखें", "Answer evidence aur source passages dekhein")}
+          <span>
+            {offlineDemo
+              ? "Review synthetic responses and source passages"
+              : t("Review answer evidence and source passages", "उत्तर के प्रमाण और स्रोत अंश देखें", "Answer evidence aur source passages dekhein")}
+          </span>
+          <ChevronDown className="insight-chevron" size={18} aria-hidden="true" />
         </summary>
         <p className="insight-muted">
           {offlineDemo
@@ -916,13 +940,14 @@ export default function InsightsView({
         {title}
       </h1>
       {screen.kind === "loading" ? (
-        <Feedback state="loading">
-          {t(
+        <PanelSkeleton
+          label={t(
             "Loading your saved learning journey…",
             "आपकी सहेजी हुई सीखने की यात्रा लोड हो रही है…",
             "Aapki saved learning journey load ho rahi hai…",
           )}
-        </Feedback>
+          rows={4}
+        />
       ) : screen.kind === "error" ? (
         <div className="insight-panel panel">
           <Feedback state="error">{errorMessage(language, screen.failure)}</Feedback>

@@ -121,11 +121,35 @@ function Diagram({
           </button>
         ))}
       </div>
-      <div aria-live="polite" className="insight">
-        <span className="stepCounter">
-          {t(`Label ${safeStep + 1} of ${facts.length}`, `संकेत ${safeStep + 1} / ${facts.length}`, `Label ${safeStep + 1} / ${facts.length}`)}
-        </span>
-        {facts[safeStep].text}
+      <div aria-live="polite" className="insight diagramInsight">
+        <div className="diagramInsightHead">
+          <span className="stepCounter">
+            {t(`Label ${safeStep + 1} of ${facts.length}`, `संकेत ${safeStep + 1} / ${facts.length}`, `Label ${safeStep + 1} / ${facts.length}`)}
+          </span>
+          {facts.length > 1 && (
+            <div className="diagramNav">
+              <button
+                type="button"
+                disabled={safeStep === 0}
+                aria-label={t("Previous label", "पिछला लेबल", "Pichhla label")}
+                onClick={() => choose((s) => Math.max(0, s - 1))}
+              >
+                <ArrowLeft size={14} aria-hidden="true" />
+                {t("Prev", "पिछला", "Prev")}
+              </button>
+              <button
+                type="button"
+                disabled={safeStep >= facts.length - 1}
+                aria-label={t("Next label", "अगला लेबल", "Agla label")}
+                onClick={() => choose((s) => Math.min(facts.length - 1, s + 1))}
+              >
+                {t("Next", "अगला", "Next")}
+                <ArrowRight size={14} aria-hidden="true" />
+              </button>
+            </div>
+          )}
+        </div>
+        <p>{facts[safeStep].text}</p>
         {facts[safeStep].math && <Equation math={facts[safeStep].math} />}
       </div>
     </figure>

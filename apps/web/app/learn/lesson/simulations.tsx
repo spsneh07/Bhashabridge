@@ -73,7 +73,7 @@ export function OsmosisSimulation({ language }: { language: Language }) {
 
       <svg
         className="sim-svg"
-        viewBox="0 0 380 164"
+        viewBox="0 0 380 176"
         role="img"
         aria-label={statusText}
       >
@@ -117,7 +117,7 @@ export function OsmosisSimulation({ language }: { language: Language }) {
             <polygon points="164,94 172,89 172,99" fill="#5b4ec4" />
           </g>
         )}
-        <text x="190" y="159" textAnchor="middle" fill="#42566b" fontSize="11" fontWeight="600">
+        <text x="190" y="167" textAnchor="middle" fill="#42566b" fontSize="11" fontWeight="600">
           {t("Selectively permeable membrane (water only)", "चयनात्मक झिल्ली (केवल पानी)", "Selective membrane (sirf paani)")}
         </text>
       </svg>

@@ -11,7 +11,7 @@ import {
   Lightbulb,
   LibraryBig,
 } from "lucide-react";
-import { Button, Feedback } from "../../ui";
+import { Button, Feedback, PanelSkeleton } from "../../ui";
 import { languages, type Language } from "../api";
 import { feedback } from "../check/feedback";
 import { Assessment } from "../check/assessment";
@@ -153,32 +153,88 @@ export default function LessonPage() {
   if (w?.stage === "complete") {
     const { t } = feedback(w.language ?? "en");
     return (
-      <section className="wrap focusMode check">
-        <h1>
-          {t(
-            "BridgeBack complete",
-            "BridgeBack पूरा हुआ",
-            "BridgeBack poora hua",
-          )}
-        </h1>
-        <p>
-          {t(
-            "Your independent responses are saved for this session.",
-            "आपके स्वतंत्र उत्तर इस सत्र में सहेजे गए हैं।",
-            "Independent answers is session mein save ho gaye.",
-          )}
-        </p>
-        <a className="underline" href="/learn/insights">
-          {t(
-            "View Learning Insights",
-            "सीखने की जानकारी देखें",
-            "Learning Insights dekhein",
-          )}
-        </a>
-        <span aria-hidden="true"> · </span>
-        <a className="underline" href="/learn">
-          {t("Set up a new check", "नया आकलन शुरू करें", "Naya check shuru karein")}
-        </a>
+      <section
+        className="wrap focusMode completeWrap"
+        lang={w.language === "hi" ? "hi" : "en"}
+      >
+        <div className="panel completeCard">
+          <div className="completeBadge" aria-hidden="true">
+            <CheckCircle2 size={28} />
+          </div>
+          <div className="eyebrow">
+            {t("Journey complete", "यात्रा पूरी हुई", "Journey complete")}
+          </div>
+          <h1>
+            {t(
+              "BridgeBack complete",
+              "BridgeBack पूरा हुआ",
+              "BridgeBack poora hua",
+            )}
+          </h1>
+          <p className="completeLead">
+            {t(
+              "Your independent responses are saved for this session. Review your before-and-after comparison and source evidence in Learning Insights.",
+              "आपके स्वतंत्र उत्तर इस सत्र में सहेजे गए हैं। Learning Insights में पहले और बाद की तुलना व स्रोत प्रमाण देखें।",
+              "Independent answers is session mein save ho gaye. Learning Insights mein before/after comparison aur source evidence dekhein.",
+            )}
+          </p>
+          <ol
+            className="completeSteps"
+            aria-label={t(
+              "Completed journey steps",
+              "पूरे हुए यात्रा चरण",
+              "Completed journey steps",
+            )}
+          >
+            <li>
+              <CheckCircle2 size={16} aria-hidden="true" />
+              <span>
+                {t("BridgeCheck saved", "BridgeCheck सहेजा", "BridgeCheck saved")}
+              </span>
+            </li>
+            <li>
+              <CheckCircle2 size={16} aria-hidden="true" />
+              <span>
+                {t("Support completed", "सहायता पूरी", "Support completed")}
+              </span>
+            </li>
+            <li>
+              <CheckCircle2 size={16} aria-hidden="true" />
+              <span>
+                {t("BridgeBack saved", "BridgeBack सहेजा", "BridgeBack saved")}
+              </span>
+            </li>
+          </ol>
+          <div className="completeMeta">
+            <span>{w.title}</span>
+            <span>·</span>
+            <span>{languages[w.language ?? "en"]}</span>
+          </div>
+          <div className="completeActions">
+            <Button asChild>
+              <a href="/learn/insights">
+                {t(
+                  "View Learning Insights",
+                  "सीखने की जानकारी देखें",
+                  "Learning Insights dekhein",
+                )}
+                <ArrowRight size={17} aria-hidden="true" />
+              </a>
+            </Button>
+            <Button variant="outline" asChild>
+              <a href="/learn">
+                {t(
+                  "Set up a new check",
+                  "नया आकलन शुरू करें",
+                  "Naya check shuru karein",
+                )}
+              </a>
+            </Button>
+            <a className="completeSecondaryLink" href="/learn/resume">
+              {t("Resume options", "सत्र विकल्प", "Resume options")}
+            </a>
+          </div>
+        </div>
       </section>
     );
   }
@@ -186,7 +242,7 @@ export default function LessonPage() {
     return (
       <section className="wrap focusMode check">
         {busy ? (
-          <Feedback state="loading">Restoring your workspace…</Feedback>
+          <PanelSkeleton label="Restoring your workspace…" rows={4} />
         ) : (
           <Feedback state="error">
             {error}{" "}
@@ -284,13 +340,66 @@ export default function LessonPage() {
         </a>
       </div>
       <div className="spread">
-        <aside>
+        <aside className="sidebarCard">
           <div className="eyebrow">
             {t("Learning path", "सीखने का क्रम", "Learning path")}
           </div>
           <h2>{paths[w.selected][0]}</h2>
+          {(() => {
+            const required = both ? 2 : 1;
+            const completedCount = both
+              ? ["concept", "term_only"].filter((k) =>
+                  w.completed.includes(k),
+                ).length
+              : w.completed.length > 0
+                ? 1
+                : 0;
+            const guideText = w.canStart
+              ? t(
+                  "All required activities are done. Start BridgeBack when ready.",
+                  "सभी ज़रूरी अभ्यास पूरे हैं। तैयार हों तो BridgeBack शुरू करें।",
+                  "Zaroori activities complete hain. Ready hon to BridgeBack shuru karein.",
+                )
+              : both && conceptDone && !w.completed.includes("term_only")
+                ? t(
+                    "Next: Open TermBridge to practise the English term.",
+                    "अगला: अंग्रेज़ी शब्द के अभ्यास के लिए TermBridge खोलें।",
+                    "Next: English term practice ke liye TermBridge kholein.",
+                  )
+                : t(
+                    "Explore this lesson, then mark it complete when ready.",
+                    "इस पाठ को समझें और तैयार होने पर पूरा चिह्नित करें।",
+                    "Lesson explore karein aur ready hone par complete mark karein.",
+                  );
+            return (
+              <>
+                <div className="sidebarProgress">
+                  <div className="sidebarProgressRow">
+                    <span>
+                      {t("Progress", "प्रगति", "Progress")}
+                    </span>
+                    <strong>
+                      {completedCount} / {required}{" "}
+                      {t("done", "पूरा", "done")}
+                    </strong>
+                  </div>
+                  <progress
+                    className="w-full"
+                    aria-label={t(
+                      "Required activities completed",
+                      "पूरे हुए आवश्यक अभ्यास",
+                      "Required activities completed",
+                    )}
+                    max={required}
+                    value={completedCount}
+                  />
+                </div>
+                <p className="sidebarGuide">{guideText}</p>
+              </>
+            );
+          })()}
           {both && (
-            <p>
+            <p className="sidebarSeq">
               {t(
                 "1 · Explore the idea → 2 · Practise the term",
                 "१ · विचार समझें → २ · शब्द का अभ्यास",
@@ -307,6 +416,9 @@ export default function LessonPage() {
           >
             {options.map((m) => {
               const Icon = icons[m];
+              const isModeDone = w.completed.includes(
+                m === "term_only" || m === "extension" ? m : "concept",
+              );
               return (
                 <button
                   key={m}
@@ -319,15 +431,22 @@ export default function LessonPage() {
                   onClick={() => open(m)}
                 >
                   <Icon size={19} />
-                  {names[m][0]}
-                  {w.cached.includes(m) && (
-                    <small>{t("Saved", "सहेजा", "Saved")}</small>
+                  <span>{names[m][0]}</span>
+                  {isModeDone ? (
+                    <small className="navDoneBadge">
+                      <CheckCircle2 size={13} aria-hidden="true" />
+                      {t("Done", "पूरा", "Done")}
+                    </small>
+                  ) : (
+                    w.cached.includes(m) && (
+                      <small>{t("Saved", "सहेजा", "Saved")}</small>
+                    )
                   )}
                 </button>
               );
             })}
           </nav>
-          <small>
+          <small className="sidebarNote">
             {t(
               "Switching formats keeps your progress.",
               "तरीका बदलने पर प्रगति सुरक्षित रहेगी।",

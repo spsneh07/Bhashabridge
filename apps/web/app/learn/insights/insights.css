@@ -192,15 +192,87 @@
   width: fit-content;
 }
 
+.insight-panel.insight-details {
+  padding: 6px 20px;
+  gap: 0;
+  border-radius: 16px;
+  transition: border-color 0.16s ease;
+}
+
+.insight-panel.insight-details:hover {
+  border-color: #9ec9c5;
+}
+
+.insight-panel.insight-details[open] {
+  padding: 6px 20px 20px;
+  gap: 14px;
+}
+
 .insight-details > summary {
   min-height: 44px;
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 0;
+  padding: 8px 0;
   color: #08756e;
   font-weight: 800;
-  line-height: 1.5;
-  list-style-position: inside;
+  line-height: 1.4;
+  list-style: none;
   cursor: pointer;
+}
+
+.insight-details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.insight-chevron {
+  flex-shrink: 0;
+  color: #08756e;
+  transition: transform 0.18s ease;
+}
+
+.insight-details[open] > summary .insight-chevron {
+  transform: rotate(180deg);
+}
+
+.insight-score-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.insight-score.is-unknown {
+  border: 1px dashed #64748b;
+}
+
+.insight-segs {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.insight-segs i {
+  display: inline-block;
+  width: 11px;
+  height: 7px;
+  border-radius: 2px;
+  background: rgba(16, 36, 59, 0.14);
+}
+
+.insight-score.score-1 .insight-segs i.is-on {
+  background: #493c91;
+}
+
+.insight-score.score-2 .insight-segs i.is-on {
+  background: #087f78;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .insight-chevron,
+  .insight-panel.insight-details {
+    transition: none !important;
+  }
 }
 
 .insight-attempt {

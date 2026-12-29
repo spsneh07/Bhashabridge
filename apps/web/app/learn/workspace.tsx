@@ -121,11 +121,13 @@ export default function Workspace({
   }
   return (
     <section className={pilot ? "wrap workspace focusMode" : "wrap workspace"}>
-      <a href="/learn/resume" className="float-right text-sm underline">
-        Resume
-      </a>
-      <div className="eyebrow">
-        {pilot ? "Pilot entry" : "Learning workspace"}
+      <div className="setupHeaderRow">
+        <div className="eyebrow">
+          <i /> {pilot ? "Pilot entry" : "Learning workspace"}
+        </div>
+        <a href="/learn/resume" className="setupResumeLink">
+          Resume
+        </a>
       </div>
       <h1>Set up BridgeCheck</h1>
       <p>Choose material, then pick the language you’d like to learn in.</p>
@@ -153,7 +155,7 @@ export default function Workspace({
       <form
         onSubmit={submit}
         onChange={reset}
-        className="grid lg:grid-cols-[1.6fr_1fr] gap-6 items-start"
+        className="setupGrid"
       >
         <fieldset className="panel" disabled={busy}>
           <legend className="sr-only">Learning material</legend>
@@ -227,7 +229,7 @@ export default function Workspace({
                   );
                 })}
               </div>
-              <small>
+              <small className="setupHintFoot">
                 You’ll explain your reasoning before seeing the English
                 question.
               </small>
@@ -262,7 +264,7 @@ export default function Workspace({
                   </label>
                 </>
               )}
-              <small>
+              <small className="setupHintFoot">
                 Use sample material without personal details. Uploaded sources
                 support assessment only. Guided lessons and BridgeBack require a
                 demo.
@@ -283,26 +285,41 @@ export default function Workspace({
                   checked={key === lang}
                   onChange={() => select(key)}
                 />
-                <strong>{languages[key]}</strong>
-                <span lang={key === "hi" ? "hi" : "en"}>
-                  {key === "en"
-                    ? "Explain your reasoning in English."
-                    : key === "hi"
-                      ? "अपना तर्क हिन्दी में समझाएँ।"
-                      : "Apna logic Hinglish mein likhein."}
-                </span>
+                <div className="langCardBody">
+                  <strong>{languages[key]}</strong>
+                  <span lang={key === "hi" ? "hi" : "en"}>
+                    {key === "en"
+                      ? "Explain your reasoning in English."
+                      : key === "hi"
+                        ? "अपना तर्क हिन्दी में समझाएँ।"
+                        : "Apna logic Hinglish mein likhein."}
+                  </span>
+                </div>
+                {key === lang && (
+                  <Check size={18} className="langCardCheck" aria-hidden />
+                )}
               </label>
             ))}
           </div>
-          <div className="flex gap-3">
-            <Languages size={20} />
+          <div className="setupNoteRow">
+            <Languages size={18} aria-hidden />
             <small>
               Explain in your own words, including Romanized Hindi. Technical
               terms stay in English.
             </small>
           </div>
+          <div className="setupSummaryRow">
+            <span>
+              {result
+                ? "Ready to generate"
+                : tab === 0 && !subject
+                  ? "Choose a subject to continue"
+                  : `${tab === 0 && subject ? subject[0].toUpperCase() + subject.slice(1) : tab === 1 ? "PDF upload" : "Pasted text"} · ${languages[lang]}`}
+            </span>
+            <span>{result ? 2 : tab === 0 && !subject ? 0 : 1} / 2</span>
+          </div>
           <progress
-            className="w-full my-5"
+            className="w-full my-3"
             aria-label="Setup steps completed"
             max={2}
             value={result ? 2 : tab === 0 && !subject ? 0 : 1}

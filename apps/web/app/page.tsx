@@ -94,7 +94,7 @@ export default function Home() {
           still choose “double” in English. BridgeCheck looks at the reasoning
           and the English term separately.
         </p>
-        <ol className="grid md:grid-cols-3 gap-8">
+        <ol className="grid md:grid-cols-3 gap-6">
           {[
             [
               "Explain in your words",
@@ -109,7 +109,7 @@ export default function Home() {
               "Review your provisional finding. Follow the suggestion or pick another way to practice.",
             ],
           ].map(([a, b], i) => (
-            <li key={a}>
+            <li className="howCard" key={a}>
               <b>0{i + 1}</b>
               <h3>{a}</h3>
               <p>{b}</p>
@@ -121,8 +121,8 @@ export default function Home() {
         <div className="wrap spaceBlock">
           <div className="eyebrow">Learning tools</div>
           <h2>Practice what needs attention.</h2>
-          <div className="grid md:grid-cols-2 gap-x-16 gap-y-8">
-            <article>
+          <div className="grid md:grid-cols-2 gap-5">
+            <article className="toolCard">
               <Languages />
               <h3>TermBridge</h3>
               <p>
@@ -130,7 +130,7 @@ export default function Home() {
                 words that are easy to mix up.
               </p>
             </article>
-            <article>
+            <article className="toolCard">
               <Layers />
               <h3>PersonaClass</h3>
               <p>
@@ -138,12 +138,12 @@ export default function Home() {
                 step-by-step explanation. Switch formats as you go.
               </p>
             </article>
-            <article>
+            <article className="toolCard">
               <BookmarkCheck />
               <h3>SourceTrace</h3>
               <p>Check a claim against the passage that supports it.</p>
             </article>
-            <article>
+            <article className="toolCard">
               <Repeat2 />
               <h3>BridgeBack</h3>
               <p>

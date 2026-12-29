@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LockKeyhole, ArrowRight, Check, BookOpen } from "lucide-react";
-import { Button, Feedback } from "../../ui";
+import { Button, Feedback, PanelSkeleton } from "../../ui";
 import { languages } from "../api";
 import {
   request,
@@ -214,6 +214,12 @@ export function Assessment({
         </div>
         {s && <b>{languages[s.language]}</b>}
       </div>
+      {!s && busy && (
+        <PanelSkeleton
+          label={busy}
+          rows={3}
+        />
+      )}
       <div className="panel" hidden={!s} aria-busy={!!busy}>
         {s && (
           <>
@@ -244,8 +250,50 @@ export function Assessment({
                           )}
               </span>
             </div>
+            <ol
+              className="stageStepper"
+              aria-label={t(
+                "Assessment stages",
+                "आकलन के चरण",
+                "Assessment stages",
+              )}
+            >
+              {[
+                {
+                  key: "apply",
+                  done: s.applicationLocked,
+                  active: !s.applicationLocked && !clarify,
+                  label: t("Apply idea", "विचार लागू करें", "Idea apply"),
+                },
+                {
+                  key: "term",
+                  done: s.termLocked,
+                  active: s.applicationLocked && !s.termLocked && !clarify,
+                  label: t("English term", "अंग्रेज़ी शब्द", "English term"),
+                },
+                {
+                  key: "review",
+                  done: !!done,
+                  active: s.termLocked && !done,
+                  label: t("Review", "समीक्षा", "Review"),
+                },
+              ].map((st, idx) => (
+                <li
+                  key={st.key}
+                  aria-current={st.active ? "step" : undefined}
+                  className={
+                    st.done ? "is-done" : st.active ? "is-active" : undefined
+                  }
+                >
+                  <span className="stageDot" aria-hidden="true">
+                    {st.done ? <Check size={12} /> : idx + 1}
+                  </span>
+                  <span>{st.label}</span>
+                </li>
+              ))}
+            </ol>
             <progress
-              className="w-full my-5"
+              className="sr-only"
               aria-label={t(
                 "Assessment progress",
                 "आकलन की प्रगति",
@@ -362,6 +410,21 @@ export function Assessment({
                     <textarea rows={5} {...field} />
                   )}
                 </label>
+                <div className="inputMetaRow" aria-live="polite">
+                  <span>
+                    {text.length} / 2000{" "}
+                    {t("characters", "अक्षर", "characters")}
+                  </span>
+                  {text && !confirm && (
+                    <span className="draftPill">
+                      {t(
+                        "Draft kept in this tab until refresh",
+                        "रीफ़्रेश तक ड्राफ़्ट इसी टैब में रहेगा",
+                        "Refresh tak draft is tab mein rahega",
+                      )}
+                    </span>
+                  )}
+                </div>
                 <small id="hint">
                   {confirm
                     ? t(
@@ -491,7 +554,20 @@ export function Assessment({
         )}
       </div>
       <div aria-live="polite">
-        {busy && <Feedback state="loading">{busy}</Feedback>}
+        {busy && s && (
+          <Feedback state="loading">
+            <strong>{busy}</strong>
+            {s.applicationLocked && (
+              <small>
+                {t(
+                  "Your submitted responses stay saved while this step finishes.",
+                  "इस चरण के पूरा होने तक आपके जमा उत्तर सुरक्षित रहते हैं।",
+                  "Is step ke complete hone tak aapke submitted answers safe hain.",
+                )}
+              </small>
+            )}
+          </Feedback>
+        )}
         {error && (
           <Feedback state="error">
             {error}{" "}

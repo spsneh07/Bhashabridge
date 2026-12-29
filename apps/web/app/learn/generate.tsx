@@ -69,7 +69,15 @@ export function Generate({
           Saved answers are available on this browser for up to an hour.
         </p>
         <Button className="mt-4">Generate BridgeCheck</Button>
-        {busy && <Feedback state="loading">Preparing your questions…</Feedback>}
+        {busy && (
+          <Feedback state="loading">
+            <strong>Preparing your questions…</strong>
+            <small>
+              Generating your initial scenario from the selected material. No
+              answers have been submitted yet.
+            </small>
+          </Feedback>
+        )}
         {error && (
           <Feedback state="error">
             {error}{" "}

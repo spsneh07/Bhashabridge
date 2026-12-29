@@ -196,8 +196,15 @@ export default function Workspace({
                         : id === "physics"
                           ? "Physics"
                           : "Chemistry";
-                  const subtitle =
-                    id === "biology"
+                  const subtitle = pilot
+                    ? id === "biology"
+                      ? "Two solutions · Membrane"
+                      : id === "math"
+                        ? "Motion & time"
+                        : id === "physics"
+                          ? "Circuits · Voltage & current"
+                          : "Reaction stoichiometry"
+                    : id === "biology"
                       ? "Osmosis · Two solutions"
                       : id === "math"
                         ? "Derivative · Motion & time"

@@ -418,9 +418,9 @@ export function Assessment({
                   {text && !confirm && (
                     <span className="draftPill">
                       {t(
-                        "Draft kept in this tab until refresh",
-                        "रीफ़्रेश तक ड्राफ़्ट इसी टैब में रहेगा",
-                        "Refresh tak draft is tab mein rahega",
+                        "Unsaved draft · lost on refresh",
+                        "असहेजा ड्राफ़्ट · रीफ़्रेश पर मिट जाएगा",
+                        "Unsaved draft · refresh par mit jayega",
                       )}
                     </span>
                   )}
@@ -448,13 +448,7 @@ export function Assessment({
                             "Explain in English, हिन्दी or Hinglish. Romanized Hindi is welcome.",
                             "अपना तर्क हिन्दी, अंग्रेज़ी या हिंग्लिश में लिखें। हिन्दी रोमन लिपि में भी लिख सकते हैं।",
                             "English, Hindi ya Hinglish mein samjhayen. Roman Hindi bhi chalegi.",
-                          )}{" "}
-                  {text &&
-                    t(
-                      "Unsaved draft · lost on refresh.",
-                      "पेज फिर से लोड करने पर ड्राफ़्ट मिट जाएगा।",
-                      "Refresh karne par draft mit jayega.",
-                    )}
+                          )}
                 </small>
                 <div className="flex gap-3 flex-wrap mt-5">
                   <Button disabled={!text.trim() || !!busy}>

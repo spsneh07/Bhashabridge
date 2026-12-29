@@ -195,13 +195,17 @@ export default function LessonPage() {
             <li>
               <CheckCircle2 size={16} aria-hidden="true" />
               <span>
-                {t("Support completed", "सहायता पूरी", "Support completed")}
+                {t("BridgeBack saved", "BridgeBack सहेजा", "BridgeBack saved")}
               </span>
             </li>
             <li>
-              <CheckCircle2 size={16} aria-hidden="true" />
+              <ArrowRight size={16} aria-hidden="true" />
               <span>
-                {t("BridgeBack saved", "BridgeBack सहेजा", "BridgeBack saved")}
+                {t(
+                  "Ready for Insights",
+                  "Insights के लिए तैयार",
+                  "Insights ke liye ready",
+                )}
               </span>
             </li>
           </ol>

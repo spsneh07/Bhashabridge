@@ -6,6 +6,7 @@ import logging
 import os
 import re
 import sys
+from functools import partial
 from pathlib import Path
 from time import monotonic
 
@@ -113,7 +114,35 @@ async def bounded_request(ai, **kwargs):
 original_ask = live.Gemini.ask
 
 
+VERDICT_CODES = frozenset("""
+    CONTRADICTORY UNSUPPORTED_GUESS MISSING_PREDICTION MISSING_SPAN UNKNOWN_CORRECTNESS
+    SCENARIO_MISMATCH INVALID_SCENARIO MODEL_DISAGREEMENT ADAPTER_OVERRIDE SUPPORTED
+    MISSING_REASONING INCOMPLETE_REASONING OVERLAPPING_REASONING SUPPORTED_ERROR
+    MISCONCEPTION_CONFLICT REASONING_CONFLICT PREDICTION_PARSE SPAN_PARSE SPAN_CONFLICT
+    UNCERTAIN_SPAN CONCENTRATION_CONFLICT DESTINATION_CONFLICT MULTIPLE_DESTINATIONS
+    NEGATED STALE_SPAN UNIT_CONFLICT COMPETING_CLAIMS STALE_REASONING SIGN_CONFLICT
+    EQUATION_CONFLICT UNCERTAIN_BODY INACTIVE_CLAIM MISSING_UNIT NO_ACTIVE_QUANTITY
+""".split())
+
+
+def record_verdict(operation, status, reason, adapter_reason):
+    if (run is None or operation not in ("bridgecheck", "bridgeback")
+            or status not in ("correct", "incorrect", "partial", "ambiguous", "contradictory")
+            or reason not in VERDICT_CODES
+            or (adapter_reason is not None and adapter_reason not in VERDICT_CODES)):
+        return
+    event = dict(operation=operation, axis="application", status=status,
+                 reason=reason, adapter_reason=adapter_reason)
+    try:
+        with (run.folder / "verdicts.jsonl").open("a", encoding="utf-8") as stream:
+            stream.write(json.dumps(event) + "\n")
+    except OSError:
+        log.warning("QA verdict write failed")
+
+
 def tracked_ask(ai, task, data, schema):
+    if schema.__name__ == "Semantics":
+        ai.qa_verdict = partial(record_verdict, ai.trace.operation)
     # The trace spans multiple calls. Its next attempt identifies this call across retries.
     ai.qa_call_id = f"{ai.trace.id}:{ai.trace.attempts + 1}"
     result = original_ask(ai, task, data, schema)

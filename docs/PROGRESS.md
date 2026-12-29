@@ -792,3 +792,7 @@ tests passed. Synthetic terminology timeout followed by a successful retry took 
 SDK attempts then one, with identical scores and evidence to a two-call fresh evaluation.
 QA accounting stays sequential. Recovery requires the same process within the 90-second
 window. No migration or live calls. BUG-004 remains open pending supervised live verification.
+
+## Phase 6R.7B | Offline decision diagnostics
+
+The instrumented QA launcher writes application decisions to verdicts.jsonl separately from provider events. Only allowlisted stage, axis, status and shared/adapter codes are recorded. No scores, thresholds or attempt limits changed. The initial pytest temporary directory failed during setup. With an isolated workspace temp directory, 453 targeted tests passed. Historical rejection branches remain unknown.

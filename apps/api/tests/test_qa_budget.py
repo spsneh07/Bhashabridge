@@ -1049,3 +1049,32 @@ def test_custom_file_ingestion(launcher, tmp_path):
     path.write_bytes(b"invalid")
     with pytest.raises(live.Problem):
         load(path)
+
+
+def test_verdict_log_is_separate_and_allowlisted(launcher, monkeypatch):
+    from app.questions import predefined
+    from app.semantic import Semantics, observe
+
+    record = launcher["record_verdict"]
+    run = record.__globals__["run"]
+    before = run.snapshot()
+    secret = "private synthetic text 654321"
+    obs = Semantics(source_key="S1", relevant=True, supports_rule=True, student_answer_span=secret,
+                    prediction=secret, prediction_correct=True, reasoning_present=False,
+                    reasoning_quote=None, reasoning="unknown", misconception=None,
+                    contradictory=False, unsupported_guess=False)
+    ai = SimpleNamespace(trace=SimpleNamespace(operation="bridgeback", id="test", attempts=0),
+                         calls=[{}], axis="application")
+    monkeypatch.setitem(record.__globals__, "original_ask", lambda *args: obs)
+    ai.ask = lambda *args: launcher["tracked_ask"](ai, *args)
+    assert observe(predefined("derivative"), secret, None, ai, True).status == "ambiguous"
+    for i in range(4):
+        fields = ["bridgecheck", "correct", "SUPPORTED", None]
+        fields[i] = secret
+        record(*fields)
+    assert json.loads((run.folder / "verdicts.jsonl").read_text()) == dict(
+        operation="bridgeback", axis="application", status="ambiguous",
+        reason="ADAPTER_OVERRIDE", adapter_reason="PREDICTION_PARSE")
+    assert run.log.read_bytes() == b""
+    assert run.count == before["count"] == 0 and not run.events
+    assert run.remaining == run.case.cap * run.case.reservation

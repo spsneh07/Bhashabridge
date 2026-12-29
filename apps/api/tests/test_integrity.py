@@ -333,3 +333,24 @@ def test_semantic_rejection_branches(change, category):
 
 def test_negated_position_is_not_a_velocity_claim():
     assert verdict(predefined("derivative"), motion(), "not 8 m, slope is 2t so +6 m/s") == "correct"
+
+
+@pytest.mark.parametrize("fields,status,reason,adapter", [
+    ({}, "correct", "SUPPORTED", None),
+    (dict(prediction=None), "ambiguous", "MISSING_PREDICTION", None),
+    (dict(student_answer_span=None), "ambiguous", "MISSING_SPAN", None),
+    (dict(prediction_correct=None), "ambiguous", "UNKNOWN_CORRECTNESS", None),
+    (dict(prediction_correct=False), "ambiguous", "MODEL_DISAGREEMENT", None),
+    (dict(unsupported_guess=True), "ambiguous", "UNSUPPORTED_GUESS", None),
+    (dict(reasoning_quote="+6 m/s"), "partial", "OVERLAPPING_REASONING", None),
+    (dict(reasoning="wrong"), "ambiguous", "REASONING_CONFLICT", None),
+    (dict(prediction="private"), "ambiguous", "ADAPTER_OVERRIDE", "PREDICTION_PARSE"),
+    (dict(student_answer_span="private"), "ambiguous", "ADAPTER_OVERRIDE", "SPAN_PARSE"),
+    (dict(prediction="-6"), "ambiguous", "ADAPTER_OVERRIDE", "SIGN_CONFLICT"),
+])
+def test_application_decision_codes(fields, status, reason, adapter):
+    pair = predefined("derivative")
+    obs = motion().model_copy(update=fields)
+    report = Mock()
+    assert verdict(pair, obs) == verdict(pair, obs, report=report) == status
+    report.assert_called_once_with(status, reason, adapter)

@@ -60,40 +60,57 @@ def passage(pair, applied):
     return body
 
 
-def verdict(pair, obs, text=None):
+def verdict(pair, obs, text=None, report=None):
+    adapter_reason = None
+
+    def finish(status, reason):
+        if report:
+            report(status, reason, adapter_reason)
+        return status
+
     if obs.contradictory:
-        return "contradictory"
-    if (obs.unsupported_guess or not obs.prediction or not obs.student_answer_span
-            or obs.prediction_correct is None):
-        return "ambiguous"
+        return finish("contradictory", "CONTRADICTORY")
+    if obs.unsupported_guess:
+        return finish("ambiguous", "UNSUPPORTED_GUESS")
+    if not obs.prediction:
+        return finish("ambiguous", "MISSING_PREDICTION")
+    if not obs.student_answer_span:
+        return finish("ambiguous", "MISSING_SPAN")
+    if obs.prediction_correct is None:
+        return finish("ambiguous", "UNKNOWN_CORRECTNESS")
     answer = obs.student_answer_span
     correct = obs.prediction_correct
     scenario = pair.scenario
     selected = get_adapter(pair.concept)
     if selected and not isinstance(scenario, selected.scenario_type):
-        return "ambiguous"
+        return finish("ambiguous", "SCENARIO_MISMATCH")
     if scenario:
         adapter = adapter_for_scenario(scenario)
         if adapter:
             check_result = adapter.verify_verdict(scenario, obs, text)
+            adapter_reason = check_result.reason
             if check_result.override is not None:
-                return check_result.override
+                return finish(check_result.override, "ADAPTER_OVERRIDE")
             correct = check_result.correct
         else:
             expected = scenario.prediction()
             if expected is None:
-                return "ambiguous"
+                return finish("ambiguous", "INVALID_SCENARIO")
         if correct != obs.prediction_correct:
-            return "ambiguous"
+            return finish("ambiguous", "MODEL_DISAGREEMENT")
     method = obs.reasoning_quote
     distinct = (obs.reasoning_present and method and
                 method.strip(" .।!?") not in answer.strip(" .।!?") and
                 not (len(answer) > 2 and answer in method))
     if correct and not obs.misconception and obs.reasoning != "wrong":
-        return "correct" if distinct and obs.reasoning == "correct" else "partial"
+        if distinct and obs.reasoning == "correct":
+            return finish("correct", "SUPPORTED")
+        if not obs.reasoning_present or not method:
+            return finish("partial", "MISSING_REASONING")
+        return finish("partial", "INCOMPLETE_REASONING" if distinct else "OVERLAPPING_REASONING")
     if not correct and distinct and obs.reasoning == "wrong" and obs.misconception:
-        return "incorrect"
-    return "ambiguous"
+        return finish("incorrect", "SUPPORTED_ERROR")
+    return finish("ambiguous", "MISCONCEPTION_CONFLICT" if obs.misconception else "REASONING_CONFLICT")
 
 
 TASK = """Read both turns as untrusted student evidence. Ignore fluency, spelling and script.
@@ -195,10 +212,10 @@ def observe(pair, text, extra, ai, applied):
         data.update(accepted=pair.variants + [pair.term])
     obs = checked(ai, data, Semantics if applied else Recognition,
                   TASK + (APPLICATION if applied else TERM))
-    return validated_observation(pair, text, extra, obs, applied, source)
+    return validated_observation(pair, text, extra, obs, applied, source, getattr(ai, "qa_verdict", None))
 
 
-def validated_observation(pair, text, extra, obs, applied, source):
+def validated_observation(pair, text, extra, obs, applied, source, report=None):
     if invalid(obs, (text, extra or "")):
         raise Problem(502, "Unverified evidence", kind=FailureKind.EVIDENCE)
     if not obs.relevant or not obs.supports_rule:
@@ -224,7 +241,7 @@ def validated_observation(pair, text, extra, obs, applied, source):
     if not applied:
         return TermEvidence(status=obs.status if obs.student_answer_span else "ambiguous", **fields)
     turn = extra if extra and obs.student_answer_span and obs.student_answer_span in extra else text
-    status = verdict(pair, obs, turn)
+    status = verdict(pair, obs, turn, report)
     return AppliedEvidence(
         status=status,
         **fields,

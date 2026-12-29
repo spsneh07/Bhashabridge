@@ -269,31 +269,33 @@ def _active_values(body: str, target_unit: str) -> set[Fraction]:
 def _ohm_verify(scenario: Circuit, obs: Any, text: str | None) -> ScenarioVerdict:
     pred_str = scenario.prediction()
     if pred_str is None:
-        return ScenarioVerdict(override="ambiguous")
+        return ScenarioVerdict(override="ambiguous", reason="INVALID_SCENARIO")
     expected_val = Fraction(pred_str)
     expected_unit = _unit_for(scenario.unknown)
 
     answer = obs.student_answer_span or ""
     body = text or answer
     if re.search(r"\b(?:or|either|both|not sure|maybe)\b|(?:^|\s)या\s|दोनों|शायद", answer, re.I):
-        return ScenarioVerdict(override="ambiguous")
+        return ScenarioVerdict(override="ambiguous", reason="UNCERTAIN_SPAN")
 
     val, unit = _parse_ohm_value(obs.prediction)
     span_val, span_unit = _parse_ohm_value(answer)
     if val is None or unit is None:
-        return ScenarioVerdict(override="ambiguous")
+        bare = re.fullmatch(r"[+-]?\d+(?:\.\d+)?", (obs.prediction or "").strip())
+        return ScenarioVerdict(override="ambiguous", reason="MISSING_UNIT" if bare else "PREDICTION_PARSE")
     if span_val is not None and span_unit is not None and (span_val != val or span_unit != unit):
-        return ScenarioVerdict(override="contradictory")
+        reason = "SIGN_CONFLICT" if val == -span_val else "SPAN_CONFLICT"
+        return ScenarioVerdict(override="contradictory", reason="UNIT_CONFLICT" if span_unit != unit else reason)
 
     # Wrong unit (e.g. W instead of A, V instead of A) is never correct.
     if unit != expected_unit:
-        return ScenarioVerdict(override="contradictory" if unit == "W" else None, correct=False)
+        return ScenarioVerdict(override="contradictory" if unit == "W" else None, correct=False, reason="UNIT_CONFLICT")
 
     active_vals = _active_values(body, expected_unit)
     if not active_vals:
-        return ScenarioVerdict(override="ambiguous")
+        return ScenarioVerdict(override="ambiguous", reason="NO_ACTIVE_QUANTITY")
     if active_vals != {val}:
-        return ScenarioVerdict(override="contradictory")
+        return ScenarioVerdict(override="contradictory", reason="COMPETING_CLAIMS")
     return ScenarioVerdict(correct=val == expected_val)
 
 

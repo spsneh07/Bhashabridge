@@ -92,10 +92,10 @@ def _velocity(raw: str) -> Fraction | None:
     return None
 
 
-def _motion_conflict(text: str, span: str, literal: Fraction) -> bool:
+def _motion_conflict(text: str, span: str, literal: Fraction) -> str | None:
     active = _CORRECTION.split(text)[-1].replace("−", "-")
     if not active.strip() or span.replace("−", "-") not in active:
-        return True
+        return "STALE_SPAN"
     denied = r"(?:not|never|nahin?|नहीं|नही)"
     quantity = rf"{_NUMBER}(?:\s*/\s*{_NUMBER})?"
     for match in re.finditer(rf"(?<![\w./])({quantity})\s*({_SPEED})?(?![\d/])", active):
@@ -105,9 +105,9 @@ def _motion_conflict(text: str, span: str, literal: Fraction) -> bool:
             re.search(rf"(?<!\w){denied}\s+$", active[: match.start()], re.I)
             or re.match(rf"\s*{denied}(?!\w)", active[match.end() :], re.I)
         ):
-            return True
+            return "NEGATED"
     if re.search(rf"{_NUMBER}\s*(?:km/h|mph|m/s(?:²|\^?2)|cm/s)\b", active):
-        return True
+        return "UNIT_CONFLICT"
     values = re.findall(rf"(?<![\d./])({_NUMBER}(?:\s*/\s*{_NUMBER})?)\s*{_SPEED}(?![\w/])", active)
     values.extend(
         re.findall(
@@ -116,7 +116,7 @@ def _motion_conflict(text: str, span: str, literal: Fraction) -> bool:
             re.I,
         )
     )
-    return any(_number(v) != literal for v in values)
+    return "COMPETING_CLAIMS" if any(_number(v) != literal for v in values) else None
 
 
 @dataclass(frozen=True)
@@ -125,6 +125,7 @@ class ScenarioVerdict:
 
     override: Literal["ambiguous", "contradictory"] | None = None
     correct: bool | None = None
+    reason: str | None = None
 
 
 @dataclass(frozen=True)
@@ -341,32 +342,32 @@ def _osmosis_competing_destination(body: str, labels: list[str], target: str) ->
 def _osmosis_verify(scenario: Gradient, obs: Any, text: str | None) -> ScenarioVerdict:
     expected = scenario.prediction()
     if expected is None:
-        return ScenarioVerdict(override="ambiguous")
+        return ScenarioVerdict(override="ambiguous", reason="INVALID_SCENARIO")
     answer = obs.student_answer_span
     labels = list(scenario.concentrations)
     target = _destination(obs.prediction, labels)
     if target is None:
-        return ScenarioVerdict(override="ambiguous")
+        return ScenarioVerdict(override="ambiguous", reason="PREDICTION_PARSE")
     span = _destination(answer, labels)
     if span is not None and span != target:
-        return ScenarioVerdict(override="contradictory")
+        return ScenarioVerdict(override="contradictory", reason="SPAN_CONFLICT")
     if re.search(r"\b(?:not|never|nahi|nahin|or|either|both)\b|नहीं|(?:^|\s)या\s|दोनों", answer, re.I):
-        return ScenarioVerdict(override="ambiguous")
+        return ScenarioVerdict(override="ambiguous", reason="UNCERTAIN_SPAN")
     if answer:
         body = text or answer
         if _osmosis_stated_concentration_conflict(body, scenario.concentrations):
-            return ScenarioVerdict(override="contradictory")
+            return ScenarioVerdict(override="contradictory", reason="CONCENTRATION_CONFLICT")
         if _osmosis_competing_destination(body, labels, target):
-            return ScenarioVerdict(override="contradictory")
+            return ScenarioVerdict(override="contradictory", reason="DESTINATION_CONFLICT")
         names = "|".join(map(re.escape, labels))
         if re.search(rf"\b(?:{names})\s+(?:or|and|या|और|aur)\s+(?:{names})\b", answer, re.I):
-            return ScenarioVerdict(override="ambiguous")
+            return ScenarioVerdict(override="ambiguous", reason="MULTIPLE_DESTINATIONS")
         if re.search(
             rf"\b(?:not|never)\s+(?:flow\s+)?(?:to|towards?)\s+(?:{names})\b|(?:{names})\s+(?:में |की ओर |ki taraf )?(?:नहीं|nahi[n]?)",
             body,
             re.I,
         ):
-            return ScenarioVerdict(override="ambiguous")
+            return ScenarioVerdict(override="ambiguous", reason="NEGATED")
     return ScenarioVerdict(correct=target == expected)
 
 
@@ -905,29 +906,31 @@ def _derivative_rule_context(quote: str) -> str | None:
 def _derivative_verify(scenario: Motion, obs: Any, text: str | None) -> ScenarioVerdict:
     expected = scenario.prediction()
     if expected is None:
-        return ScenarioVerdict(override="ambiguous")
+        return ScenarioVerdict(override="ambiguous", reason="INVALID_SCENARIO")
     answer = obs.student_answer_span
     value = _velocity(obs.prediction)
     literal = _velocity(answer)
     if value is None or literal is None:
-        return ScenarioVerdict(override="ambiguous")
-    if _motion_conflict(text or answer, answer, literal):
-        return ScenarioVerdict(override="contradictory")
+        return ScenarioVerdict(override="ambiguous", reason="PREDICTION_PARSE" if value is None else "SPAN_PARSE")
+    if conflict := _motion_conflict(text or answer, answer, literal):
+        return ScenarioVerdict(override="contradictory", reason=conflict)
     if text and obs.reasoning_quote and _CORRECTION.search(text):
         active = _CORRECTION.split(text)[-1]
         if obs.reasoning_quote in text and obs.reasoning_quote not in active:
-            return ScenarioVerdict(override="ambiguous")
+            return ScenarioVerdict(override="ambiguous", reason="STALE_REASONING")
     if value != literal:
-        return ScenarioVerdict(override="ambiguous" if value == -literal else "contradictory")
+        if value == -literal:
+            return ScenarioVerdict(override="ambiguous", reason="SIGN_CONFLICT")
+        return ScenarioVerdict(override="contradictory", reason="SPAN_CONFLICT")
     if obs.reasoning_quote and "=" in obs.reasoning_quote:
         equation = obs.reasoning_quote.strip(" .।!")
         if re.fullmatch(r"[+0-9./ =−-]+", equation) and _velocity(equation) != value:
-            return ScenarioVerdict(override="ambiguous")
+            return ScenarioVerdict(override="ambiguous", reason="EQUATION_CONFLICT")
     correct = value == int(expected)
     if obs.misconception == "distance_as_speed":
         t = scenario.seconds
         if value != scenario.a * t * t + scenario.b * t + scenario.c:
-            return ScenarioVerdict(override="ambiguous")
+            return ScenarioVerdict(override="ambiguous", reason="MISCONCEPTION_CONFLICT")
     return ScenarioVerdict(correct=correct)
 
 

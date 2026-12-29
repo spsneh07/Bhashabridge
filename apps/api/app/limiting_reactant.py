@@ -493,28 +493,28 @@ def _extract_active_claims(text: str, s: Reaction) -> tuple[set[str], set[str]]:
 
 def _reaction_verify(scenario: Reaction, obs: Any, text: str | None) -> ScenarioVerdict:
     if not _reaction_matches_equation(scenario):
-        return ScenarioVerdict(override="ambiguous")
+        return ScenarioVerdict(override="ambiguous", reason="EQUATION_CONFLICT")
     expected = scenario.prediction()
     if expected is None:
-        return ScenarioVerdict(override="ambiguous")
+        return ScenarioVerdict(override="ambiguous", reason="INVALID_SCENARIO")
     answer = obs.student_answer_span or ""
     body = text or answer
     # Reject incompatible standalone mass/volume units (allowing molar-mass g/mol, g mol⁻¹),
     # while permitting valid explanatory notes (e.g. "16 g cannot be used without molar mass").
     if _MASS_VOL_RE.search(answer) or _MASS_VOL_RE.search(obs.prediction or ""):
-        return ScenarioVerdict(override="contradictory", correct=False)
+        return ScenarioVerdict(override="contradictory", correct=False, reason="UNIT_CONFLICT")
     for sent in _iter_active_sentences(body):
         if _NEG_RE.search(sent):
             continue
         if re.search(r"\b(?:cannot|can't|without\s+molar\s+mass|nahi|nahin)\b|नहीं|मोलर\s+द्रव्यमान", sent, re.I):
             continue
         if _MASS_VOL_RE.search(sent):
-            return ScenarioVerdict(override="contradictory", correct=False)
+            return ScenarioVerdict(override="contradictory", correct=False, reason="UNIT_CONFLICT")
 
     # Check uncertainty across the active body (not only the extracted span).
     active_text = _CORRECTION_RE.split(body)[-1] if _CORRECTION_RE.search(body) else body
     if _UNCERTAINTY_RE.search(active_text):
-        return ScenarioVerdict(override="ambiguous")
+        return ScenarioVerdict(override="ambiguous", reason="UNCERTAIN_BODY")
 
     pred_raw = (obs.prediction or "").strip()
     target: str | None = None
@@ -526,7 +526,7 @@ def _reaction_verify(scenario: Reaction, obs: Any, text: str | None) -> Scenario
                 target = sp
                 break
     if target is None:
-        return ScenarioVerdict(override="ambiguous")
+        return ScenarioVerdict(override="ambiguous", reason="PREDICTION_PARSE")
 
     asserted, denied = _extract_active_claims(body, scenario)
     # If a learner gave only a bare prediction token (no verb clause), allow it only if not negated.
@@ -534,10 +534,10 @@ def _reaction_verify(scenario: Reaction, obs: Any, text: str | None) -> Scenario
         return ScenarioVerdict(correct=target.casefold() == expected.casefold())
     # Never award credit if the target prediction was negated or absent from active assertions.
     if target in denied or target not in asserted:
-        return ScenarioVerdict(override="ambiguous")
+        return ScenarioVerdict(override="ambiguous", reason="INACTIVE_CLAIM")
     # Competing active claims or stale extracted prediction vs active correction → contradictory.
     if asserted != {target}:
-        return ScenarioVerdict(override="contradictory")
+        return ScenarioVerdict(override="contradictory", reason="COMPETING_CLAIMS")
 
     return ScenarioVerdict(correct=target.casefold() == expected.casefold())
 

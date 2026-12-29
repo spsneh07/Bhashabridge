@@ -1,5 +1,6 @@
 "use client";
 
+import { topicLabel } from "../topic-label";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowRight, BookOpen, CheckCircle2 } from "lucide-react";
@@ -531,7 +532,7 @@ function CompleteView({
         <div className="insight-summary-top">
           <div className="insight-topic">
             <BookOpen size={18} aria-hidden="true" />
-            <span>{data.topic}</span>
+            <span>{topicLabel(data.topic, data.language)}</span>
           </div>
           <span className="insight-pattern-chip">{messages.summary}</span>
         </div>

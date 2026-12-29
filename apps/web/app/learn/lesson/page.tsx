@@ -1,4 +1,5 @@
 "use client";
+import { topicLabel } from "../topic-label";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
@@ -343,7 +344,7 @@ export default function LessonPage() {
         </aside>
         <article className="panel" aria-busy={busy}>
           <div className="eyebrow">{names[current][0]}</div>
-          {l?.mode !== "term_only" && <h1>{w.term}</h1>}
+          {l?.mode !== "term_only" && <h1>{topicLabel(w.term, w.language)}</h1>}
           <p className="goal">{objective}</p>
           {error && <Feedback state="error">{error}</Feedback>}
           {busy && (

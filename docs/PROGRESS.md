@@ -808,3 +808,9 @@ The shared Biology/Math journey now aborts immediately on clarification at basel
 ## Phase 6R.7E | Motion prediction attribution
 
 The synthetic B1 baseline contained a single wrong velocity claim. Offline reconstruction reproduced the historical SPAN_CONFLICT with multiple schema-valid normalized predictions. The original model fields remain unknown. Motion now distinguishes an extraction discrepancy from competing learner claims and permits only a fully grounded single-turn position error to resolve that discrepancy to zero. The development regressions include a correct transfer, scientific safeguards, multilingual controls and independent scoring. Focused offline checks passed 562 tests. No new live evidence or provider requests.
+
+## Phase 6S.2 | 29 December 2026
+
+Localized learner topic labels and separated reasoning prompts from terminology recall. Reserved 96px for the sticky lesson sidebar. Focus mode normally hides the site header, so the browser tests also expose it for overlap checks at 1440 and 390px.
+
+Reduced A4 margins and card spacing and gave reasoning more column width. Chrome and pypdf checks covered 20 synthetic three-page reports including the four subjects in English, Hindi and Hinglish, longer Chemistry clarifications and the historical multiline Chemistry source. The final source sentence remained on page two. The 28 focused frontend, lesson and report tests passed across runs, along with lint, typecheck and production build. No live provider checks. Longer arbitrary records may paginate further to preserve evidence. Check other print engines before extending the page-count guarantee.

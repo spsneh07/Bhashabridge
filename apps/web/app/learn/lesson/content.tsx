@@ -1,3 +1,4 @@
+import { topicLabel } from "../topic-label";
 import { useEffect, useRef, useState } from "react";
 import katex from "katex";
 import "katex/dist/katex.min.css";
@@ -337,6 +338,7 @@ export function Content({
       ...(l.visual?.refs ?? []),
     ]),
   );
+  const englishTerm = w.term.includes("_") ? topicLabel(w.term, "en") : w.term;
   const term = l.mode === "term_only",
     extension = l.mode === "extension";
   function links(keys: Ref[]) {
@@ -374,7 +376,7 @@ export function Content({
     <>
       {!cover && (
         <>
-          {term && <h1>{w.term}</h1>}
+          {term && <h1>{englishTerm}</h1>}
           {!extension && (
             <details className="original" open={term || !!l.focus_prompt}>
               <summary>
@@ -509,20 +511,20 @@ export function Content({
                 <p role="status">
                   {matches
                     ? t(
-                        `Correct — ${w.term} is the English technical term.`,
-                        `सही — ${w.term} अंग्रेज़ी तकनीकी शब्द है।`,
-                        `Sahi — ${w.term} English technical term hai.`,
+                        `Correct — ${englishTerm} is the English technical term.`,
+                        `सही — ${englishTerm} अंग्रेज़ी तकनीकी शब्द है।`,
+                        `Sahi — ${englishTerm} English technical term hai.`,
                       )
                     : contrast
                       ? t(
-                          `That is a different term: ${contrast} The term here is ${w.term}.`,
-                          `यह अलग शब्द है: ${contrast} यहाँ का शब्द ${w.term} है।`,
-                          `Yeh alag term hai: ${contrast} Yahan ka term ${w.term} hai.`,
+                          `That is a different term: ${contrast} The term here is ${englishTerm}.`,
+                          `यह अलग शब्द है: ${contrast} यहाँ का शब्द ${englishTerm} है।`,
+                          `Yeh alag term hai: ${contrast} Yahan ka term ${englishTerm} hai.`,
                         )
                       : t(
-                          `That is not the term for this example. The English technical term is ${w.term}.`,
-                          `यह इस उदाहरण का शब्द नहीं है। अंग्रेज़ी तकनीकी शब्द ${w.term} है।`,
-                          `Yeh is example ka term nahi hai. English technical term ${w.term} hai.`,
+                          `That is not the term for this example. The English technical term is ${englishTerm}.`,
+                          `यह इस उदाहरण का शब्द नहीं है। अंग्रेज़ी तकनीकी शब्द ${englishTerm} है।`,
+                          `Yeh is example ka term nahi hai. English technical term ${englishTerm} hai.`,
                         )}
                 </p>
               )}
@@ -532,11 +534,17 @@ export function Content({
           )}
           {(!term || cover) && (
             <label>
-              {t(
-                "Enter the English technical term",
-                "अंग्रेज़ी तकनीकी शब्द लिखें",
-                "English technical term likhein",
-              )}
+              {term
+                ? t(
+                    "Enter the English technical term",
+                    "अंग्रेज़ी तकनीकी शब्द लिखें",
+                    "English technical term likhein",
+                  )
+                : t(
+                    "Explain your reasoning",
+                    "अपना तर्क समझाएँ",
+                    "Apni reasoning samjhaayein",
+                  )}
               {cover ? (
                 <input
                   type="text"

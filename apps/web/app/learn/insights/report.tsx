@@ -1,5 +1,6 @@
 "use client";
 
+import { topicLabel } from "../topic-label";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -216,7 +217,7 @@ export function BridgeReport({
                 <div className="br-head-brand">
                   <strong>BhashaBridge</strong>
                   <span>· {report.reportTitle}</span>
-                  <span className="br-head-topic">· {data.topic}</span>
+                  <span className="br-head-topic">· {topicLabel(data.topic, data.language)}</span>
                 </div>
                 <span className="br-head-lang">{languages[data.language]}</span>
               </div>
@@ -255,7 +256,7 @@ export function BridgeReport({
                   <h1 className="br-title">{report.reportTitle}</h1>
                   <div className="br-meta-row">
                     <span>
-                      <strong>{t("Topic", "विषय", "Topic")}:</strong> {data.topic}
+                      <strong>{t("Topic", "विषय", "Topic")}:</strong> {topicLabel(data.topic, data.language)}
                     </span>
                     <span>
                       <strong>{report.sourceTitleLabel}:</strong> {sourceMeta}

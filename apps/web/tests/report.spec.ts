@@ -212,69 +212,17 @@ test("Hinglish BridgeReport: localized UI, privacy dialog, and A4 PDF export", a
 });
 
 test("Offline demo BridgeReport preserves synthetic banner and zero live calls", async ({ page }) => {
-  const demo = fixture("complete");
-  const payload = {
-    label: "OFFLINE SYNTHETIC DEMO — NOT A LIVE RESULT",
-    topic: "osmosis",
-    source: {
-      id: demo.sourceId,
-      title: demo.sourceTitle,
-      page: demo.sourcePage,
-      quote: demo.baseline.applicationEvidence?.source ?? "",
-    },
-    bridgecheck: {
-      prompt: "Jar A has 1% sugar and Jar B has 5% sugar. Predict net water flow.",
-      responses: {
-        application: demo.baseline.applicationEvidence?.response ?? "",
-        terminology: demo.baseline.terminologyEvidence?.response ?? "",
-      },
-      finding: {
-        concept: { score: demo.baseline.concept, misconception: demo.baseline.misconception },
-        terminology: { score: demo.baseline.terminology },
-        outcome: demo.baseline.outcome,
-        intervention: "both",
-        provider: "synthetic-lookup",
-      },
-    },
-    bridgeback: {
-      prompt: "Jar X has 5% sugar and Jar Y has 1% sugar. Predict net water flow.",
-      responses: {
-        application: demo.reassessment.applicationEvidence?.response ?? "",
-        terminology: demo.reassessment.terminologyEvidence?.response ?? "",
-      },
-      finding: {
-        concept: { score: demo.reassessment.concept, misconception: demo.reassessment.misconception },
-        terminology: { score: demo.reassessment.terminology },
-        outcome: demo.reassessment.outcome,
-        intervention: "extension",
-        provider: "synthetic-lookup",
-      },
-    },
-    intervention: {
-      choice: "both",
-      format: "story",
-      completed: ["concept", "term_only"],
-    },
-  };
-
   const apiCalls: string[] = [];
   page.on("request", (req) => {
     if (req.url().includes("/api/")) {
       apiCalls.push(`${req.method()} ${new URL(req.url()).pathname}`);
     }
   });
-  await page.route("**/api/offline-demo", (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify(payload),
-    }),
-  );
 
   await stubPrint(page);
   await page.goto("/offline-demo");
   await page.getByRole("button", { name: /Learning Insights/ }).click();
-  await expect(page.getByRole("heading", { name: "Learning Insights" })).toBeVisible();
+  await expect(page.locator("h1:not(.sr-only)", { hasText: "Learning Insights" })).toBeVisible();
 
   await page.getByRole("button", { name: "Export PDF" }).click();
   const dialog = page.getByRole("dialog");
@@ -301,4 +249,42 @@ test("Offline demo BridgeReport preserves synthetic banner and zero live calls",
     preferCSSPageSize: true,
   });
   expect(existsSync(pdfPath)).toBe(true);
+});
+
+test("Historical Chemistry report keeps the entire SourceTrace on page two", async ({ page }) => {
+  const { insights: data } = await (await page.request.get("/api/offline-demo?topic=limiting_reactant&lang=en")).json();
+  // Preserve the original line breaks that pushed the final two lines onto another sheet.
+  const source = `Limiting reactant and stoichiometry
+In a balanced chemical equation, stoichiometric coefficients show the mole ratio
+in which reactants combine. To find the limiting reactant when two reactants
+are given in moles (mol), divide each reactant's available moles by its
+stoichiometric coefficient: moles / coefficient. The reactant with the smaller
+ratio runs out first and is called the limiting reactant; it determines the
+maximum amount of product formed. The other reactant is the excess reactant.
+If both ratios are exactly equal, neither reactant is in excess and both are
+consumed completely (an exact stoichiometric tie).
+For example, in 2H2 + O2 → 2H2O, with 3 mol H2 and 2 mol O2, H2 gives
+3 / 2 = 1.5 and O2 gives 2 / 1 = 2, so H2 is the limiting reactant even though
+more moles of H2 are present. Comparing raw mole counts without dividing by
+coefficients gives an incorrect answer. Mass in grams cannot be compared
+directly as moles without molar mass.`;
+  for (const [attempt, ratios, winner, term] of [
+    [data.baseline, "3/2 = 1.5 and O2 = 2/1 = 2", "H2", "catalyst"],
+    [data.reassessment, "5/2 = 2.5 and O2 = 2/1 = 2", "O2", "limiting reactant"],
+  ]) {
+    const reasoning = "Dividing moles by coefficient gives H2 = " + ratios + "; " + winner + " has the smaller ratio";
+    const excerpt = winner + " is limiting";
+    Object.assign(attempt.applicationEvidence, { source, reasoning, excerpt, response: reasoning + " so " + excerpt + "." });
+    Object.assign(attempt.terminologyEvidence, { source, response: term, excerpt: term, reasoning: null });
+  }
+  await stubPrint(page);
+  await mockInsights(page, data);
+  await page.goto("/learn/insights");
+  await page.getByRole("button", { name: "Export PDF" }).click();
+  await page.getByRole("button", { name: "Continue to Save as PDF" }).click();
+  await page.waitForSelector("body.bridge-report-printing");
+  await page.emulateMedia({ media: "print" });
+  await expect(page.locator(".br-source-card blockquote")).toHaveText(source);
+  const pdf = await page.pdf({ path: resolve(QA_DIR, "historical-chemistry.pdf"), preferCSSPageSize: true, printBackground: true });
+  expect(pdf.toString("latin1").match(/\/Type\s*\/Page\b/g)).toHaveLength(3);
 });

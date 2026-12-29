@@ -1,3 +1,4 @@
+import { topicLabel } from "../topic-label";
 import { useRef, useEffect, useState } from "react";
 import {
   BookOpen,
@@ -473,7 +474,7 @@ export function Results({
         <strong>
           {t("Provisional finding", "प्रारंभिक निष्कर्ष", "Shuruaati nateeja")}
         </strong>{" "}
-        · {session.title} {d.source?.term && <> / {d.source.term}</>}
+        · {session.title} {d.source?.term && <> / {topicLabel(d.source.term, session.language)}</>}
         <h1 ref={title} tabIndex={-1}>
           {outcomes[d.outcome]}
         </h1>

@@ -97,7 +97,15 @@ Starts both FastAPI (`127.0.0.1:8001`) and Next.js (`127.0.0.1:3000`) with volat
 
 For local performance checks, run `.\scripts\start-local.ps1 -Production`. This runs `npm run build` and `npm run start` with the same in-memory API. Stop any other Next.js process using this checkout first. The production launcher checks for web dotenv files because Next.js would load them after the launcher strips credentials. Add `-EnableCandidateSubjects` for the local candidate profile or `-SelfTest` to check setup, recovery and deletion and exit. The separate `-Live` opt-in also works with this build mode.
 
-Open **`http://127.0.0.1:3000/offline-demo`** to explore the full **4-subject × 3-language** synthetic walkthrough (`BridgeCheck → Intervention → BridgeBack → Learning Insights → 3-page BridgeReport PDF`) with **zero API calls and zero database setup**.
+```powershell
+# Production build/start (provider-free, in-memory)
+.\scripts\start-local.ps1 -Production
+
+# With candidate subjects and automated setup/recovery/deletion self-test
+.\scripts\start-local.ps1 -Production -EnableCandidateSubjects -SelfTest
+```
+
+Open **`http://127.0.0.1:3000/offline-demo`** to explore the full **4-subject × 3-language** synthetic walkthrough (`BridgeCheck → Intervention → BridgeBack → Learning Insights → 3-page BridgeReport PDF`) with **zero provider calls and zero database setup**.
 
 - Physics and Chemistry are clearly badged **Offline accepted · Not production-approved**.
 - Every stage displays the persistent **`OFFLINE SYNTHETIC DEMO — NOT A LIVE RESULT`** banner.
@@ -153,8 +161,8 @@ npm.cmd run build
 $env:PLAYWRIGHT_BASE_URL = 'http://127.0.0.1:3000'
 npx.cmd playwright test tests\offline-demo.spec.ts tests\lesson.spec.ts tests\path.spec.ts tests\profile.spec.ts
 
-# Stage 2C offline mock rehearsal (from repo root)
-..\..\.venv\Scripts\python.exe scripts\stage2c_journey_qa.py --mock-verify
+# Stage 2C offline mock rehearsal (from repo root, using the sibling virtualenv)
+..\BhashaBridge\.venv\Scripts\python.exe scripts\stage2c_journey_qa.py --mock-verify
 ```
 
 All `.env*` files (except `.env.example`) and `.runtime/` artifacts remain gitignored.

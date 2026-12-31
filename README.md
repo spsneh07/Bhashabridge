@@ -4,11 +4,14 @@
 
 BhashaBridge is a multilingual diagnostic learning application for students who understand STEM concepts in their comfort language (**English**, **हिन्दी**, or **Hinglish**) yet struggle with English technical terminology. Instead of treating a wrong English term as a conceptual failure, BhashaBridge locks the learner's reasoning response and assesses **conceptual understanding** and **English terminology** on two independent axes.
 
-> [!IMPORTANT]
-> **Feature-Freeze Status (`325e822` · GHCI Submission):**
-> - **Offline Demo (`/offline-demo`):** **12/12** (4 subjects × 3 languages) independently accepted (**`GO`**, zero provider calls).
-> - **Live Gemini QA (scripted synthetic learners):** **`3/4` subjects `PASS`** with verified `acceptance.json` (`A1` Biology Hindi **diagnostic-only**, `B1` Mathematics Hinglish **full end-to-end**, `C4` Chemistry EN **full end-to-end**). **Physics `C1` live remains `NO-GO` (`BUG-004` upstream `503`/`read_timeout`)**.
-> - **Production Expansion & Public Staging Ingress:** **`NO-GO`** pending `BUG-004` reliability, qualified educator sign-off, human learner pilot evaluation, and hosting ingress controls.
+## GHCI 2027 Round 2 — Submission
+
+- **[Watch the prototype demonstration (4:45, MP4)](https://drive.google.com/file/d/1JQ17F1FwGDifltNquCSAmoFUhvqsup92/view?usp=drive_link)** — 69.75 MB; viewable by anyone with the link.
+- **[Download the final presentation (PPTX)](submission/BhashaBridge_GHCI2027_Final_Submission.pptx)** — 12 slides, Team Codebreakers.
+- **Review the prototype locally:** `/offline-demo` covers all 12 subject/language combinations without provider calls.
+- **Code release:** `6828ba0` on `main`; subsequent submission-only documentation and presentation updates do not change the prototype.
+
+The video and presentation show scripted prototype evidence, not measured student learning outcomes. The current scope and next validation steps are described below.
 
 ---
 
@@ -32,14 +35,16 @@ BhashaBridge is a multilingual diagnostic learning application for students who 
 
 ---
 
-## Subject & Acceptance Matrix
+## Subject Coverage & QA History
 
-| Subject | Concept ID | Scenario | Runtime Status | Offline `/offline-demo` | Live Gemini QA (Scripted) |
+| Subject | Concept ID | Scenario | Runtime Status | Offline `/offline-demo` | Historical live QA (Scripted) |
 |---|---|---|---|---|---|
 | **Biology** | `osmosis` | `Gradient` | **Active** | **`GO`** (EN / HI / Hinglish) | **`PASS`** · `A1` `bio-hi` (**diagnostic-only** · `2/0 LIKELY_LANGUAGE_GAP` · `70e20a5b`) |
 | **Mathematics** | `derivative` | `Motion` | **Active** | **`GO`** (EN / HI / Hinglish) | **`PASS`** · `B1` `math-hinglish` (**full end-to-end** · `0/0 → 2/2` + Insights + PDF · `dfca44f8`) |
 | **Chemistry** | `limiting_reactant` | `Reaction` | **Dev/test opt-in only** (`BRIDGE_ENABLE_LIMITING_REACTANT=1`) · *NOT production-approved* | **`GO`** (EN / HI / Hinglish) | **`PASS`** · `C4` `en-first` (**full end-to-end** · `2/0 → 2/2` + Insights · `bd97ba2e`) |
-| **Physics** | `ohms_law` | `Circuit` | **Dev/test opt-in only** (`BRIDGE_ENABLE_OHMS_LAW=1`) · *NOT production-approved* | **`GO`** (EN / HI / Hinglish) | **`NO-GO`** · `C1` `en-voltage` (backend deterministic pipeline verified live; blocked by `BUG-004` `503`/`read_timeout`) |
+| **Physics** | `ohms_law` | `Circuit` | **Dev/test opt-in only** (`BRIDGE_ENABLE_OHMS_LAW=1`) · *NOT production-approved* | **`GO`** (EN / HI / Hinglish) | **`NO-GO`** · `C1` `en-voltage` (upstream stalls at earlier checkpoints; later formal runs stopped at clarification) |
+
+**Latest formal live regression:** Biology `A1` diagnostic-only and Chemistry `C4` full journey passed at earlier repair checkpoints. Mathematics `B1` and Physics `C1` subsequently stopped at clarification; manual successful journeys are illustrative evidence, not formal acceptance. No production expansion is claimed.
 
 Frontend visibility and `/api/material` POST authorization both consume server-resolved capability flags in [`apps/web/app/learn/flags.ts`](apps/web/app/learn/flags.ts) (`import "server-only"`, fail-closed on missing, staging, production, Render, Vercel, or Fly environments).
 
@@ -50,9 +55,9 @@ Frontend visibility and `/api/material` POST authorization both consume server-r
 > [!NOTE]
 > All diagnostic scores (`0/0 → 2/2`, `2/0 → 2/2`) below come from **deterministic synthetic QA scenarios**, **not** real student learning-gain studies. No human learner pilot has been conducted yet.
 
-- **Offline test suites:** **`1,316`** backend passes (`5G.3B`), **`296/296`** deterministic construction & QA suite passes (`5F.7B`/`5F.7C`), **`12/12`** `/offline-demo` subject × language combinations, **`32/32`** real Physics/Chemistry pool probes.
+- **Release candidate regression:** **1,483 backend tests passed** (Phase 6S.5), **122 production browser tests passed, 6 live tests skipped** (Phase 6S.4), with **20/20** tested three-page A4 reports. Earlier checkpoints: **`1,316`** backend passes (`5G.3B`), **`296/296`** deterministic construction & QA suite passes (`5F.7B`/`5F.7C`), **`12/12`** `/offline-demo` subject × language combinations, **`32/32`** real Physics/Chemistry pool probes.
 - **UI/UX:** **`52.4%`** reduction in default collapsed mobile (`390px`) Learning Insights height (`5E.7A`); `44–48px` mobile touch targets; exact **3-page A4 `BridgeReport` PDFs**.
-- **Authorized live Gemini QA (`3/4` subjects `PASS` with `acceptance.json`):**
+- **Historical authorized live Gemini QA (three accepted cases at the original freeze checkpoint, not current cross-subject acceptance):**
 
 | Case | Scope | Model | Gen / `countTokens` | Auto-Retries | Tokens (in / out) | Summed Latency | Reserved Cost |
 |---|---|---|---:|---:|---:|---:|---:|
@@ -85,7 +90,21 @@ flowchart LR
 
 ## Quick Start (Local, Windows PowerShell)
 
-**Prerequisites:** Python `3.12+`, Node.js, and npm.
+**Prerequisites:** Python `3.12+`, Node.js, npm, and Windows PowerShell.
+
+For a fresh checkout, install dependencies once before starting the demo (no Gemini key or database required):
+
+```powershell
+git clone https://github.com/spsneh07/Bhashabridge.git
+Set-Location Bhashabridge
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r apps\api\requirements.txt
+Push-Location apps\web
+npm.cmd ci
+Pop-Location
+```
+
+Run the commands below from the repository root unless otherwise noted.
 
 ### 1. Recommended — Provider-Free Local Demo (`/offline-demo`)
 
@@ -161,8 +180,8 @@ npm.cmd run build
 $env:PLAYWRIGHT_BASE_URL = 'http://127.0.0.1:3000'
 npx.cmd playwright test tests\offline-demo.spec.ts tests\lesson.spec.ts tests\path.spec.ts tests\profile.spec.ts
 
-# Stage 2C offline mock rehearsal (from repo root, using the sibling virtualenv)
-..\BhashaBridge\.venv\Scripts\python.exe scripts\stage2c_journey_qa.py --mock-verify
+# Stage 2C offline mock rehearsal (from repo root)
+.\.venv\Scripts\python.exe scripts\stage2c_journey_qa.py --mock-verify
 ```
 
 All `.env*` files (except `.env.example`) and `.runtime/` artifacts remain gitignored.
@@ -200,10 +219,10 @@ scripts/                Local launchers, mock QA API, bounded live QA harness, v
 
 ---
 
-## Known Limitations & Remaining Gates
+## Roadmap: Educator Review, Validation & Deployment
 
-1. **`BUG-004` (open):** Upstream Gemini provider reliability (`503`/`504`/`read_timeout`). Currently mitigated with bounded automatic retries, safe locked-answer recovery, and fail-fast aborts; blocked Physics `C1` from completing a full live `PASS`.
+1. **`BUG-004` (open):** Upstream Gemini provider reliability (`503`/`504`/`read_timeout`). Bounded retries, locked-answer recovery and fail-fast aborts mitigate this risk. Further live verification is pending.
 2. **Educator sign-off (pending):** All authored demo packs (`osmosis`, `derivative`, `ohms_law`, `limiting_reactant`) await qualified educator review before production activation.
-3. **Human learner pilot (not yet conducted):** Current evidence reflects synthetic scripted QA only.
+3. **Human learner pilot (not yet conducted):** Next: consented learner usability and transfer evaluation. Current evidence is synthetic QA only.
 4. **Candidate subject gates:** Physics and Chemistry remain dev/test opt-in only.
-5. **Licensing:** No open-source license file has been added yet pending team/owner approval.
+5. **Licensing:** Public source access is provided for review. A license decision remains with the team.

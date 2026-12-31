@@ -8,6 +8,7 @@ BhashaBridge is a multilingual diagnostic learning application for students who 
 
 - **[Watch the prototype demonstration (4:45, MP4)](https://drive.google.com/file/d/1JQ17F1FwGDifltNquCSAmoFUhvqsup92/view?usp=drive_link)** — 69.75 MB; viewable by anyone with the link.
 - **[Download the final presentation (PPTX)](submission/BhashaBridge_GHCI2027_Final_Submission.pptx)** — 12 slides, Team Codebreakers.
+- **[View the final presentation (PDF)](submission/BhashaBridge_GHCI2027_Final_Submission.pdf)** — same 12 slides, with clickable links.
 - **Review the prototype locally:** `/offline-demo` covers all 12 subject/language combinations without provider calls.
 - **Code release:** `6828ba0` on `main`; subsequent submission-only documentation and presentation updates do not change the prototype.
 

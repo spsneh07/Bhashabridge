@@ -6,6 +6,12 @@ BhashaBridge is a multilingual diagnostic learning application for students who 
 
 ## GHCI 2027 Round 2 — Submission
 
+**Problem Statement 2 — Accessible Learning**  
+**Team:** Codebreakers · **Project:** BhashaBridge  
+**Theme:** Human-Centered AI: Solving for Scale, Solving for All
+
+BhashaBridge addresses the Accessible Learning challenge by using GenAI to distinguish language barriers from STEM conceptual gaps and deliver personalized multilingual learning support.
+
 - **[Watch the prototype demonstration (4:45, MP4)](https://drive.google.com/file/d/1JQ17F1FwGDifltNquCSAmoFUhvqsup92/view?usp=drive_link)** — 69.75 MB; viewable by anyone with the link.
 - **[Download the final presentation (PPTX)](submission/BhashaBridge_GHCI2027_Final_Submission.pptx)** — 12 slides, Team Codebreakers.
 - **[View the final presentation (PDF)](submission/BhashaBridge_GHCI2027_Final_Submission.pdf)** — same 12 slides, with clickable links.
